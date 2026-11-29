@@ -429,7 +429,8 @@ private fun Modifier.jarGlow(): Modifier = composed {
     val glow = MaterialTheme.ptut.accent
     drawBehind {
         val radius = PlaySizes.jarGlow.toPx() / 2
-        val centre = Offset(size.width / 2, size.height * GLOW_CENTRE)
+        // Never higher than its own radius, so the glow's top edge stays under the top bar, not on it.
+        val centre = Offset(size.width / 2, maxOf(size.height * GLOW_CENTRE, radius))
         drawCircle(
             brush = Brush.radialGradient(
                 0f to glow.copy(alpha = GLOW_ALPHA * shown.value),
