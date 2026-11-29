@@ -38,7 +38,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -92,6 +91,7 @@ private const val WATER_TOP_ALPHA = 0.55f
 /** #130: the glow's strength at its middle, and how far down the jar its middle sits. */
 private const val GLOW_ALPHA = 0.55f
 private const val GLOW_CENTRE = 0.44f
+private val GLOW_FALLOFF = listOf(0f to 1f, 0.2f to 0.88f, 0.4f to 0.6f, 0.6f to 0.3f, 0.8f to 0.09f, 1f to 0f)
 private const val WAVE_LENGTH = 100f
 
 /** How high a wave rises at rest and the rise a tap adds; the back wave sits higher and out of step. */
@@ -423,7 +423,8 @@ private fun Modifier.jarGlow(): Modifier = composed {
     val still = ptutReduceMotion
     val shown = remember { Animatable(if (seen || still) 1f else 0f) }
     LaunchedEffect(Unit) {
-        shown.animateTo(1f, tween(durationMillis = fadeMillis, easing = motion.standard))
+        // Decelerating, so the glow blooms quickly and settles softly instead of ramping evenly.
+        shown.animateTo(1f, tween(durationMillis = fadeMillis, easing = motion.emphasized))
         seen = true
     }
     val glow = MaterialTheme.ptut.accent
@@ -432,9 +433,9 @@ private fun Modifier.jarGlow(): Modifier = composed {
         // Never higher than its own radius, so the glow's top edge stays under the top bar, not on it.
         val centre = Offset(size.width / 2, maxOf(size.height * GLOW_CENTRE, radius))
         drawCircle(
+            // A bell-shaped falloff: two stops fade in a straight line and leave a visible ring.
             brush = Brush.radialGradient(
-                0f to glow.copy(alpha = GLOW_ALPHA * shown.value),
-                1f to Color.Transparent,
+                *GLOW_FALLOFF.map { (at, strength) -> at to glow.copy(alpha = GLOW_ALPHA * strength * shown.value) }.toTypedArray(),
                 center = centre,
                 radius = radius,
             ),
