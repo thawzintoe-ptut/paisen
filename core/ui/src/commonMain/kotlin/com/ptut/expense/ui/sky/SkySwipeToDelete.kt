@@ -9,7 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -26,6 +26,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -100,28 +101,31 @@ fun SkySwipeToDelete(
         if (shown > 0f) {
             val error = MaterialTheme.colorScheme.error
             val onError = MaterialTheme.colorScheme.onError
-            Box(
-                contentAlignment = Alignment.CenterEnd,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .fillMaxHeight()
-                    .width(with(LocalDensity.current) { shown.toDp() })
-                    .background(error)
-                    .padding(end = Spacing.md),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        PtutIcon.Delete.image,
-                        contentDescription = null,
-                        tint = onError,
-                        modifier = Modifier
-                            .size(Sizes.statusGlyph)
-                            .graphicsLayer {
-                                scaleX = iconGrow
-                                scaleY = iconGrow
-                            },
-                    )
-                    if (past) Text(label, color = onError, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = Spacing.xxs))
+            // matchParentSize: a list item has no height bound, so the red area takes the row's own.
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .fillMaxHeight()
+                        .width(with(LocalDensity.current) { shown.toDp() })
+                        .clipToBounds()
+                        .background(error),
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = Spacing.sm)) {
+                        Icon(
+                            PtutIcon.Delete.image,
+                            contentDescription = null,
+                            tint = onError,
+                            modifier = Modifier
+                                .size(Sizes.settingsGlyph)
+                                .graphicsLayer {
+                                    scaleX = iconGrow
+                                    scaleY = iconGrow
+                                },
+                        )
+                        Text(label, color = onError, style = MaterialTheme.typography.labelMedium, maxLines = 1, modifier = Modifier.padding(top = Spacing.xxs))
+                    }
                 }
             }
         }
