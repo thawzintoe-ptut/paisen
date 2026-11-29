@@ -17,6 +17,9 @@ enum class ToastTone {
 
     /** Something was removed. A bin shuts on it, so a delete never reads as a save under a tick. */
     Deleted,
+
+    /** A rare win (a full jar, a group all square): a bigger mark, a stronger haptic, a longer hold. */
+    Milestone,
 }
 
 /** One line of confirmation. Raised by whatever did the work, worded by whatever knows the copy. */

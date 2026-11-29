@@ -27,6 +27,7 @@ val playUseCases: Module = module {
     factory { PickChallengeUseCase(get(), get(), get()) }
     factory { SettleChallengeUseCase(get(), get(), get(), get()) }
     factory { ObserveGoalJarUseCase(get(), get(), get()) }
+    factory { JarFilledByUseCase(get(), get()) }
     factory { SaveGoalUseCase(get(), get()) }
     factory { ArchiveGoalUseCase(get()) }
     factory { PutMoneyInUseCase(get(), get(), usage = getOrNull() ?: UsageLog.None) }

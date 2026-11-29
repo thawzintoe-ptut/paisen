@@ -127,6 +127,19 @@ class ObserveGoalJarUseCase(
     fun current(): Flow<Goal?> = book.goals.map { goals -> goals.lastOrNull { it.archivedAtEpochMillis == null } }
 }
 
+/**
+ * The jar this saving fills: the newest open jar fed by [categoryId], when [amount] takes it from
+ * under its target to it. Asked before the write, so the save that fills it can say so.
+ */
+class JarFilledByUseCase(private val book: PlayBook, private val observeJar: ObserveGoalJarUseCase) {
+    suspend operator fun invoke(direction: Direction, categoryId: String, amount: Satang): Goal? {
+        if (direction != Direction.Saving) return null
+        val goal = book.goals.first().lastOrNull { it.archivedAtEpochMillis == null && it.categoryId == categoryId } ?: return null
+        val saved = observeJar(goal.id).first()?.pace?.saved ?: return null
+        return goal.takeIf { saved < goal.target && saved + amount >= goal.target }
+    }
+}
+
 /** The day's spending is mostly in by six in the evening; before then a leftover is only a morning with no buys yet. */
 const val LEFTOVER_FROM_HOUR = 18
 

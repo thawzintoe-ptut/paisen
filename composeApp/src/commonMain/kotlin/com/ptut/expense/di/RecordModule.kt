@@ -129,6 +129,7 @@ val recordModule: Module = module {
             categoryUsage = categoryUsage(),
             subCategories = { scope.storedSubCategories() },
             haptics = get(),
+            jarFilledBy = getOrNull(),
             // getOrNull, as before: a graph that binds no agent draws no Quick add.
             interpretQuickAdd = getOrNull<AgentLoop>()?.let(::InterpretQuickAddUseCase),
             answerQuestion = get(),

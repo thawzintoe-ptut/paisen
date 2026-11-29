@@ -12,6 +12,7 @@ import com.ptut.expense.domain.play.MonthCloseState
 import com.ptut.expense.domain.play.SealMonthUseCase
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -53,6 +54,8 @@ class CloseMonthViewModel(
     private val sealMonth: SealMonthUseCase,
     categories: Flow<List<Category>> = flowOf(emptyList()),
     private val toasts: ToastMessages? = null,
+    /** The seal is a milestone: the stamp on screen is the mark, this is the feel. */
+    private val haptics: Haptics? = null,
 ) : ViewModel() {
 
     private val step = MutableStateFlow(0)
@@ -66,7 +69,11 @@ class CloseMonthViewModel(
 
     fun seal() {
         // The seal is read back from the book, so a failed write leaves it unsealed on screen.
-        viewModelScope.launch { runSuspendCatching { sealMonth(month) }.onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) } }
+        viewModelScope.launch {
+            runSuspendCatching { sealMonth(month) }
+                .onSuccess { haptics?.milestone() }
+                .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
+        }
     }
 
     private fun MonthCloseState.asUiState(at: Int, categories: List<Category>): CloseMonthUiState {

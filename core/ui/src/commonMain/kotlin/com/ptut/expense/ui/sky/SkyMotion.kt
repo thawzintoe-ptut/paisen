@@ -5,6 +5,7 @@ import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
@@ -17,12 +18,15 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import com.ptut.expense.design.SkySizes
@@ -30,6 +34,7 @@ import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
+import kotlin.math.ceil
 
 /**
  * #200: a figure or a line that changes slides up into place and fades, so the eye sees that it
@@ -106,3 +111,33 @@ fun SkyProgress(modifier: Modifier = Modifier) {
         color = MaterialTheme.colorScheme.primary,
     )
 }
+
+/**
+ * A glyph that turns while [turning] (a sync, a refresh) and, once the work ends, finishes its turn
+ * upright instead of stopping at an angle. With reduce motion on it stays still.
+ */
+@Composable
+fun SkyTurningIcon(icon: ImageVector, turning: Boolean, tint: Color, modifier: Modifier = Modifier) {
+    val still = ptutReduceMotion
+    val angle = remember { Animatable(0f) }
+    val motion = MaterialTheme.ptutMotion
+    LaunchedEffect(turning, still) {
+        if (still) {
+            angle.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (turning) {
+            while (true) {
+                angle.animateTo(angle.value + FULL_TURN, tween(TURN_MILLIS, easing = LinearEasing))
+            }
+        } else {
+            val upright = ceil(angle.value / FULL_TURN) * FULL_TURN
+            angle.animateTo(upright, tween(motion.chip.inMillis, easing = motion.standard))
+            angle.snapTo(0f)
+        }
+    }
+    Icon(icon, contentDescription = null, tint = tint, modifier = modifier.graphicsLayer { rotationZ = angle.value })
+}
+
+private const val FULL_TURN = 360f
+private const val TURN_MILLIS = 900

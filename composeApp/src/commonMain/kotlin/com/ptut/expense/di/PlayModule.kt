@@ -55,6 +55,6 @@ val playModule: Module = module {
     viewModel { (month: String) ->
         MonthStoryViewModel(month = month, getStory = get(), markSeen = get(), categories = liveCategories(), shareAmounts = choice(false) { it.play.shareAmounts })
     }
-    viewModel { (month: String) -> CloseMonthViewModel(month = month, getClose = get(), sealMonth = get(), categories = liveCategories(), toasts = get()) }
+    viewModel { (month: String) -> CloseMonthViewModel(month = month, getClose = get(), sealMonth = get(), categories = liveCategories(), toasts = get(), haptics = get()) }
     viewModel { MoneyScoreViewModel(getScore = get()) }
 }

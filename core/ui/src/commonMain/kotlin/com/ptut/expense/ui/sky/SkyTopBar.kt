@@ -85,7 +85,8 @@ fun SkyBarIconAction(icon: PtutIcon, label: String, onClick: () -> Unit, modifie
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(Sizes.minTouchTarget)
-            .tappable(CircleShape, Role.Button, onClick = onClick),
+            // Back, close and edit give under the finger like every other button.
+            .tappable(CircleShape, Role.Button, pressScale = ICON_PRESS, onClick = onClick),
     ) {
         Icon(
             imageVector = icon.image,
@@ -118,3 +119,5 @@ fun SkyLargeTitle(text: String, modifier: Modifier = Modifier) {
 private const val LEAD = "lead"
 private const val TITLE = "title"
 private const val TRAIL = "trail"
+
+private const val ICON_PRESS = 0.86f

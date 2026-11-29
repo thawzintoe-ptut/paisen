@@ -16,6 +16,9 @@ import com.ptut.expense.domain.shared.SharedExpense
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.SplitMode
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -32,6 +35,34 @@ private val Half = Satang.ofMinorUnits(24_000)
 private val Whole = Satang.ofMinorUnits(48_000)
 
 class RecordPaymentViewModelTest : ViewModelTest() {
+
+    /** The payment that brings every balance to zero is a milestone, not an everyday save. */
+    @Test
+    fun `the payment that settles the whole group is a milestone`() = runTest {
+        assertEquals(ToastTone.Milestone, toneAfterPaying("240"))
+    }
+
+    @Test
+    fun `a payment that leaves something owed is an everyday save`() = runTest {
+        assertEquals(ToastTone.Success, toneAfterPaying("100"))
+    }
+
+    private suspend fun TestScope.toneAfterPaying(amount: String): ToastTone {
+        val repository = FakeSharedRepository()
+        repository.snapshot.value = repository.snapshot.value.copy(
+            expenseVersions = listOf(expense("rent", payer = "me", "me" to 24_000, "aye" to 24_000)),
+        )
+        val toasts = ToastMessages()
+        val viewModel = recordPaymentViewModel(groupId = "g1", fromMemberId = "aye", toMemberId = "me", repository = repository, toasts = toasts)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        viewModel.setAmount(amount)
+        runCurrent()
+        viewModel.record()
+        repository.gate.complete(Unit)
+        runCurrent()
+        return toasts.messages.first().tone
+    }
 
     /** #6: the second tap lands while the first payment is still writing. */
     @Test
@@ -236,7 +267,14 @@ class RecordPaymentViewModelTest : ViewModelTest() {
 }
 
 /** Record payment as Koin builds it, its use cases over [repository]. */
-private fun recordPaymentViewModel(groupId: String, fromMemberId: String, toMemberId: String, repository: FakeSharedRepository, amount: String? = null) = RecordPaymentViewModel(
+private fun recordPaymentViewModel(
+    groupId: String,
+    fromMemberId: String,
+    toMemberId: String,
+    repository: FakeSharedRepository,
+    amount: String? = null,
+    toasts: ToastMessages? = null,
+) = RecordPaymentViewModel(
     groupId = groupId,
     fromMemberId = fromMemberId,
     toMemberId = toMemberId,
@@ -245,4 +283,5 @@ private fun recordPaymentViewModel(groupId: String, fromMemberId: String, toMemb
     recordPayment = RecordPaymentUseCase(repository),
     removePayment = RemovePaymentUseCase(repository),
     prefillAmount = amount,
+    toasts = toasts,
 )

@@ -19,6 +19,7 @@ import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.money
 import com.ptut.expense.domain.shared.moneyFormat
+import com.ptut.expense.domain.shared.nets
 import com.ptut.expense.domain.shared.parseMinor
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.domain.usage.UsageEvent
@@ -28,6 +29,7 @@ import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -203,6 +205,7 @@ class RecordPaymentViewModel(
         val group = snapshot.value.group(groupId) ?: return
         val amount = amountOf(state.form, group) ?: return
         val removePayment = removePayment
+        val settlesGroup = settlesGroup(amount)
         form.update { it.copy(saving = true, failed = false) }
         viewModelScope.launch {
             val input = PaymentInput(groupId, fromMemberId, toMemberId, amount, state.form.method, state.form.occurredAtEpochMillis)
@@ -210,17 +213,27 @@ class RecordPaymentViewModel(
                 form.update { it.copy(saving = false, failed = true) }
                 return@launch
             }
-            haptics?.saved()
+            if (settlesGroup) haptics?.milestone() else haptics?.saved()
             usage.log(UsageEvent.PaymentRecorded)
             toasts?.show(
                 ToastMessage(
-                    text = AppText.copy.shared.payment.recorded,
+                    text = if (settlesGroup) AppText.copy.shared.payment.allSquareIn(group.name) else AppText.copy.shared.payment.recorded,
+                    tone = if (settlesGroup) ToastTone.Milestone else ToastTone.Success,
                     action = ToastAction(AppText.copy.common.undo) { removePayment(id) },
                 ),
             )
             saved.value = true
             onDone()
         }
+    }
+
+    /** Whether this payment brings every member's balance to zero, read before it is written. */
+    private fun settlesGroup(amount: Satang): Boolean {
+        val nets = snapshot.value.nets(groupId).toMutableMap()
+        if (nets.values.all { it == Satang.Zero }) return false
+        nets[fromMemberId] = (nets[fromMemberId] ?: Satang.Zero) + amount
+        nets[toMemberId] = (nets[toMemberId] ?: Satang.Zero) - amount
+        return nets.values.all { it == Satang.Zero }
     }
 
     /** Only when the money comes to you and something is still owed. */

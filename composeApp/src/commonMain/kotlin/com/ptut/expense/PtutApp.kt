@@ -177,7 +177,11 @@ private fun LedgerShell() {
     LaunchedEffect(haptics) {
         haptics.events.collect { event ->
             hapticFeedback.performHapticFeedback(
-                if (event == HapticEvent.Saved) HapticFeedbackType.Confirm else HapticFeedbackType.Reject,
+                when (event) {
+                    HapticEvent.Saved -> HapticFeedbackType.Confirm
+                    HapticEvent.Deleted -> HapticFeedbackType.Reject
+                    HapticEvent.Milestone -> HapticFeedbackType.LongPress
+                },
             )
         }
     }

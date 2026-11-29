@@ -24,6 +24,8 @@ data class SharedPaymentCopy(
     val owes: (String, String, String) -> String = { debtor, creditor, amount -> "$debtor owes ${sharedEnYou(creditor)} $amount" },
     val record: (String) -> String = { amount -> "Record $amount" },
     val recorded: String = "Payment recorded",
+    /** The payment that settled the whole group. */
+    val allSquareIn: (group: String) -> String = { group -> "All square in $group" },
     /** #76: a save that didn't land. */
     val didntSave: (amount: String) -> String = { amount -> "Couldn't record $amount" },
     val keptTyped: String = "Nothing was saved. What you typed is still here, so try again.",
@@ -62,6 +64,7 @@ val BurmeseSharedPayment = SharedPaymentCopy(
     owes = { debtor, creditor, amount -> "${sharedMyBy(debtor)} ${sharedMyTo(creditor)} $amount ပေးရမယ်" },
     record = { amount -> "$amount မှတ်မယ်" },
     recorded = "ပေးချေမှု မှတ်ပြီးပြီ",
+    allSquareIn = { group -> "$group မှာ အကြွေး ကင်းပြီ" },
     didntSave = { amount -> "$amount ကို မမှတ်နိုင်ဘူး" },
     keptTyped = "ဘာမှ မသိမ်းရသေးဘူး။ ရိုက်ထားတာတွေ ဒီမှာ ရှိနေတုန်းပဲ၊ ထပ်ကြိုးစားပါ။",
     payBy = { to, masked -> "${sharedMyTo(to)} PromptPay $masked နဲ့ ပေးမယ်" },
@@ -99,6 +102,7 @@ val ThaiSharedPayment = SharedPaymentCopy(
     owes = { debtor, creditor, amount -> "$debtor ต้องจ่าย $creditor $amount" },
     record = { amount -> "บันทึก $amount" },
     recorded = "บันทึกการจ่ายเงินแล้ว",
+    allSquareIn = { group -> "$group เคลียร์ครบแล้ว" },
     didntSave = { amount -> "บันทึก $amount ไม่ได้" },
     keptTyped = "ยังไม่ได้บันทึกอะไร สิ่งที่คุณพิมพ์ยังอยู่ ลองอีกครั้ง",
     payBy = { to, masked -> "จ่ายให้ $to ผ่าน PromptPay $masked" },

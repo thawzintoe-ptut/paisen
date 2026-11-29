@@ -1,6 +1,8 @@
 package com.ptut.expense.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,7 +10,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
@@ -28,9 +32,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import com.ptut.expense.design.BinDraw
 import com.ptut.expense.design.CheckDraw
 import com.ptut.expense.design.GlassSurface
@@ -39,10 +45,13 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
+import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.ui.sky.SkyTextAction
+import kotlinx.coroutines.launch
 
 /**
  * Renders the one toast the app has at a time. It takes the message rather than the channel, so
@@ -63,14 +72,22 @@ fun ToastHost(
     val rise = motion.toastRise.orStill()
     val leave = motion.scrim.orStill()
 
+    val milestone = message?.tone == ToastTone.Milestone && !ptutReduceMotion
     AnimatedVisibility(
         visible = message != null,
         // The toast takes the emphasized curve page 01 assigns it, and leaves on the exit one:
         // "nothing should linger once the user has decided it is done". It rises a short way and
         // grows a touch rather than travelling its whole height, and sinks the same way as it goes.
-        enter = fadeIn(tween(rise, easing = motion.emphasized)) +
-            slideInVertically(tween(rise, easing = motion.emphasized)) { height -> (height * TOAST_TRAVEL).toInt() } +
-            scaleIn(tween(rise, easing = motion.emphasized), initialScale = TOAST_GROW),
+        // A milestone rises on a spring with a little overshoot; an everyday save stays calm.
+        enter = if (milestone) {
+            fadeIn(tween(rise, easing = motion.emphasized)) +
+                slideInVertically(spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS)) { height -> (height * TOAST_TRAVEL).toInt() } +
+                scaleIn(spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS), initialScale = MILESTONE_GROW)
+        } else {
+            fadeIn(tween(rise, easing = motion.emphasized)) +
+                slideInVertically(tween(rise, easing = motion.emphasized)) { height -> (height * TOAST_TRAVEL).toInt() } +
+                scaleIn(tween(rise, easing = motion.emphasized), initialScale = TOAST_GROW)
+        },
         exit = fadeOut(tween(leave, easing = motion.exit)) +
             slideOutVertically(tween(leave, easing = motion.exit)) { height -> (height * TOAST_TRAVEL).toInt() } +
             scaleOut(tween(leave, easing = motion.exit), targetScale = TOAST_GROW),
@@ -78,11 +95,11 @@ fun ToastHost(
     ) {
         val tone = lastShown?.tone ?: ToastTone.Success
         val container = when (tone) {
-            ToastTone.Success, ToastTone.Deleted -> MaterialTheme.ptut.toastBg
+            ToastTone.Success, ToastTone.Deleted, ToastTone.Milestone -> MaterialTheme.ptut.toastBg
             ToastTone.Error -> MaterialTheme.colorScheme.errorContainer
         }
         val content = when (tone) {
-            ToastTone.Success, ToastTone.Deleted -> MaterialTheme.ptut.toastOn
+            ToastTone.Success, ToastTone.Deleted, ToastTone.Milestone -> MaterialTheme.ptut.toastOn
             ToastTone.Error -> MaterialTheme.colorScheme.onErrorContainer
         }
         val action = lastShown?.action
@@ -113,6 +130,8 @@ fun ToastHost(
                         ToastTone.Success -> key(lastShown) {
                             CheckDraw(size = Sizes.toastIcon, color = MaterialTheme.ptut.toastCheck)
                         }
+
+                        ToastTone.Milestone -> key(lastShown) { MilestoneMark(size = Sizes.toastIcon) }
 
                         ToastTone.Deleted -> key(lastShown) {
                             BinDraw(size = Sizes.toastIcon, color = MaterialTheme.ptut.toastOn)
@@ -155,3 +174,42 @@ private const val TOAST_TRAVEL = 0.6f
 
 /** The size it grows from, and shrinks back to as it leaves. */
 private const val TOAST_GROW = 0.92f
+
+/**
+ * A milestone's mark: an accent disc springs open, the tick draws on it, and one ring spreads out
+ * and fades. With reduce motion on the disc and tick are simply there and no ring is drawn.
+ */
+@Composable
+private fun MilestoneMark(size: Dp) {
+    val motion = MaterialTheme.ptutMotion
+    val still = ptutReduceMotion
+    val disc = remember { Animatable(if (still) 1f else 0f) }
+    val ring = remember { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        launch { disc.animateTo(1f, spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS)) }
+        launch { ring.animateTo(1f, tween(motion.navIndicator.inMillis * 2, easing = motion.standard)) }
+    }
+    val accent = MaterialTheme.ptut.accent
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+        Canvas(Modifier.matchParentSize()) {
+            val radius = this.size.minDimension / 2
+            if (!still) {
+                drawCircle(
+                    color = accent.copy(alpha = RING_ALPHA * (1f - ring.value)),
+                    radius = radius * (1f + RING_GROW * ring.value),
+                    style = Stroke(width = radius * RING_WIDTH),
+                )
+            }
+            drawCircle(color = accent, radius = radius * disc.value)
+        }
+        CheckDraw(size = size * CHECK_ON_DISC, color = MaterialTheme.ptut.accentOn)
+    }
+}
+
+private const val MILESTONE_BOUNCE = 0.6f
+private const val MILESTONE_STIFFNESS = 500f
+private const val MILESTONE_GROW = 0.85f
+private const val RING_ALPHA = 0.5f
+private const val RING_GROW = 0.9f
+private const val RING_WIDTH = 0.18f
+private const val CHECK_ON_DISC = 0.7f

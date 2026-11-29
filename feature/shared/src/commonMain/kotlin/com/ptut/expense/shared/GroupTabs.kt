@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
@@ -48,6 +49,7 @@ import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkySectionHeader
 import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkyTextAction
+import com.ptut.expense.ui.sky.SkyTurningIcon
 import com.ptut.expense.ui.sky.skyItem
 import com.ptut.expense.ui.sky.skyShared
 
@@ -132,7 +134,9 @@ internal fun GroupHeader(
         }
         Text(state.spendLine, style = MaterialTheme.typography.bodyMedium, color = on, modifier = Modifier.padding(top = Spacing.xs))
         state.syncLine?.let { line ->
-            Row(Modifier.padding(top = Spacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = Spacing.xxs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                // Turns while the group syncs, so a pull or Try again shows it is working.
+                SkyTurningIcon(PtutIcon.Sync.image, turning = refreshing, tint = on, modifier = Modifier.size(Sizes.statusGlyph))
                 Text(line, style = MaterialTheme.typography.labelMedium, color = on, modifier = Modifier.weight(1f, fill = false))
                 if (state.canRetrySync) {
                     SkyTextAction(label = LocalCopy.current.common.tryAgain, onClick = onRetrySync, enabled = !refreshing, ink = on)

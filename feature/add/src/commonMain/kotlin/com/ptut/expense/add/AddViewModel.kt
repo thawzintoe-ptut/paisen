@@ -32,6 +32,7 @@ import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.ledger.GetLastRateUseCase
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
+import com.ptut.expense.domain.play.JarFilledByUseCase
 import com.ptut.expense.domain.record.DraftGap
 import com.ptut.expense.domain.record.priceForeignAmount
 import com.ptut.expense.domain.record.validateTransactionDraft
@@ -48,6 +49,7 @@ import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -233,6 +235,8 @@ class AddViewModel(
     private val categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
     /** #114: a haptic on every save and delete, played by the shell. */
     private val haptics: Haptics = Haptics(),
+    /** A saving that fills a goal jar is a milestone. Null in a graph with no play book. */
+    private val jarFilledBy: JarFilledByUseCase? = null,
     /** #207: reads a typed sentence. Null in a graph that binds no agent. */
     private val interpretQuickAdd: InterpretQuickAddUseCase? = null,
     /** Answers a question typed into Quick add. */
@@ -623,10 +627,13 @@ class AddViewModel(
         val amount = foreign?.inHome ?: current.entry.toSatang()
         state.update { it.copy(saving = true) }
         viewModelScope.launch {
+            val direction = current.kind.filedUnder(category)
+            // Asked before the write: afterwards the jar already reads as full.
+            val filled = jarFilledBy?.invoke(direction, category.id, amount)
             recordTransaction(
                 TransactionDraft(
                     amount = amount,
-                    direction = current.kind.filedUnder(category),
+                    direction = direction,
                     categoryId = category.id,
                     subCategoryId = current.subCategory?.id,
                     occurredAtEpochMillis = current.occurredAtEpochMillis,
@@ -636,9 +643,15 @@ class AddViewModel(
             )
             // formatCompact, not format: the design's line is `Saved ฿485 · Food & drink`, and
             // `฿485.00` in a sentence reads as a machine reporting rather than a receipt.
-            haptics.saved()
+            if (filled != null) haptics.milestone() else haptics.saved()
             usageLog.log(UsageEvent.ExpenseAdded)
-            toasts.show(ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name)))
+            toasts.show(
+                if (filled != null) {
+                    ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone)
+                } else {
+                    ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name))
+                },
+            )
             state.update { it.copy(saving = false, saved = true) }
         }
     }

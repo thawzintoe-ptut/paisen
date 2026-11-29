@@ -8,6 +8,8 @@ import kotlin.time.Duration.Companion.seconds
 data class ToastTimings(
     val push: Duration = 300.milliseconds,
     val toastHold: Duration = 2_600.milliseconds,
+    /** A milestone holds a second longer: it is rare, and worth reading twice. */
+    val milestoneHold: Duration = 3_600.milliseconds,
     val undoWindow: Duration = 4.seconds,
     val spokenUndoWindow: Duration = 20.seconds,
 ) {

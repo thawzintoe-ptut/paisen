@@ -6,6 +6,7 @@ import com.ptut.expense.domain.app.RunStartupTasksUseCase
 import com.ptut.expense.ui.ScreenReader
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,13 @@ class AppViewModel(
                 shownAt = TimeSource.Monotonic.markNow()
                 // An Undo stays longer than a plain line, longer still while it is read aloud, and leaves
                 // sooner if the next line or screen comes first. Undo already tapped means nothing runs.
-                delay(if (message.action != null) motion.undoWindowFor(screenReader.isOn()) else motion.toastHold)
+                delay(
+                    when {
+                        message.action != null -> motion.undoWindowFor(screenReader.isOn())
+                        message.tone == ToastTone.Milestone -> motion.milestoneHold
+                        else -> motion.toastHold
+                    },
+                )
                 if (shown.value === message) {
                     shown.value = null
                     leave(message)

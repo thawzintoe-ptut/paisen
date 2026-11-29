@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
 
 /** What a haptic confirms (#114): a write that landed, or a delete. */
-enum class HapticEvent { Saved, Deleted }
+enum class HapticEvent { Saved, Deleted, Milestone }
 
 /**
  * Every save and delete gets a haptic, so the reader knows it landed without looking (#114).
@@ -27,5 +27,10 @@ class Haptics {
 
     fun deleted() {
         channel.trySend(HapticEvent.Deleted)
+    }
+
+    /** A rare win; played stronger than a save so it is not mistaken for one. */
+    fun milestone() {
+        channel.trySend(HapticEvent.Milestone)
     }
 }
