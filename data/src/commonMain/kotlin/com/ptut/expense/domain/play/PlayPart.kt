@@ -64,6 +64,8 @@ data class PlayGate(
     /** #116: the two release switches. The jar is v1 and waits on neither. */
     val v2On: Boolean = true,
     val laterOn: Boolean = true,
+    /** The beta's play: the run, its stamps, the guess and the challenges, ahead of the rest of later. */
+    val betaOn: Boolean = true,
 ) {
 
     fun offers(part: PlayPart): Boolean = flagOn && part.offered(debug) && when (part) {
@@ -72,11 +74,13 @@ data class PlayGate(
         // M03: thanks for a payment is a Should, not play.
         PlayPart.Reactions -> v2On
 
+        PlayPart.Run, PlayPart.Stamps, PlayPart.Guess, PlayPart.Challenge -> laterOn || betaOn
+
         else -> laterOn
     }
 
     companion object {
         /** A graph that binds no gate, such as a screen test's, offers no play at all. */
-        val Off = PlayGate(flagOn = false, debug = false, v2On = false, laterOn = false)
+        val Off = PlayGate(flagOn = false, debug = false, v2On = false, laterOn = false, betaOn = false)
     }
 }

@@ -30,16 +30,26 @@ class ObservePlayOnUseCaseTest {
 
     @Test
     fun `with both release switches off only the jar is offered`() = runTest {
-        val v1 = on(gate = PlayGate(flagOn = true, debug = false, v2On = false, laterOn = false))
+        val v1 = on(gate = PlayGate(flagOn = true, debug = false, v2On = false, laterOn = false, betaOn = false))
 
         assertEquals(listOf(PlayPart.GoalJar), PlayPart.entries.filter(v1::offered))
     }
 
     @Test
     fun `the v2 switch brings back thanks and nothing else of play`() = runTest {
-        val v2 = on(gate = PlayGate(flagOn = true, debug = false, v2On = true, laterOn = false))
+        val v2 = on(gate = PlayGate(flagOn = true, debug = false, v2On = true, laterOn = false, betaOn = false))
 
         assertEquals(listOf(PlayPart.GoalJar, PlayPart.Reactions), PlayPart.entries.filter(v2::offered))
+    }
+
+    @Test
+    fun `the play beta switch brings stamps guesses and challenges with the run they need`() = runTest {
+        val beta = on(gate = PlayGate(flagOn = true, debug = false, v2On = false, laterOn = false, betaOn = true))
+
+        assertEquals(
+            listOf(PlayPart.Run, PlayPart.Stamps, PlayPart.Guess, PlayPart.Challenge, PlayPart.GoalJar),
+            PlayPart.entries.filter(beta::offered),
+        )
     }
 
     @Test

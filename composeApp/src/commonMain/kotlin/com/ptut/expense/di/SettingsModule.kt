@@ -55,7 +55,7 @@ val settingsModule: Module = module {
             canLock = getOrNull<DeviceAuth>()?.isAvailable() == true,
             showNoteTone = flagOn(Flag.NoteTone),
             showHomeCurrency = currenciesOn(),
-            showPlay = flagOn(Flag.Play) && laterOn(),
+            showPlay = flagOn(Flag.Play) && (laterOn() || playBetaOn()),
             showJar = flagOn(Flag.Play),
             showUsage = getOrNull<UsageLog>()?.sends == true,
             showStoreRows = get<AppBuild>().storeId != null,

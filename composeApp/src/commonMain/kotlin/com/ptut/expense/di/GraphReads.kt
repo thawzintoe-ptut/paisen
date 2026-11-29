@@ -44,6 +44,9 @@ internal fun Scope.v2On(): Boolean = flagOn(Flag.V2)
 /** #116: the Nice column, which is play without the goal jar. */
 internal fun Scope.laterOn(): Boolean = flagOn(Flag.Later)
 
+/** Stamps, guesses and challenges, on from the beta while the rest of play waits on [laterOn]. */
+internal fun Scope.playBetaOn(): Boolean = flagOn(Flag.PlayBeta)
+
 /** Other currencies (#33–#48): on in release since 19 Nov 2026. The one switch for all three places. */
 internal fun Scope.currenciesOn(): Boolean = flagOn(Flag.Currencies)
 

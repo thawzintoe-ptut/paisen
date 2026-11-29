@@ -20,6 +20,9 @@ enum class Flag(val key: String, val default: Boolean) {
 
     /** #116: the Nice column, which is every play screen but the goal jar. */
     Later("later_on", default = false),
+
+    /** Stamps, guesses and challenges (with the run that earns stamps) on from the beta, ahead of [Later]. */
+    PlayBeta("play_beta_on", default = true),
 }
 
 /**

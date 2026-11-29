@@ -51,7 +51,7 @@ val todayModule: Module = module {
             goals = get<PlayBook>().goals,
             // #103: the press and roll are play's motion, so they follow the switch that turns play off.
             // #116: with play held back, a caught slip and a filled jar still press and roll (M01, J05).
-            playMotion = get<ObservePlayOnUseCase>()(if (laterOn()) PlayPart.Stamps else PlayPart.GoalJar),
+            playMotion = get<ObservePlayOnUseCase>()(if (laterOn() || playBetaOn()) PlayPart.Stamps else PlayPart.GoalJar),
             toasts = get(),
             usage = getOrNull() ?: UsageLog.None,
             offersFolders = v2On(),
