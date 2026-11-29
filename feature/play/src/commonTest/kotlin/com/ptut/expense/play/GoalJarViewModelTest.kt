@@ -22,6 +22,9 @@ import com.ptut.expense.domain.play.PutMoneyInUseCase
 import com.ptut.expense.domain.play.RemoveSaidDepositUseCase
 import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -53,6 +56,7 @@ class GoalJarViewModelTest : ViewModelTest() {
         putIn: Boolean = false,
         recorder: Recorder = Recorder(FakeLedger(rows)),
         categories: List<Category> = Category.seed(),
+        toasts: ToastMessages? = null,
     ): GoalJarViewModel {
         val ledger = ObserveTransactionsUseCase(recorder)
         val homeToday = GetHomeTodayUseCase(clockAt(today))
@@ -67,6 +71,7 @@ class GoalJarViewModelTest : ViewModelTest() {
             removeSaidDeposit = RemoveSaidDepositUseCase(book),
             categories = flowOf(categories),
             openPutIn = putIn,
+            toasts = toasts,
         )
         backgroundScope.launch { jar.uiState.collect {} }
         runCurrent()
@@ -122,6 +127,22 @@ class GoalJarViewModelTest : ViewModelTest() {
         assertEquals("Moved to Savings ••4821", state.deposits.first().name)
         assertEquals("+฿220", state.deposits.first().amount)
         assertNull(state.savesTo)
+    }
+
+    /** A cash jar filled by I moved it is the same milestone as a saving that fills it from Add. */
+    @Test
+    fun `the move that fills the jar is a milestone`() = runTest {
+        val toasts = ToastMessages()
+        val almost = listOf(spendOn("s1", today, 1_150_000, category = "savings", direction = Direction.Saving))
+        val jar = jar(FakePlayBook(goals = listOf(goal.copy(categoryId = "savings"))), rows = almost, putIn = true, toasts = toasts)
+
+        jar.pick(Satang(50_000))
+        jar.moved()
+        runCurrent()
+
+        val toast = toasts.messages.first()
+        assertEquals(ToastTone.Milestone, toast.tone)
+        assertEquals("Your jar is full: Chiang Mai", toast.text)
     }
 
     @Test

@@ -270,9 +270,18 @@ class GoalJarViewModel(
         // A second tap before the first lands would save the money twice.
         if (putting) return
         putting = true
+        // Read before the move: afterwards the jar already reads as full.
+        val fills = jar.pace.saved < jar.goal.target && jar.pace.saved + amount >= jar.goal.target
         viewModelScope.launch {
             runSuspendCatching { put(jar.goal, amount) }
-                .onSuccess { dismissSheet() }
+                .onSuccess {
+                    dismissSheet()
+                    // The same milestone a saving from Add gives when it fills the jar.
+                    if (fills) {
+                        haptics?.milestone()
+                        toasts?.show(ToastMessage(AppText.copy.add.jarFull(jar.goal.name), tone = ToastTone.Milestone))
+                    }
+                }
                 .onFailure { failed() }
             putting = false
         }
