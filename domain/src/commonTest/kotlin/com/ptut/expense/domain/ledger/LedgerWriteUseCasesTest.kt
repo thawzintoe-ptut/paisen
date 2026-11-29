@@ -158,6 +158,35 @@ class LedgerWriteUseCasesTest {
         assertEquals(listOf("removeExpense e1"), shared.calls)
     }
 
+    /** A swipe deletes a row of its own at once; Undo is the way back. */
+    @Test
+    fun aSwipedRowOfItsOwnIsDeleted() = runTest {
+        val ledger = RecordingLedger(listOf(lunch))
+
+        val result = DeleteFromListUseCase(ledger, RecordingSharedRepository(), DeleteTransactionUseCase(ledger))("t1")
+
+        assertEquals(ListDelete.Deleted(DeleteReceipt(lunch, null, removedShared = false, groupName = null)), result)
+        assertTrue(ledger.rows().isEmpty())
+    }
+
+    /** A shared row asks about the group's copy, and only the record can ask; the list keeps it. */
+    @Test
+    fun aSwipedSharedRowGoesToItsRecordInstead() = runTest {
+        val ledger = RecordingLedger(listOf(lunch))
+
+        val result = DeleteFromListUseCase(ledger, sharedLunch(), DeleteTransactionUseCase(ledger))("t1")
+
+        assertEquals(ListDelete.AskOnRecord, result)
+        assertEquals(listOf(lunch), ledger.rows())
+    }
+
+    @Test
+    fun aSwipedRowAlreadyGoneDeletesNothing() = runTest {
+        val ledger = RecordingLedger(emptyList())
+
+        assertEquals(ListDelete.Gone, DeleteFromListUseCase(ledger, null, DeleteTransactionUseCase(ledger))("t1"))
+    }
+
     @Test
     fun anUntickedGroupCopyStays() = runTest {
         val shared = sharedLunch()

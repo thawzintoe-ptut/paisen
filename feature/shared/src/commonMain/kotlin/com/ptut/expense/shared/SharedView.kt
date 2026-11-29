@@ -72,6 +72,7 @@ import com.ptut.expense.ui.sky.SkyChoiceSheet
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyHeroCard
 import com.ptut.expense.ui.sky.SkyKeyValueRow
+import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyPageSheet
 import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkyStatCard
@@ -112,6 +113,8 @@ fun SharedView(
     val arrive = Modifier.skyArrive(ready = uiState != SharedUiState.Loading)
     val body: @Composable (Modifier) -> Unit = { inner ->
         Box(inner.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+            // Group cards' place, under the bar, until the groups are read.
+            SkyLoadingRows(loading = uiState == SharedUiState.Loading, rows = SHARED_LOADING_ROWS, modifier = Modifier.padding(top = SkySizes.topBar + Spacing.md))
             when (uiState) {
                 SharedUiState.Loading -> Unit
 
@@ -642,3 +645,5 @@ private const val SHEET_GROUP = "group"
 private const val SHEET_PERSON = "person"
 private const val SHEET_CODE = "code"
 private const val SHEET_SIGN_IN = "sign-in"
+
+private const val SHARED_LOADING_ROWS = 3

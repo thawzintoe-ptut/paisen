@@ -92,7 +92,9 @@ import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatNet
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.ReportsCopy
+import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyPageSheet
+import com.ptut.expense.ui.sky.SkyPlaceholderBlock
 import com.ptut.expense.ui.sky.SkySectionHeader
 import com.ptut.expense.ui.sky.skyArrive
 
@@ -117,6 +119,13 @@ fun ReportsView(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.ptut.heroBg)) {
+        // The chart's place, then the category rows under it.
+        SkyLoadingRows(
+            loading = uiState == ReportsUiState.Loading,
+            rows = REPORT_LOADING_ROWS,
+            modifier = Modifier.padding(top = SkySizes.topBar + Spacing.md),
+            top = { SkyPlaceholderBlock(Modifier.fillMaxWidth().height(SkySizes.reportChart).padding(bottom = Spacing.md)) },
+        )
         Box(Modifier.fillMaxSize().skyArrive(ready = uiState != ReportsUiState.Loading)) {
             when (uiState) {
                 ReportsUiState.Loading -> Unit
@@ -302,6 +311,7 @@ private fun FieldTile(label: String, value: String, modifier: Modifier = Modifie
 
 /** A chart bar on its tile, as a share of the card's ink (V2 board 14: 22%). */
 private const val BAR_FILL = 0.22f
+private const val REPORT_LOADING_ROWS = 4
 
 /** One bar's share of the wave: it waits [delay], then grows over [grow] on [easing]. */
 private fun barGrown(wave: Float, total: Int, delay: Int, grow: Int, easing: Easing): Float {

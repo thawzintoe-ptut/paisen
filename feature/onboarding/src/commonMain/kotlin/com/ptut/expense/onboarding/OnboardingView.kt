@@ -1,5 +1,9 @@
 package com.ptut.expense.onboarding
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,12 +30,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -45,7 +56,10 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutMotion
+import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Home
@@ -57,6 +71,8 @@ import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyTextAction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * First run in Sky, in three steps (S01 to S03): what PaiSeN does and the photo ask, the one K PLUS
@@ -104,10 +120,15 @@ fun OnboardingView(
         ) {
             // S02's Skip passes the setting and goes on to the goal; the other two open Today.
             StepBar(state, onSkip = if (state.step == OnboardingStep.Slips) onSkip else onFinish)
-            when (state.step) {
-                OnboardingStep.Promise -> PromiseStep()
-                OnboardingStep.Slips -> SlipsStep(state.access, onChooseFolder)
-                OnboardingStep.Goal -> GoalStep(state, onChooseGoal, onGoalAmount)
+            // Each step's words and picture fade and rise in; its buttons follow a beat later.
+            key(state.step) {
+                Column(Modifier.stepArrive(wait = 0)) {
+                    when (state.step) {
+                        OnboardingStep.Promise -> PromiseStep()
+                        OnboardingStep.Slips -> SlipsStep(state.access, onChooseFolder)
+                        OnboardingStep.Goal -> GoalStep(state, onChooseGoal, onGoalAmount)
+                    }
+                }
             }
             restoreProblem?.let { problem ->
                 Text(
@@ -119,23 +140,25 @@ fun OnboardingView(
             }
             Box(Modifier.height(Spacing.md))
         }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.xs),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            when (state.step) {
-                // Allow photos asks, then step two shows the answer; by hand opens Today with no folder.
-                OnboardingStep.Promise -> {
-                    SkyButton(label = text.allowPhotos, onClick = onAllowPhotoAccess, enabled = !restoring, modifier = Modifier.fillMaxWidth())
-                    SkyTextAction(label = text.byHand, onClick = onFinish, enabled = !restoring, modifier = Modifier.padding(top = Spacing.xs))
-                    SkyTextAction(label = text.restore, onClick = onRestore, enabled = !restoring, ink = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        key(state.step) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.xs).stepArrive(wait = ACTIONS_WAIT),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                when (state.step) {
+                    // Allow photos asks, then step two shows the answer; by hand opens Today with no folder.
+                    OnboardingStep.Promise -> {
+                        SkyButton(label = text.allowPhotos, onClick = onAllowPhotoAccess, enabled = !restoring, modifier = Modifier.fillMaxWidth())
+                        SkyTextAction(label = text.byHand, onClick = onFinish, enabled = !restoring, modifier = Modifier.padding(top = Spacing.xs))
+                        SkyTextAction(label = text.restore, onClick = onRestore, enabled = !restoring, ink = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
 
-                OnboardingStep.Slips -> SlipsActions(state.access, onAllowPhotoAccess, onOpenSettings, onSkip, onBack)
+                    OnboardingStep.Slips -> SlipsActions(state.access, onAllowPhotoAccess, onOpenSettings, onSkip, onBack)
 
-                OnboardingStep.Goal -> {
-                    SkyButton(label = text.startJar, onClick = onStartJar, enabled = state.canStartJar, modifier = Modifier.fillMaxWidth())
-                    SkyTextAction(label = text.notNow, onClick = onFinish, enabled = true, modifier = Modifier.padding(top = Spacing.xs))
+                    OnboardingStep.Goal -> {
+                        SkyButton(label = text.startJar, onClick = onStartJar, enabled = state.canStartJar, modifier = Modifier.fillMaxWidth())
+                        SkyTextAction(label = text.notNow, onClick = onFinish, enabled = true, modifier = Modifier.padding(top = Spacing.xs))
+                    }
                 }
             }
         }
@@ -157,13 +180,22 @@ private fun StepBar(state: OnboardingUiState, onSkip: () -> Unit) {
             modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(Spacing.s6),
         ) {
+            val motion = MaterialTheme.ptutMotion
+            val ink = MaterialTheme.colorScheme.primary
             OnboardingStep.entries.forEach { step ->
                 val reached = step.ordinal < state.stepNumber
+                // The ink slides along the segment as a step is reached, and back out on Back.
+                val filled by animateFloatAsState(
+                    targetValue = if (reached) 1f else 0f,
+                    animationSpec = if (ptutReduceMotion) snap() else tween(motion.navIndicator.inMillis, easing = motion.emphasized),
+                    label = "step ink",
+                )
                 Box(
                     Modifier
                         .size(SkySizes.stepSegmentWidth, SkySizes.stepSegmentHeight)
                         .clip(CircleShape)
-                        .background(if (reached) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer),
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .drawBehind { drawRect(ink, size = size.copy(width = size.width * filled)) },
                 )
             }
         }
@@ -455,3 +487,23 @@ private fun RestorePreviewSheet(holds: String, working: Boolean, onImport: () ->
         SkyButton(label = copy.common.cancel, onClick = { sheet.close(onCancel) }, kind = SkyButtonKind.Outline, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
+
+/** A step's block fading and rising in after [wait] ms, the motion page's arrive; still with reduce motion. */
+@Composable
+private fun Modifier.stepArrive(wait: Int): Modifier {
+    val motion = MaterialTheme.ptutMotion
+    val still = ptutReduceMotion
+    val shown = remember { Animatable(if (still) 1f else 0f) }
+    val lift = with(LocalDensity.current) { Spacing.md.toPx() }
+    LaunchedEffect(Unit) {
+        if (still) return@LaunchedEffect
+        delay(wait.toLong())
+        shown.animateTo(1f, tween(motion.arrive.inMillis, easing = motion.emphasized))
+    }
+    return graphicsLayer {
+        alpha = shown.value
+        translationY = lift * (1f - shown.value)
+    }
+}
+
+private const val ACTIONS_WAIT = 80

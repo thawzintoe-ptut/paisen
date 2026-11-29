@@ -55,6 +55,9 @@ val todayModule: Module = module {
             toasts = get(),
             usage = getOrNull() ?: UsageLog.None,
             offersFolders = v2On(),
+            deleteFromList = get(),
+            undoDelete = get(),
+            haptics = get(),
         )
     }
     // #220: Reports passes the slice it opened; Home's History passes nothing and gets the whole table.
@@ -68,6 +71,10 @@ val todayModule: Module = module {
             homeToday = get(),
             sealedMonths = get<ObserveSealedMonthsUseCase>()(),
             offersMonthIndex = v2On(),
+            deleteFromList = get(),
+            undoDelete = get(),
+            haptics = get(),
+            toasts = get(),
         )
     }
     viewModel {

@@ -61,7 +61,9 @@ import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHairline
+import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkySearchField
+import com.ptut.expense.ui.sky.SkySwipeToDelete
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.SkyTransactionRow
@@ -89,6 +91,8 @@ fun LedgerView(
     onOpenTransaction: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A row swiped past the line; true once it is gone. Null draws rows that do not swipe. */
+    onDeleteRow: (suspend (id: String, name: String) -> Boolean)? = null,
 ) {
     // The field keeps its own text: the state's query comes back after a debounce on another thread,
     // and reading it back would drop letters typed meanwhile and break Thai or Burmese composition.
@@ -100,10 +104,12 @@ fun LedgerView(
     // After the process is gone the text comes back but the state holder starts empty.
     LaunchedEffect(Unit) { if (typed.isNotEmpty()) onSearch(typed) }
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+        // Below the bar and the search field, where the first day's rows will land.
+        SkyLoadingRows(loading = uiState == LedgerUiState.Loading, modifier = Modifier.padding(top = SkySizes.topBar + SkySizes.search + Spacing.sm))
         Box(Modifier.fillMaxSize().skyArrive(ready = uiState != LedgerUiState.Loading)) {
             when (uiState) {
                 LedgerUiState.Loading -> Unit
-                is LedgerUiState.Success -> LoadedLedger(uiState, typed, search, onFilter, onOpenTransaction, onBack)
+                is LedgerUiState.Success -> LoadedLedger(uiState, typed, search, onFilter, onOpenTransaction, onBack, onDeleteRow)
             }
         }
     }
@@ -117,6 +123,7 @@ private fun LoadedLedger(
     onFilter: (LedgerFilter) -> Unit,
     onOpenTransaction: (String) -> Unit,
     onBack: () -> Unit,
+    onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
 ) {
     var filtering by rememberSaveable { mutableStateOf(false) }
     val text = LocalCopy.current.history
@@ -210,18 +217,24 @@ private fun LoadedLedger(
                 dayIndex[day.key] = list.size
                 list.item(key = day.key) { Box(skyItem()) { DayHeader(day, end = rowEnd) } }
                 list.items(day.rows, key = { it.id }) { row ->
-                    SkyTransactionRow(
-                        merchant = row.merchant,
-                        meta = row.parts.categoryAndProvenance(),
-                        amount = row.amount,
-                        icon = row.icon,
-                        direction = row.direction,
-                        time = row.parts.time,
-                        categoryColor = row.color,
-                        onClick = { onOpenTransaction(row.id) },
-                        sharedId = "ledger:${row.id}",
-                        modifier = skyItem().padding(start = Spacing.md, end = rowEnd),
-                    )
+                    SkySwipeToDelete(
+                        onDelete = { onDeleteRow?.invoke(row.id, row.merchant) ?: false },
+                        enabled = onDeleteRow != null,
+                        modifier = skyItem(),
+                    ) {
+                        SkyTransactionRow(
+                            merchant = row.merchant,
+                            meta = row.parts.categoryAndProvenance(),
+                            amount = row.amount,
+                            icon = row.icon,
+                            direction = row.direction,
+                            time = row.parts.time,
+                            categoryColor = row.color,
+                            onClick = { onOpenTransaction(row.id) },
+                            sharedId = "ledger:${row.id}",
+                            modifier = Modifier.background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = Spacing.md, end = rowEnd),
+                        )
+                    }
                 }
             }
             list.item { Box(Modifier.height(SkySizes.pillClearance)) }

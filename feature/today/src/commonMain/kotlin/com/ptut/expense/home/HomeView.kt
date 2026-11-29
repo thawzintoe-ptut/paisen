@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -75,8 +76,10 @@ import com.ptut.expense.ui.sky.SkyHeroLine
 import com.ptut.expense.ui.sky.SkyHeroPill
 import com.ptut.expense.ui.sky.SkyMoodCard
 import com.ptut.expense.ui.sky.SkyPageSheet
+import com.ptut.expense.ui.sky.SkyPlaceholderRow
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkySectionHeader
+import com.ptut.expense.ui.sky.SkySwipeToDelete
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTransactionRow
 import com.ptut.expense.ui.sky.SkyWarningBanner
@@ -127,6 +130,8 @@ fun HomeView(
     /** Just-in-time tips above the run card and the day's question; null when none is due. */
     runTip: (@Composable () -> Unit)? = null,
     questionTip: (@Composable () -> Unit)? = null,
+    /** A row swiped past the line; true once it is gone. Null draws rows that do not swipe. */
+    onDeleteRow: (suspend (id: String, name: String) -> Boolean)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Box(Modifier.fillMaxSize().skyArrive(ready = uiState != HomeUiState.Loading)) {
@@ -155,6 +160,7 @@ fun HomeView(
                     onPutIn = onPutIn,
                     runTip = runTip,
                     questionTip = questionTip,
+                    onDeleteRow = onDeleteRow,
                 )
             }
         }
@@ -184,6 +190,7 @@ private fun LoadedHome(
     onPutIn: (goalId: String) -> Unit,
     runTip: (@Composable () -> Unit)?,
     questionTip: (@Composable () -> Unit)?,
+    onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
 ) {
     val text = LocalCopy.current.home
     val empty = state.transactions.isEmpty()
@@ -298,12 +305,15 @@ private fun LoadedHome(
             }
             // #68: where a scan's rows will land, so nothing above them moves when they do.
             items(state.placeholderRows, key = { "placeholder-$it" }) {
-                SheetRow(modifier = skyItem()) { PlaceholderRow(contentDescription = text.readingSlips) }
+                // #68: still on purpose; the pulse dot already moves.
+                SheetRow(modifier = skyItem()) { SkyPlaceholderRow(contentDescription = text.readingSlips, breathing = false) }
             }
             items(state.transactions, key = { it.id }) { row ->
                 SheetRow(caught = row.caught, modifier = skyItem()) {
-                    // M01: the row just caught says so where the others say "auto".
-                    if (row.caught) SkyRow(row, onOpenTransaction, meta = row.parts.categoryAnd(text.justNow)) else SkyRow(row, onOpenTransaction)
+                    SwipeRow(row, onDeleteRow, behind = if (row.caught) MaterialTheme.ptut.infoBg else MaterialTheme.colorScheme.tertiaryContainer) {
+                        // M01: the row just caught says so where the others say "auto".
+                        if (row.caught) SkyRow(row, onOpenTransaction, meta = row.parts.categoryAnd(text.justNow)) else SkyRow(row, onOpenTransaction)
+                    }
                     if (row.caught) CaughtTick(pressed = state.playMotion, modifier = Modifier.align(Alignment.CenterStart))
                 }
             }
@@ -323,7 +333,11 @@ private fun LoadedHome(
                 }
                 items(state.savedToday, key = { "saved-${it.id}" }) { row ->
                     // Its own day first, "Wed 12 Aug · Food & drink": it counts there, not today.
-                    SheetRow(modifier = skyItem()) { SkyRow(row = row, onOpenTransaction = onOpenTransaction, meta = row.meta) }
+                    SheetRow(modifier = skyItem()) {
+                        SwipeRow(row, onDeleteRow, behind = MaterialTheme.colorScheme.tertiaryContainer) {
+                            SkyRow(row = row, onOpenTransaction = onOpenTransaction, meta = row.meta)
+                        }
+                    }
                 }
                 if (state.savedTodayMore > 0) {
                     item {
@@ -448,6 +462,19 @@ private fun CaughtTick(pressed: Boolean, modifier: Modifier = Modifier) {
 private const val TICK_INSET = 0.75f
 private const val TICK_GLYPH = 0.7f
 
+/** Today's row on an opaque ground, so the red Delete area only shows where the row has moved off. */
+@Composable
+private fun SwipeRow(
+    row: TransactionRowUiModel,
+    onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
+    behind: Color,
+    content: @Composable () -> Unit,
+) {
+    SkySwipeToDelete(onDelete = { onDeleteRow?.invoke(row.id, row.merchant) ?: false }, enabled = onDeleteRow != null) {
+        Box(Modifier.background(behind)) { content() }
+    }
+}
+
 @Composable
 private fun SkyRow(
     row: TransactionRowUiModel,
@@ -536,31 +563,6 @@ private fun ImportStatus(
         )
     }
 }
-
-/** #68: a transaction row's shape in the quiet fill. Still on purpose: the pulse dot already moves. */
-@Composable
-private fun PlaceholderRow(contentDescription: String) {
-    val fill = MaterialTheme.colorScheme.surfaceVariant
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = SkySizes.transactionRow)
-            .padding(vertical = Spacing.xs)
-            .semantics(mergeDescendants = true) { this.contentDescription = contentDescription },
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(fill))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Box(Modifier.fillMaxWidth(PLACEHOLDER_NAME_WIDTH).height(Spacing.s12).clip(PtutRadii.r12).background(fill))
-            Box(Modifier.fillMaxWidth(PLACEHOLDER_META_WIDTH).height(Spacing.xs).clip(PtutRadii.r12).background(fill))
-        }
-        Box(Modifier.size(width = SkySizes.rowCircle, height = Spacing.s12).clip(PtutRadii.r12).background(fill))
-    }
-}
-
-private const val PLACEHOLDER_NAME_WIDTH = 0.6f
-private const val PLACEHOLDER_META_WIDTH = 0.35f
 
 /**
  * "Spent today" and the amount at 52/500, the baht sign and the satang set smaller (p05, V2 A5),

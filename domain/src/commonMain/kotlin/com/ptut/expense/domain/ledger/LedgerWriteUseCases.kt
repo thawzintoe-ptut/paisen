@@ -86,6 +86,33 @@ class DeleteTransactionUseCase(
     }
 }
 
+/** What a swipe on a list row did. */
+sealed interface ListDelete {
+    data class Deleted(val receipt: DeleteReceipt) : ListDelete
+
+    /** The row is in a shared group: whether its copy goes too is asked on the record (#186). */
+    data object AskOnRecord : ListDelete
+
+    /** Already gone; nothing was deleted. */
+    data object Gone : ListDelete
+}
+
+/**
+ * A swipe on a History or Home row. A row of its own goes at once and Undo brings it back; a shared
+ * row is never deleted from the list, because only the record asks about the group's copy.
+ */
+class DeleteFromListUseCase(
+    private val ledger: LedgerRepository,
+    private val shared: SharedRepository? = null,
+    private val delete: DeleteTransactionUseCase,
+) {
+    suspend operator fun invoke(transactionId: String): ListDelete {
+        val row = ledger.allTransactions.value.rowWithId(transactionId) ?: return ListDelete.Gone
+        if (shared?.snapshot?.value?.sharedExpenseOf(transactionId) != null) return ListDelete.AskOnRecord
+        return ListDelete.Deleted(delete(row, alsoRemoveShared = false))
+    }
+}
+
 /** Undo of [DeleteTransactionUseCase]: the row comes back, then the group copy it removed and the link. */
 class UndoDeleteTransactionUseCase(
     private val ledger: LedgerRepository,

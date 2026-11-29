@@ -16,13 +16,20 @@ import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.TransactionSource
+import com.ptut.expense.domain.ledger.DeleteFromListUseCase
+import com.ptut.expense.domain.ledger.DeleteTransactionUseCase
 import com.ptut.expense.domain.ledger.FakeLedger
+import com.ptut.expense.domain.ledger.UndoDeleteTransactionUseCase
+import com.ptut.expense.domain.ledger.rowWithId
 import com.ptut.expense.domain.today.FilterLedgerUseCase
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -31,6 +38,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class LedgerViewModelTest : ViewModelTest() {
@@ -197,6 +205,29 @@ class LedgerViewModelTest : ViewModelTest() {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    /** A swipe deletes a row of its own and offers Undo, the same toast the record gives. */
+    @Test
+    fun `a swiped row goes with a deleted toast and undo`() = runTest {
+        val ledger = FakeLedger(listOf(autoGroceries))
+        val toasts = ToastMessages()
+        val viewModel = swipeable(ledger, toasts)
+
+        assertTrue(viewModel.deleteRow(autoGroceries.id, "Foodland") {})
+
+        val toast = toasts.messages.first()
+        assertEquals(ToastTone.Deleted, toast.tone)
+        assertNotNull(toast.action)
+        assertTrue(ledger.allTransactions.value.rowWithId(autoGroceries.id) == null)
+    }
+
+    private fun swipeable(ledger: FakeLedger, toasts: ToastMessages) = LedgerViewModel(
+        FilterLedgerUseCase(ledger, Dispatchers.Main),
+        work = Dispatchers.Main,
+        deleteFromList = DeleteFromListUseCase(ledger, delete = DeleteTransactionUseCase(ledger)),
+        undoDelete = UndoDeleteTransactionUseCase(ledger),
+        toasts = toasts,
+    )
 
     @Test
     fun `a row filed under a sub-category names the pair`() = runTest {

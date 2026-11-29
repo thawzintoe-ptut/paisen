@@ -1,6 +1,7 @@
 package com.ptut.expense.domain.slip
 
 import com.ptut.expense.domain.agent.AnswerQuickAddQuestionUseCase
+import com.ptut.expense.domain.ledger.DeleteFromListUseCase
 import com.ptut.expense.domain.ledger.DeleteTransactionUseCase
 import com.ptut.expense.domain.ledger.EditTransactionUseCase
 import com.ptut.expense.domain.ledger.GetLastRateUseCase
@@ -39,6 +40,7 @@ val recordUseCases: Module = module {
     factory { RecordTransactionUseCase(get(), getOrNull<ImportStore>()?.let(::ImportStoreRates)) }
     factory { EditTransactionUseCase(get(), shared = getOrNull()) }
     factory { DeleteTransactionUseCase(get(), shared = getOrNull()) }
+    factory { DeleteFromListUseCase(get(), shared = getOrNull(), delete = get()) }
     factory { UndoDeleteTransactionUseCase(get(), shared = getOrNull()) }
     factory { ConfirmSlipUseCase(get()) }
     factory {

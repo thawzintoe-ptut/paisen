@@ -47,6 +47,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
         HomeView(
             runTip = playTip(PlayTip.Run),
             questionTip = playTip(PlayTip.Question),
+            onDeleteRow = { id, name -> viewModel.deleteRow(id, name) { nav.openTransaction(id) } },
             uiState = state,
             onOpenReview = { nav.navigate(PtutRoute.Review) { launchSingleTop = true } },
             // Reports owns the week and the month; the category totals line is Today's door to it.
@@ -140,6 +141,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
             onFilter = ledger::filter,
             onOpenTransaction = { nav.openTransaction(it) },
             onBack = { nav.popFrom(entry) },
+            onDeleteRow = { id, name -> ledger.deleteRow(id, name) { nav.openTransaction(id) } },
         )
     }
 
@@ -154,6 +156,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
             onFilter = ledger::filter,
             onOpenTransaction = { nav.openTransaction(it) },
             onBack = { nav.popFrom(entry) },
+            onDeleteRow = { id, name -> ledger.deleteRow(id, name) { nav.openTransaction(id) } },
         )
     }
 

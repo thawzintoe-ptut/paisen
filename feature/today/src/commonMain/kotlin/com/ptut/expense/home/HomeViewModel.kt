@@ -28,11 +28,14 @@ import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatNet
 import com.ptut.expense.domain.iconName
 import com.ptut.expense.domain.isAutomatic
+import com.ptut.expense.domain.ledger.DeleteFromListUseCase
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.LedgerSpan
+import com.ptut.expense.domain.ledger.ListDelete
 import com.ptut.expense.domain.ledger.ObserveImportRunsUseCase
 import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
+import com.ptut.expense.domain.ledger.UndoDeleteTransactionUseCase
 import com.ptut.expense.domain.play.DepositSource
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.play.GoalDeposit
@@ -56,14 +59,17 @@ import com.ptut.expense.domain.usage.UsageFlag
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.SpendWords
 import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.displayName
 import com.ptut.expense.ui.metaLine
 import com.ptut.expense.ui.metaParts
 import com.ptut.expense.ui.sky.WeekBar
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -268,7 +274,39 @@ class HomeViewModel(
     private val usage: UsageLog = UsageLog.None,
     /** #116: Photo folders is v2, so in v1 the empty line points nowhere. */
     private val offersFolders: Boolean = true,
+    /** A swipe on a row: a row of its own goes with Undo; a shared row opens its record instead. */
+    private val deleteFromList: DeleteFromListUseCase? = null,
+    private val undoDelete: UndoDeleteTransactionUseCase? = null,
+    private val haptics: Haptics? = null,
 ) : ViewModel() {
+
+    /**
+     * A row swiped past the line. True once the row is gone, so the list lets it leave; false keeps
+     * it, springing back, and [openRecord] then asks about a shared row's group copy.
+     */
+    suspend fun deleteRow(transactionId: String, name: String, openRecord: () -> Unit): Boolean = viewModelScope.async {
+        val delete = deleteFromList ?: return@async false
+        when (val result = runSuspendCatching { delete(transactionId) }.getOrNull()) {
+            is ListDelete.Deleted -> {
+                haptics?.deleted()
+                val undo = undoDelete?.let { putBack -> ToastAction(AppText.copy.common.undo) { putBack(result.receipt) } }
+                toasts?.show(ToastMessage(AppText.copy.record.deleted(name), tone = ToastTone.Deleted, action = undo))
+                true
+            }
+
+            ListDelete.AskOnRecord -> {
+                openRecord()
+                false
+            }
+
+            ListDelete.Gone -> true
+
+            null -> {
+                toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error))
+                false
+            }
+        }
+    }.await()
 
     /** Bumped when the screen comes back, so a card that belongs to the morning goes at noon. */
     private val clockTicks = MutableStateFlow(0)

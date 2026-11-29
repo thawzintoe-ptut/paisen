@@ -1,0 +1,151 @@
+package com.ptut.expense.ui.sky
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.ptut.expense.design.PtutIcon
+import com.ptut.expense.design.Sizes
+import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.inMillis
+import com.ptut.expense.design.ptutMotion
+import com.ptut.expense.design.ptutReduceMotion
+import com.ptut.expense.locale.LocalCopy
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/**
+ * A row that deletes when swiped left past [THRESHOLD] of its width. The red area grows behind it
+ * as it is dragged, a haptic marks the line, and a row let go early springs back. [onDelete] says
+ * whether the row went: if it did the row stays off to the left while the list removes it; if not
+ * (a shared row opens its record instead) it springs back. Screen readers get Delete as an action.
+ */
+@Composable
+fun SkySwipeToDelete(
+    onDelete: suspend () -> Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    if (!enabled) {
+        Box(modifier) { content() }
+        return
+    }
+    val label = LocalCopy.current.common.delete
+    val motion = MaterialTheme.ptutMotion
+    val still = ptutReduceMotion
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val delete by rememberUpdatedState(onDelete)
+    val offset = remember { Animatable(0f) }
+    var width by remember { mutableStateOf(0) }
+    var past by remember { mutableStateOf(false) }
+    val back = if (still) snap<Float>() else spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+
+    suspend fun settle() {
+        if (past && width > 0) {
+            offset.animateTo(-width * 1f, if (still) snap() else tween(motion.chip.inMillis, easing = motion.exit))
+            if (!delete()) offset.animateTo(0f, back)
+        } else {
+            offset.animateTo(0f, back)
+        }
+        past = false
+    }
+
+    val iconGrow by animateFloatAsState(if (past) 1f else ICON_REST, if (still) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "bin")
+    Box(
+        modifier
+            .onSizeChanged { width = it.width }
+            .semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction(label) {
+                        scope.launch { delete() }
+                        true
+                    },
+                )
+            },
+    ) {
+        val shown = abs(offset.value)
+        if (shown > 0f) {
+            val error = MaterialTheme.colorScheme.error
+            val onError = MaterialTheme.colorScheme.onError
+            Box(
+                contentAlignment = Alignment.CenterEnd,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight()
+                    .width(with(LocalDensity.current) { shown.toDp() })
+                    .background(error)
+                    .padding(end = Spacing.md),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        PtutIcon.Delete.image,
+                        contentDescription = null,
+                        tint = onError,
+                        modifier = Modifier
+                            .size(Sizes.statusGlyph)
+                            .graphicsLayer {
+                                scaleX = iconGrow
+                                scaleY = iconGrow
+                            },
+                    )
+                    if (past) Text(label, color = onError, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = Spacing.xxs))
+                }
+            }
+        }
+        Box(
+            Modifier
+                .graphicsLayer { translationX = offset.value }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = { scope.launch { settle() } },
+                        onDragCancel = { scope.launch { settle() } },
+                    ) { change, dx ->
+                        change.consume()
+                        val next = (offset.value + dx).coerceIn(-size.width * 1f, 0f)
+                        scope.launch { offset.snapTo(next) }
+                        val nowPast = abs(next) >= size.width * THRESHOLD
+                        if (nowPast != past) {
+                            past = nowPast
+                            if (nowPast) haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                        }
+                    }
+                },
+        ) { content() }
+    }
+}
+
+private const val THRESHOLD = 0.4f
+private const val ICON_REST = 0.8f
