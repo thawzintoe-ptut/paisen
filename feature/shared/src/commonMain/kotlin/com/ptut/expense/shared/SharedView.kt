@@ -61,7 +61,6 @@ import com.ptut.expense.domain.shared.SharedTextLimits
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.sync.InviteLinks
-import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
@@ -133,6 +132,7 @@ fun SharedView(
                     onOpenGroup = onOpenGroup,
                     onOpenActivity = onOpenActivity,
                     onOpenPeople = onOpenPeople,
+                    onJoinCode = { sheet = SHEET_CODE },
                     modifier = arrive,
                 )
             }
@@ -215,6 +215,7 @@ private fun Balances(
     onOpenGroup: (String) -> Unit,
     onOpenActivity: () -> Unit,
     onOpenPeople: (() -> Unit)?,
+    onJoinCode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.shared
@@ -239,7 +240,6 @@ private fun Balances(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f),
                     )
-                    SkyBarIconAction(icon = PtutIcon.GroupAdd, label = text.home.newGroupOrPerson, onClick = onAdd)
                 }
                 // #131: one hero card for every money, none while only solo groups have no balance.
                 // #48: a second money gets its own figure and line under the first, never one sum.
@@ -267,6 +267,14 @@ private fun Balances(
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
                         filled = true,
                     )
+                }
+                // The two ways in, side by side where the eye lands after the balance: start one, or join a friend's.
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                ) {
+                    ActionTile(icon = PtutIcon.GroupAdd, label = text.home.newGroupOrPerson, onClick = onAdd, modifier = Modifier.weight(1f))
+                    ActionTile(icon = PtutIcon.Key, label = text.home.joinWithCode, onClick = onJoinCode, modifier = Modifier.weight(1f))
                 }
                 // #196: one quiet line while a change waits; nothing when all is sent.
                 SkyChange(target = state.syncLine) { line ->
@@ -296,6 +304,32 @@ private fun Balances(
                 }
             }
         }
+    }
+}
+
+/**
+ * One of the home's two ways in: an icon in a circle and its words in sentence case, which wrap to a
+ * second line rather than being cut, in Burmese and Thai as in English. The whole tile is the target.
+ */
+@Composable
+private fun ActionTile(icon: PtutIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .heightIn(min = SkySizes.transactionRow)
+            .clip(PtutRadii.r20)
+            .tappable(PtutRadii.r20, Role.Button, pressScale = TILE_PRESS, onClick = onClick)
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = Spacing.s12, vertical = Spacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.colorScheme.tertiaryContainer),
+        ) {
+            Icon(icon.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
+        }
+        Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -647,3 +681,5 @@ private const val SHEET_CODE = "code"
 private const val SHEET_SIGN_IN = "sign-in"
 
 private const val SHARED_LOADING_ROWS = 3
+
+private const val TILE_PRESS = 0.97f

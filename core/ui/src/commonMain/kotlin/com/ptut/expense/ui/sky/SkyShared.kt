@@ -23,7 +23,7 @@ val LocalSkyScreenScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /** What a row's pieces are keyed by, so a row and the screen it opens find each other. */
 data class SkySharedKey(val id: String, val part: Part) {
-    enum class Part { Circle, Amount, Name }
+    enum class Part { Circle, Name }
 }
 
 /**

@@ -177,7 +177,7 @@ private fun Record(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = Spacing.s12),
             )
-            SignedAmount(state, sharedId)
+            SignedAmount(state)
 
             Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) {
                 SkyHairline()
@@ -237,17 +237,18 @@ private fun Record(
 
 /** "฿642.50": the symbol smaller, the satang in grey only when there are some, ruby or green by direction. */
 @Composable
-private fun SignedAmount(state: TransactionDetailUiState.Loaded, sharedId: String?) {
+private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
     SkyRollingAmount(
         symbol = state.amount.symbol,
         whole = state.amount.whole,
         fraction = state.amount.fraction,
         color = if (state.isIncome) MaterialTheme.ptut.ok else MaterialTheme.ptut.signatureInk,
         fractionColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The record slides in with its circle growing from the row; a counting figure on top read as a glitch.
+        rollIn = false,
         // #71: measured at its own width, so the figure never shrinks or breaks onto a second line.
         modifier = Modifier
             .padding(top = Spacing.xs)
-            .skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Amount) })
             .wrapContentWidth(unbounded = true)
             .clearAndSetSemantics { contentDescription = state.spoken },
     )

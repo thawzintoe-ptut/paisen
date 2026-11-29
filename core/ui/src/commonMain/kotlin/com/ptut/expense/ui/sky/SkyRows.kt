@@ -131,12 +131,7 @@ fun SkyTransactionRow(
                         modifier = Modifier.padding(end = Spacing.xxs).size(SkySizes.moneyInArrow),
                     )
                 }
-                Text(
-                    text = amount,
-                    style = type.listHeadline,
-                    color = ink,
-                    modifier = Modifier.skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Amount) }),
-                )
+                Text(text = amount, style = type.listHeadline, color = ink)
             }
             if (time != null) {
                 Text(time, style = type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)

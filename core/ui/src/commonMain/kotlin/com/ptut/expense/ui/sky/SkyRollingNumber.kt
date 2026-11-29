@@ -51,12 +51,14 @@ fun SkyRollingAmount(
     color: Color,
     modifier: Modifier = Modifier,
     fractionColor: Color = color,
+    /** False shows the first figure as it is: a screen sliding in already moves, so it does not count up too. */
+    rollIn: Boolean = true,
 ) {
     val type = MaterialTheme.ptutType
     Row(modifier) {
         Text(symbol, style = type.heroSymbol, color = color, maxLines = 1, modifier = Modifier.alignByBaseline())
-        SkyRollingNumber(whole, type.hero, color, Modifier.alignByBaseline())
-        if (fraction.isNotEmpty()) SkyRollingNumber(fraction, type.heroFraction, fractionColor, Modifier.alignByBaseline())
+        SkyRollingNumber(whole, type.hero, color, Modifier.alignByBaseline(), startFrom = whole.takeUnless { rollIn })
+        if (fraction.isNotEmpty()) SkyRollingNumber(fraction, type.heroFraction, fractionColor, Modifier.alignByBaseline(), startFrom = fraction.takeUnless { rollIn })
     }
 }
 
