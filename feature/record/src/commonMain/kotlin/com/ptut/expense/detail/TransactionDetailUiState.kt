@@ -50,6 +50,8 @@ sealed interface TransactionDetailUiState {
         val deleteMoves: String,
         /** Titles the record "Income" rather than "Purchase" (#147, R10). */
         val isIncome: Boolean = false,
+        /** Money put aside for a jar: never shared to a group, since a group shares spending. */
+        val isSaving: Boolean = false,
         /** #22: the reader marked it planned, and whether this build offers the switch (money out only). */
         val planned: Boolean = false,
         val offersPlanned: Boolean = false,

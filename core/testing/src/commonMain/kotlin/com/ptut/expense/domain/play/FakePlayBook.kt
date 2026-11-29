@@ -15,7 +15,6 @@ class FakePlayBook(
     goals: List<Goal> = emptyList(),
     goalDays: List<GoalDay> = emptyList(),
     deposits: List<GoalDeposit> = emptyList(),
-    seenAccounts: List<SeenAccount> = emptyList(),
 ) : PlayBook {
 
     private val dayRows = MutableStateFlow(days)
@@ -25,7 +24,6 @@ class FakePlayBook(
     private val goalRows = MutableStateFlow(goals)
     private val goalDayRows = MutableStateFlow(goalDays)
     private val depositRows = MutableStateFlow(deposits)
-    private val seenRows = MutableStateFlow(seenAccounts)
 
     override val days: StateFlow<List<PlayDay>> = dayRows
     override val weeks: StateFlow<List<PlayWeek>> = weekRows
@@ -34,7 +32,6 @@ class FakePlayBook(
     override val goals: StateFlow<List<Goal>> = goalRows
     override val goalDays: StateFlow<List<GoalDay>> = goalDayRows
     override val deposits: StateFlow<List<GoalDeposit>> = depositRows
-    override val seenAccounts: StateFlow<List<SeenAccount>> = seenRows
 
     override suspend fun markCleared(day: LocalDate, atEpochMillis: Long, stamp: StampKind): Boolean {
         val row = dayRows.value.firstOrNull { it.date == day }
@@ -118,16 +115,5 @@ class FakePlayBook(
 
     override suspend fun removeSaidDeposit(id: String) {
         depositRows.update { rows -> rows.filterNot { it.id == id && it.source == DepositSource.Said } }
-    }
-
-    override suspend fun chooseAccount(goalId: String, account: String) {
-        goalRows.update { rows -> rows.map { if (it.id == goalId) it.copy(savingsAccount = account) else it } }
-    }
-
-    override suspend fun seeAccount(mask: String, holder: String, atEpochMillis: Long) {
-        seenRows.update { rows ->
-            val seen = rows.firstOrNull { it.mask == mask }
-            rows.filterNot { it.mask == mask } + SeenAccount(mask, holder, (seen?.count ?: 0) + 1, atEpochMillis)
-        }
     }
 }

@@ -19,7 +19,6 @@ import com.ptut.expense.domain.play.PlayBook
 import com.ptut.expense.domain.play.PlayDay
 import com.ptut.expense.domain.play.PlayMonth
 import com.ptut.expense.domain.play.PlayWeek
-import com.ptut.expense.domain.play.SeenAccount
 import com.ptut.expense.domain.play.Stamp
 import com.ptut.expense.domain.play.StampKind
 import com.ptut.expense.domain.play.stampId
@@ -37,7 +36,6 @@ class RoomPlayBook(private val play: PlayDao) : PlayBook {
     override val goals: Flow<List<Goal>> = play.observeGoals().map { rows -> rows.mapNotNull { it.toGoal() } }
     override val goalDays: Flow<List<GoalDay>> = play.observeGoalDays().map { rows -> rows.mapNotNull { it.toGoalDay() } }
     override val deposits: Flow<List<GoalDeposit>> = play.observeDeposits().map { rows -> rows.mapNotNull { it.toDeposit() } }
-    override val seenAccounts: Flow<List<SeenAccount>> = play.observeSeenAccounts().map { rows -> rows.map { SeenAccount(it.mask, it.holder, it.seenCount, it.lastSeenEpochMillis) } }
 
     override suspend fun markCleared(day: LocalDate, atEpochMillis: Long, stamp: StampKind): Boolean =
         play.clear(day.toString(), atEpochMillis, stampRow(stamp, ref = day.toString(), on = day))
@@ -79,10 +77,6 @@ class RoomPlayBook(private val play: PlayDao) : PlayBook {
 
     override suspend fun removeSaidDeposit(id: String) = play.removeSaidDeposit(id)
 
-    override suspend fun chooseAccount(goalId: String, account: String) = play.chooseAccount(goalId, account)
-
-    override suspend fun seeAccount(mask: String, holder: String, atEpochMillis: Long) = play.seeAccount(mask, holder, atEpochMillis)
-
     private fun stampRow(kind: StampKind, ref: String, on: LocalDate) =
         PlayStampEntity(id = stampId(kind, ref), kind = kind.name, ref = ref, earnedOn = on.toString())
 }
@@ -120,7 +114,7 @@ private fun PlayStampEntity.toStamp(): Stamp? {
 }
 
 private fun PlayGoalEntity.toGoal(): Goal? = startDate.toDateOrNull()?.let { day ->
-    Goal(id, name, Satang.ofMinorUnits(targetMinor), currency, day, createdAtEpochMillis, archivedAtEpochMillis, savingsAccount)
+    Goal(id, name, Satang.ofMinorUnits(targetMinor), currency, day, createdAtEpochMillis, archivedAtEpochMillis, savingsAccount, categoryId)
 }
 
 private fun PlayGoalDepositEntity.toDeposit(): GoalDeposit? {
@@ -152,4 +146,5 @@ private fun Goal.toEntity() = PlayGoalEntity(
     createdAtEpochMillis = createdAtEpochMillis,
     archivedAtEpochMillis = archivedAtEpochMillis,
     savingsAccount = savingsAccount,
+    categoryId = categoryId,
 )

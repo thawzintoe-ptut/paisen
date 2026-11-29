@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.locale.incomeSlipCopy
+import com.ptut.expense.ui.sky.skyDialogArrive
 
 /** #26: your name as slips print it. Empty saves as "learn it again from my own slips". */
 @Composable
@@ -23,6 +24,7 @@ fun SlipOwnerDialog(current: String?, onSave: (String?) -> Unit, onDismiss: () -
     var typed by rememberSaveable { mutableStateOf(current.orEmpty()) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.skyDialogArrive(),
         title = { Text(words.ownerTitle) },
         text = {
             Column {

@@ -330,13 +330,15 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
         }
     }
     if (helpOpen) {
-        SkyBottomSheet(onDismissRequest = { helpOpen = false }) {
+        SkyBottomSheet(onDismissRequest = { helpOpen = false }) { sheet ->
             SkyGroupedCard(
                 rows = state.help.map<SettingsRowUiModel, @Composable () -> Unit> { row ->
                     {
                         SettingsRow(row = row, onClick = {
-                            helpOpen = false
-                            onAction(row.id)
+                            sheet.close {
+                                helpOpen = false
+                                onAction(row.id)
+                            }
                         })
                     }
                 },

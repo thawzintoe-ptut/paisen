@@ -52,6 +52,8 @@ class ReportsViewModelTest : ViewModelTest() {
             assertEquals("Spent Mon 10 – Sun 16", state.periodLabel)
             assertEquals(Satang(40_000), state.total)
             assertEquals("20% less than last week", state.delta?.text)
+            assertEquals("vs last week", state.delta?.label)
+            assertEquals("20% less", state.delta?.value)
         }
     }
 
@@ -84,6 +86,26 @@ class ReportsViewModelTest : ViewModelTest() {
             assertEquals("Spent 1 – 14 Aug", state.periodLabel)
             assertEquals(Satang(90_000), state.total)
             assertEquals(listOf("Transport", "Food & drink"), state.categories.map { it.name })
+        }
+    }
+
+    @Test
+    fun moneyPutAsideShowsOnItsOwnLineAndStaysOutOfSpentAndNet() = runTest {
+        val viewModel = viewModel(
+            listOf(
+                expense(day = 12, satang = 40_000, categoryId = "food"),
+                expense(day = 13, satang = 50_000, categoryId = "savings").copy(direction = Direction.Saving),
+            ),
+        )
+
+        viewModel.uiState.test {
+            awaitItem()
+
+            val state = awaitItem() as ReportsUiState.Success
+            assertEquals(Satang(50_000), state.putAside)
+            assertEquals(Satang(40_000), state.total)
+            assertEquals(Satang(-40_000), state.net)
+            assertEquals(listOf("Food & drink"), state.categories.map { it.name })
         }
     }
 

@@ -9,6 +9,7 @@ import com.ptut.expense.data.local.entity.QueuedSlipEntity
 import com.ptut.expense.data.local.entity.TransactionEntity
 import com.ptut.expense.data.local.entity.toDomain
 import com.ptut.expense.data.local.entity.toEntity
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeChoice
 import com.ptut.expense.domain.HomeTime
@@ -120,6 +121,8 @@ class RoomLedgerRepository(
     }
 
     override suspend fun setPlanned(transactionId: String, planned: Boolean) = transactionDao.setPlanned(transactionId, planned)
+
+    override suspend fun setDirection(transactionId: String, direction: Direction) = transactionDao.setDirection(transactionId, direction.name)
 
     /**
      * The edit stamp comes from this repository's clock, the same one the day window was built

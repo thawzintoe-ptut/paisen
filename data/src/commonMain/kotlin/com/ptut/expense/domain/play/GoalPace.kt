@@ -1,7 +1,11 @@
 package com.ptut.expense.domain.play
 
 import com.ptut.expense.domain.DAYS_IN_WEEK
+import com.ptut.expense.domain.Direction
+import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.mondayOfWeekOf
 import com.ptut.expense.domain.sum
 import kotlinx.datetime.DateTimeUnit
@@ -69,3 +73,24 @@ fun depositChoices(leftover: Satang?, perWeek: Satang?, minorPerWhole: Long): Li
         .filter { it > Satang.Zero }
         .distinct()
         .take(DEPOSIT_CHOICES)
+
+/**
+ * A jar's own deposits plus every Saving row in its category from its start day. When open jars share
+ * a category, each row goes to the newest jar already open on its day, so one amount fills one jar and
+ * a new jar never takes what an older one already holds.
+ */
+fun List<GoalDeposit>.withSavings(goal: Goal, goals: List<Goal>, rows: List<Transaction>): List<GoalDeposit> {
+    val category = goal.categoryId ?: return this
+    val open = goals.filter { it.archivedAtEpochMillis == null && it.categoryId == category }
+    val saved = rows.mapNotNull { row ->
+        val day = row.occurredAtEpochMillis.dateIn(Home.zone)
+        if (row.direction != Direction.Saving || row.categoryId != category) return@mapNotNull null
+        val taker = open.lastOrNull { it.start <= day }
+        if (taker?.id != goal.id) return@mapNotNull null
+        GoalDeposit("$LEDGER_DEPOSIT${row.id}", goal.id, row.amount, day, row.occurredAtEpochMillis, DepositSource.Ledger)
+    }
+    return this + saved
+}
+
+/** The id prefix of a deposit that is a ledger row; the rest is the row's id. */
+const val LEDGER_DEPOSIT = "row:"

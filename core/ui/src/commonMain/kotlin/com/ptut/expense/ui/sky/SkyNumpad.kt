@@ -30,6 +30,7 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptutMotion
+import com.ptut.expense.design.rememberPressScale
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.BACKSPACE
 import com.ptut.expense.ui.NumpadRows
@@ -49,27 +50,20 @@ fun SkyNumpad(onKey: (String) -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Down to 93% in 90ms and back in 140, as page 03 draws a key press: release slower than press. */
+/** Down to 93% in 90ms, then back on the shared press spring: release slower than press, as page 03 draws it. */
 @Composable
 private fun SkyKey(key: String, onKey: (String) -> Unit, modifier: Modifier = Modifier) {
     val interactions = remember { MutableInteractionSource() }
     val held by interactions.collectIsPressedAsState()
     val motion = MaterialTheme.ptutMotion
-    val scale by animateFloatAsState(
-        targetValue = if (held) PRESSED_SCALE else 1f,
-        animationSpec = tween(
-            durationMillis = if (held) motion.keyDown.orStill() else motion.keyRelease.orStill(),
-            easing = motion.standard,
-        ),
-        label = "sky key press",
-    )
+    val scale = rememberPressScale(pressed = held, pressScale = PRESSED_SCALE)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .heightIn(min = SkySizes.key)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = scale.value
+                scaleY = scale.value
             }
             .clip(PtutRadii.r12)
             .background(MaterialTheme.colorScheme.surface)

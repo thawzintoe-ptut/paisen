@@ -60,7 +60,7 @@ fun MemoSheet(memo: String?, onMemo: (String) -> Unit, onDismiss: () -> Unit) {
     // Saveable, so the half-typed note survives a rotation the way the record behind it does.
     var text by rememberSaveable(memo) { mutableStateOf(memo.orEmpty()) }
     val noteLabel = LocalCopy.current.common.note
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(LocalCopy.current.common.note, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.md))
         Box(
             contentAlignment = Alignment.CenterStart,
@@ -87,8 +87,8 @@ fun MemoSheet(memo: String?, onMemo: (String) -> Unit, onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = LocalCopy.current.common.cancel, onClick = onDismiss, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton(label = LocalCopy.current.shell.keepNote, onClick = { onMemo(text) }, modifier = Modifier.weight(1.6f))
+            SkyButton(label = LocalCopy.current.common.cancel, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = LocalCopy.current.shell.keepNote, onClick = { sheet.close { onMemo(text) } }, modifier = Modifier.weight(1.6f))
         }
     }
 }

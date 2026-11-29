@@ -73,10 +73,13 @@ import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyHeroCard
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyPageSheet
+import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkyStatCard
 import com.ptut.expense.ui.sky.SkySubChip
 import com.ptut.expense.ui.sky.SkyTextAction
+import com.ptut.expense.ui.sky.skyArrive
 import com.ptut.expense.ui.sky.skyItem
+import com.ptut.expense.ui.sky.skyShared
 
 /** #136, with #141's ways of making a group: the + choice, New group, and New person. */
 @Suppress("UNUSED_PARAMETER")
@@ -101,29 +104,35 @@ fun SharedView(
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val people = when (uiState) {
+        SharedUiState.Loading -> emptyList()
         is SharedUiState.Empty -> uiState.people
         is SharedUiState.Ready -> uiState.knownPeople
     }
 
+    val arrive = Modifier.skyArrive(ready = uiState != SharedUiState.Loading)
     val body: @Composable (Modifier) -> Unit = { inner ->
-        when (uiState) {
-            is SharedUiState.Empty -> NothingShared(
-                // One tap, one group: a trip by default, renamed later in Group settings if it is not one.
-                onStartGroup = { onCreateGroup(GroupType.Trip.label(), GroupType.Trip, GroupType.Trip.defaultIcon(), emptyList(), Home.money.code) },
-                onJoinCode = { sheet = SHEET_CODE },
-                modifier = inner,
-            )
+        Box(inner.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+            when (uiState) {
+                SharedUiState.Loading -> Unit
 
-            is SharedUiState.Ready -> Balances(
-                state = uiState,
-                onAdd = { sheet = SHEET_CHOICE },
-                onPay = onPay,
-                onSignIn = { sheet = SHEET_SIGN_IN },
-                onOpenGroup = onOpenGroup,
-                onOpenActivity = onOpenActivity,
-                onOpenPeople = onOpenPeople,
-                modifier = inner,
-            )
+                is SharedUiState.Empty -> NothingShared(
+                    // One tap, one group: a trip by default, renamed later in Group settings if it is not one.
+                    onStartGroup = { onCreateGroup(GroupType.Trip.label(), GroupType.Trip, GroupType.Trip.defaultIcon(), emptyList(), Home.money.code) },
+                    onJoinCode = { sheet = SHEET_CODE },
+                    modifier = arrive,
+                )
+
+                is SharedUiState.Ready -> Balances(
+                    state = uiState,
+                    onAdd = { sheet = SHEET_CHOICE },
+                    onPay = onPay,
+                    onSignIn = { sheet = SHEET_SIGN_IN },
+                    onOpenGroup = onOpenGroup,
+                    onOpenActivity = onOpenActivity,
+                    onOpenPeople = onOpenPeople,
+                    modifier = arrive,
+                )
+            }
         }
     }
     // Above everything, and only when there is something: what was typed and did not go is never hidden.
@@ -318,9 +327,16 @@ private fun GroupCard(group: SharedGroupRowUiModel, onClick: () -> Unit, modifie
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GroupTile(icon = group.icon, ink = group.inkTile)
+        GroupTile(icon = group.icon, ink = group.inkTile, modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Circle)))
         Column(Modifier.weight(1f)) {
-            Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                group.name,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Name)),
+            )
             Text(group.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // What others wrote since this phone last opened the group, in the ruby of "waiting for you".
             group.news?.let { news ->
@@ -418,11 +434,11 @@ private fun NothingShared(onStartGroup: () -> Unit, onJoinCode: () -> Unit, modi
 @Composable
 private fun AddChoiceSheet(onNewGroup: () -> Unit, onNewPerson: () -> Unit, onJoinCode: () -> Unit, onDismiss: () -> Unit) {
     val text = LocalCopy.current.shared
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.home.add, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-        SkyButton(text.newGroup, onClick = onNewGroup, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
-        SkyButton(text.home.newPerson, onClick = onNewPerson, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
-        SkyButton(text.home.joinWithCode, onClick = onJoinCode, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.newGroup, onClick = { sheet.close(onNewGroup) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+        SkyButton(text.home.newPerson, onClick = { sheet.close(onNewPerson) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.home.joinWithCode, onClick = { sheet.close(onJoinCode) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -432,7 +448,7 @@ private fun JoinCodeSheet(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
     val words = LocalCopy.current.shared.home
     var text by rememberSaveable { mutableStateOf("") }
     val code = InviteLinks.codeIn(text)
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(words.joinWithCode, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         SharedTextField(value = text, onValueChange = { text = it }, label = words.inviteCode, placeholder = "ABC DEF GHJ", modifier = Modifier.padding(top = Spacing.md))
         Text(
@@ -443,7 +459,7 @@ private fun JoinCodeSheet(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
         )
         SkyButton(
             words.join,
-            onClick = { code?.let(onJoin) },
+            onClick = { code?.let { picked -> sheet.close { onJoin(picked) } } },
             enabled = code != null,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
         )
@@ -470,7 +486,7 @@ private fun NewGroupSheet(
     val money = Currencies.of(currency)
     val chosen = remember { mutableStateListOf<NewMember>() }
 
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.newGroup, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         FlowRow(
             modifier = Modifier.padding(top = Spacing.sm),
@@ -501,7 +517,13 @@ private fun NewGroupSheet(
         SkyButton(
             text.home.create,
             // #218: a name typed but not added with Add still joins the group.
-            onClick = { onCreate(name.trim(), type, type.defaultIcon(), chosen.withTyped(typed), currency) },
+            onClick = {
+                val group = name.trim()
+                val members = chosen.withTyped(typed)
+                val picked = type
+                val code = currency
+                sheet.close { onCreate(group, picked, picked.defaultIcon(), members, code) }
+            },
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
         )
@@ -567,7 +589,7 @@ internal fun NewPersonSheet(people: List<Person>, onAdd: (String, String?) -> Un
     val text = LocalCopy.current.shared
     var name by rememberSaveable { mutableStateOf("") }
     var personId by rememberSaveable { mutableStateOf<String?>(null) }
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.home.newPerson, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         if (people.isNotEmpty()) {
             FlowRow(
@@ -604,7 +626,11 @@ internal fun NewPersonSheet(people: List<Person>, onAdd: (String, String?) -> Un
         )
         SkyButton(
             text.addPerson,
-            onClick = { onAdd(name.trim(), personId) },
+            onClick = {
+                val typedName = name.trim()
+                val known = personId
+                sheet.close { onAdd(typedName, known) }
+            },
             enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
         )

@@ -37,7 +37,7 @@ import org.koin.core.parameter.parametersOf
 
 /** Today, History, Reports and Activity: the ledger read back. */
 internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: () -> Unit) {
-    composable<PtutRoute.Today> {
+    sharedComposable<PtutRoute.Today> {
         val viewModel = koinViewModel<HomeViewModel>()
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val photoSettings = koinInject<PhotoSettings>()
@@ -131,7 +131,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
         )
     }
 
-    composable<PtutRoute.Ledger> { entry ->
+    sharedComposable<PtutRoute.Ledger> { entry ->
         val ledger = koinViewModel<LedgerViewModel>()
         val state by ledger.uiState.collectAsStateWithLifecycle()
         LedgerView(
@@ -144,7 +144,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
     }
 
     // #220: the same History, holding what a Reports bar or category row counted.
-    composable<PtutRoute.LedgerSlice> { entry ->
+    sharedComposable<PtutRoute.LedgerSlice> { entry ->
         val slice = entry.toRoute<PtutRoute.LedgerSlice>()
         val ledger = koinViewModel<LedgerViewModel> { parametersOf(slice.scope()) }
         val state by ledger.uiState.collectAsStateWithLifecycle()

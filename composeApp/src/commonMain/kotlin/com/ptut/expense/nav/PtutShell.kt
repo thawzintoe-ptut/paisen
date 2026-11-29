@@ -77,6 +77,7 @@ import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.rememberGlassBackdrop
+import com.ptut.expense.design.rememberPressScale
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.CappedFontScale
@@ -292,11 +293,7 @@ private fun NavTab(
     val pop = rememberPop(selected = selected, still = still)
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val press by animateFloatAsState(
-        targetValue = if (pressed && !still) TAB_PRESS_SCALE else 1f,
-        animationSpec = if (still) snap() else spring(dampingRatio = PRESS_DAMPING, stiffness = PRESS_STIFFNESS),
-        label = "tab press",
-    )
+    val press = rememberPressScale(pressed = pressed, pressScale = if (still) 1f else TAB_PRESS_SCALE)
     val label = destination.label
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -304,8 +301,8 @@ private fun NavTab(
         modifier = modifier
             .heightIn(min = SkySizes.navTab)
             .graphicsLayer {
-                scaleX = press
-                scaleY = press
+                scaleX = press.value
+                scaleY = press.value
             }
             .semantics { contentDescription = label }
             // No ripple: the lens sliding to the tab is the answer to the tap.
@@ -451,9 +448,12 @@ private const val NIGHT_LENS_EDGE = 0.06f
 /** The lens counts its place in tabs: the draw phase multiplies by one tab's width. */
 private const val ONE_TAB = 1f
 
-/** Board 08b's one spring: a small give past the tab, then settled. */
-private const val LENS_DAMPING = 0.72f
-private const val LENS_STIFFNESS = 380f
+/**
+ * Board 08b's one spring: a small give past the tab, then settled. Stiff enough to land in about
+ * 300ms, with the page's fade-through, rather than drifting in after the new tab is already up.
+ */
+private const val LENS_DAMPING = 0.78f
+private const val LENS_STIFFNESS = 700f
 
 /** N01: the label darkens over 200ms as the lens lands. */
 private const val LABEL_INK_MS = 200

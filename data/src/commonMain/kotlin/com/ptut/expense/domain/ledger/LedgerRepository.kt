@@ -1,5 +1,6 @@
 package com.ptut.expense.domain.ledger
 
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.QueuedSlip
 import com.ptut.expense.domain.Transaction
@@ -105,4 +106,7 @@ interface LedgerRepository {
      * the row as edited. The default does nothing, for the test doubles that never mark one.
      */
     suspend fun setPlanned(transactionId: String, planned: Boolean) = Unit
+
+    /** A row moved into or out of a saving category becomes Saving or money out again. */
+    suspend fun setDirection(transactionId: String, direction: Direction) = Unit
 }

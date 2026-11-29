@@ -1,7 +1,18 @@
 package com.ptut.expense.reports
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +31,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -32,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -47,36 +60,41 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutMotion
+import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.ReportPeriod
+import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.Separators
-import com.ptut.expense.domain.TrendDirection
 import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatNet
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.ReportsCopy
 import com.ptut.expense.ui.sky.SkyPageSheet
 import com.ptut.expense.ui.sky.SkySectionHeader
-import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyArrive
 
 /**
  * Reports in Sky, "Spending" (p14, p15): a sky field holding the period tabs, the total and the
@@ -99,9 +117,11 @@ fun ReportsView(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.ptut.heroBg)) {
-        when (uiState) {
-            ReportsUiState.Loading -> Unit
-            is ReportsUiState.Success -> LoadedReports(uiState, onChoosePeriod, onSelectBar, onOpenHistory)
+        Box(Modifier.fillMaxSize().skyArrive(ready = uiState != ReportsUiState.Loading)) {
+            when (uiState) {
+                ReportsUiState.Loading -> Unit
+                is ReportsUiState.Success -> LoadedReports(uiState, onChoosePeriod, onSelectBar, onOpenHistory)
+            }
         }
     }
 }
@@ -126,12 +146,20 @@ private fun LoadedReports(
         val text = LocalCopy.current.reports
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.onSizeChanged { fieldHeight = it.height }) {
-                SkyTopBar(title = text.title, onBack = null)
-                PeriodTabs(
-                    period = state.period,
-                    onChoosePeriod = onChoosePeriod,
-                    modifier = Modifier.padding(horizontal = Spacing.sm),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.topBar).padding(horizontal = Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = text.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).semantics { heading() },
+                    )
+                    PeriodTabs(period = state.period, onChoosePeriod = onChoosePeriod)
+                }
                 TrendGrid(
                     state = state,
                     onSelectBar = tapBar,
@@ -159,14 +187,9 @@ private fun PeriodTabs(
     modifier: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.reports
+    val chip = SkySizes.periodTrack - SkySizes.periodInset * 2
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = SkySizes.periodTrack)
-            .clip(CircleShape)
-            .background(MaterialTheme.ptut.heroInner)
-            .padding(SkySizes.periodInset)
-            .selectableGroup(),
+        modifier = modifier.selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ReportPeriod.entries.forEach { option ->
@@ -174,8 +197,8 @@ private fun PeriodTabs(
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = SkySizes.periodTrack - SkySizes.periodInset * 2)
+                    .heightIn(min = chip)
+                    .widthIn(min = chip)
                     .clip(CircleShape)
                     .background(if (chosen) MaterialTheme.colorScheme.tertiaryContainer else Color.Transparent)
                     .semantics { contentDescription = option.spoken(text) }
@@ -184,6 +207,7 @@ private fun PeriodTabs(
                 Text(
                     text = option.short(text),
                     style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = Spacing.xs),
                     color = if (chosen) MaterialTheme.colorScheme.onSurface else MaterialTheme.ptut.heroOn,
                 )
             }
@@ -226,6 +250,9 @@ private fun TrendGrid(state: ReportsUiState.Success, onSelectBar: (Int) -> Unit,
             FieldTile(copy.common.income, state.income.format(), Modifier.weight(1f))
             FieldTile(copy.reports.net, state.net.formatNet(), Modifier.weight(1f))
         }
+        if (state.putAside > Satang.Zero) {
+            FieldTile(copy.reports.putAside, state.putAside.format(), Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -242,43 +269,20 @@ private fun TrendTile(modifier: Modifier = Modifier, merge: Boolean = true, cont
     )
 }
 
-/** The period's biggest category: its name, its amount and share, and the share as a bar. */
+/** The period's biggest category: its name and share over its amount, in the same shape as Income and Net. */
 @Composable
 private fun TopCategoryTile(row: CategoryRowUiModel, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.ptut.heroOn
-    TrendTile(modifier) {
-        Text(row.name, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${row.amount}${Separators.DOT}${row.share}%", style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1)
-        Box(
-            Modifier
-                .padding(top = Spacing.s12)
-                .fillMaxWidth()
-                .height(SkySizes.shareBar)
-                .clip(CircleShape)
-                .background(ink.copy(alpha = SHARE_TRACK)),
-        ) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(row.fraction).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        }
-    }
+    FieldTile(label = "${row.name}${Separators.DOT}${row.share}%", value = row.amount, modifier = modifier)
 }
 
-/** The change on the period before, in ink with its arrow: Sky keeps red for delete and stale data (#147, R13). */
+/** The change on the period before: "vs last week" over "20% less", read aloud as the whole sentence. */
 @Composable
 private fun DeltaTile(delta: DeltaUiModel, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.ptut.heroOn
-    TrendTile(modifier) {
-        Icon(
-            imageVector = when (delta.direction) {
-                TrendDirection.Up -> PtutIcon.TrendingUp.image
-                TrendDirection.Down -> PtutIcon.TrendingDown.image
-                TrendDirection.Flat -> PtutIcon.TrendingFlat.image
-            },
-            contentDescription = null,
-            tint = ink,
-            modifier = Modifier.size(Spacing.md),
-        )
-        Text(delta.text, style = MaterialTheme.typography.titleMedium, color = ink, modifier = Modifier.padding(top = Spacing.xs))
-    }
+    FieldTile(
+        label = delta.label,
+        value = delta.value,
+        modifier = modifier.clearAndSetSemantics { contentDescription = delta.text },
+    )
 }
 
 @Composable
@@ -296,11 +300,15 @@ private fun FieldTile(label: String, value: String, modifier: Modifier = Modifie
     }
 }
 
-/** The share bar's track on a tile, as a share of the card's ink (V2 board 14: 16%). */
-private const val SHARE_TRACK = 0.16f
-
 /** A chart bar on its tile, as a share of the card's ink (V2 board 14: 22%). */
 private const val BAR_FILL = 0.22f
+
+/** One bar's share of the wave: it waits [delay], then grows over [grow] on [easing]. */
+private fun barGrown(wave: Float, total: Int, delay: Int, grow: Int, easing: Easing): Float {
+    if (grow == 0) return 1f
+    val local = ((wave * total - delay) / grow).coerceIn(0f, 1f)
+    return easing.transform(local)
+}
 
 /**
  * The bars, the dashed average and the axis (p14). The selected bar wears an ink edge and a
@@ -322,17 +330,20 @@ private fun SpendChart(
     }
     val motion = MaterialTheme.ptutMotion
     val grow = motion.chart.orStill()
+    // A month's 31 bars would take 1.2s at the full stagger, so the wave is held to half a bar's grow.
+    val step = minOf(motion.chartStagger.orStill(), grow / 2 / maxOf(bars.size - 1, 1))
+    val wave = grow + step * (bars.size - 1)
     // The tap gesture outlives a recomposition, and the tap now depends on which bar is selected.
     val tap by rememberUpdatedState(onSelectBar)
-    // Grows off the axis once per period, never on scroll (page 03).
+    // Grows off the axis once per period, left to right, never on scroll (page 03).
     val grown = remember(state.period) { Animatable(0f) }
-    LaunchedEffect(state.period) { grown.animateTo(1f, tween(grow, easing = motion.standard)) }
+    LaunchedEffect(state.period) { grown.animateTo(1f, tween(wave, easing = LinearEasing)) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(SkySizes.chart)
+                .height(SkySizes.reportChart)
                 .pointerInput(bars.size) {
                     detectTapGestures { at -> tap((at.x / size.width * bars.size).toInt().coerceIn(0, bars.lastIndex)) }
                 },
@@ -342,39 +353,56 @@ private fun SpendChart(
                 horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalAlignment = Alignment.Bottom,
             ) {
-                bars.forEachIndexed { index, bar ->
-                    ChartBar(
-                        bar = bar,
-                        grown = grown.value,
-                        onTap = { onSelectBar(index) },
-                        modifier = Modifier.weight(1f),
-                    )
+                key(state.period) {
+                    bars.forEachIndexed { index, bar ->
+                        ChartBar(
+                            bar = bar,
+                            grown = { barGrown(grown.value, wave, step * index, grow, motion.emphasized) },
+                            onTap = { onSelectBar(index) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
-            state.average?.let { AverageLine(it) }
+            state.average?.let { AverageLine(it, shown = { grown.value }) }
         }
-        Row(
+        // A label is centred on its bar but may be wider than it: "15" does not fit a month's bar width.
+        Layout(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            bars.forEach { bar ->
-                Text(
-                    text = bar.axis,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.ptut.heroOn,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.weight(1f),
-                )
+            content = {
+                bars.forEach { bar ->
+                    Text(
+                        text = bar.axis,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.ptut.heroOn,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+        ) { measurables, constraints ->
+            val width = constraints.maxWidth
+            val gapPx = gap.roundToPx()
+            val bars = width - gapPx * (measurables.size - 1)
+            val labels = measurables.map { it.measure(Constraints(maxWidth = width)) }
+            layout(width, labels.maxOf { it.height }) {
+                labels.forEachIndexed { index, label ->
+                    val left = index * bars / labels.size + index * gapPx
+                    val right = (index + 1) * bars / labels.size + index * gapPx
+                    label.placeRelative(((left + right) / 2 - label.width / 2).coerceIn(0, (width - label.width).coerceAtLeast(0)), 0)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ChartBar(bar: BarUiModel, grown: Float, onTap: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChartBar(bar: BarUiModel, grown: () -> Float, onTap: () -> Unit, modifier: Modifier = Modifier) {
     val ink = MaterialTheme.ptut.heroOn
+    val motion = MaterialTheme.ptutMotion
+    val still = ptutReduceMotion
+    // New figures for the same period slide the bar to its new height instead of jumping.
+    val fraction by animateFloatAsState(bar.fraction, if (still) snap() else spring(stiffness = Spring.StiffnessMediumLow), label = "bar")
     val opens = LocalCopy.current.reports.showInHistory.takeIf { bar.isSelected && bar.opensHistory }
     // #129: the chart sits on a tile of heroInner now, so its bars take the board's ink at 22%.
     val fill = ink.copy(alpha = BAR_FILL)
@@ -393,7 +421,11 @@ private fun ChartBar(bar: BarUiModel, grown: Float, onTap: () -> Unit, modifier:
         verticalArrangement = Arrangement.Bottom,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (bar.isSelected) {
+        AnimatedVisibility(
+            visible = bar.isSelected,
+            enter = if (still) EnterTransition.None else fadeIn(tween(motion.chip.inMillis, easing = motion.emphasized)),
+            exit = if (still) ExitTransition.None else fadeOut(tween(motion.chip.inMillis, easing = motion.exit)),
+        ) {
             Text(bar.amount, style = MaterialTheme.typography.labelSmall, color = ink, maxLines = 1, softWrap = false)
         }
         Box(
@@ -401,9 +433,9 @@ private fun ChartBar(bar: BarUiModel, grown: Float, onTap: () -> Unit, modifier:
                 .padding(top = Spacing.xxs)
                 .fillMaxWidth()
                 // A stub floor in dp: an empty bucket is drawn short, never as a gap (p15).
-                .height(maxOf(SkySizes.chartStub, (SkySizes.chart - SkySizes.chartHeadroom) * bar.fraction))
+                .height(maxOf(SkySizes.chartStub, (SkySizes.reportChart - SkySizes.chartHeadroom) * fraction))
                 .graphicsLayer {
-                    scaleY = grown
+                    scaleY = grown()
                     transformOrigin = TransformOrigin(0.5f, 1f)
                 }
                 .clip(shape)
@@ -431,11 +463,17 @@ private fun ChartBar(bar: BarUiModel, grown: Float, onTap: () -> Unit, modifier:
 }
 
 @Composable
-private fun AverageLine(average: AverageUiModel) {
+private fun AverageLine(average: AverageUiModel, shown: () -> Float) {
     val ink = MaterialTheme.ptut.heroOn
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    val fraction by animateFloatAsState(
+        average.fraction,
+        if (ptutReduceMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+        label = "average",
+    )
+    // It fades in with the bars, so it never floats over an empty chart.
+    BoxWithConstraints(Modifier.fillMaxSize().graphicsLayer { alpha = shown() }) {
         val band = maxHeight - SkySizes.chartHeadroom
-        val y = maxHeight - band * average.fraction
+        val y = maxHeight - band * fraction
         Canvas(Modifier.fillMaxSize()) {
             val at = y.toPx()
             drawLine(

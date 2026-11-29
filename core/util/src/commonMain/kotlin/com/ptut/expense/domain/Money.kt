@@ -50,7 +50,8 @@ fun Iterable<Satang>.sum(): Satang {
     return Satang(total)
 }
 
-enum class Direction { Income, Expense }
+/** [Saving] is money put aside for a goal jar: it leaves the spending account but is never spending. */
+enum class Direction { Income, Expense, Saving }
 
 /**
  * Uses U+2212 MINUS, not a hyphen: it is the same width as a digit, so signed amounts stay
@@ -58,7 +59,7 @@ enum class Direction { Income, Expense }
  */
 private fun Direction.sign(): String = when (this) {
     Direction.Income -> "+"
-    Direction.Expense -> "−"
+    Direction.Expense, Direction.Saving -> "−"
 }
 
 fun Satang.formatSigned(direction: Direction, money: HomeMoney = Home.money): String = "${direction.sign()}${format(money)}"

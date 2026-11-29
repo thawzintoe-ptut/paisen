@@ -26,7 +26,7 @@ class CategoryTest {
     /** C-2: a slip is money sent. Offering Income there would file a payment as earnings. */
     @Test
     fun theChoiceOnOfferFollowsTheDirectionOfTheMoney() {
-        assertEquals(Category.spending, Category.seed().forDirection(Direction.Expense))
+        assertEquals(Category.spending + Category.saving, Category.seed().forDirection(Direction.Expense))
         assertEquals(Category.earning, Category.seed().forDirection(Direction.Income))
     }
 
@@ -55,13 +55,13 @@ class CategoryTest {
     /** The table holds every category a stored row could point at, or the lookup returns null. */
     @Test
     fun theSeedInstallsBothSides() {
-        assertEquals(Category.spending + Category.earning, Category.seed())
+        assertEquals(Category.spending + Category.earning + Category.saving, Category.seed())
     }
 
     @Test
     fun seedIdsAreStableSoRulesSurviveARename() {
         assertEquals(
-            listOf("food", "groceries", "transport", "bills", "shopping", "other", "income"),
+            listOf("food", "groceries", "transport", "bills", "shopping", "other", "income", "savings"),
             Category.seed().map { it.id },
         )
         assertTrue(Category.seed().all { it.icon.isNotBlank() })

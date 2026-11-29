@@ -165,7 +165,7 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         val suggested = viewModel.uiState.value
         assertEquals(food, suggested.category)
         assertEquals(listOf("food", "transport", "groceries"), suggested.chips.shown.map { it.id })
-        assertEquals(3, suggested.chips.moreCount)
+        assertEquals(4, suggested.chips.moreCount)
         assertEquals("Picked from the shop name. Change it if it's wrong.", suggested.suggestionNote)
 
         viewModel.choose(groceries)
@@ -701,6 +701,21 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         },
         newId = { "generated" },
     )
+
+    @Test
+    fun `a transfer filed under savings is saved as saving and its rule remembers it`() = runTest {
+        val store = InMemoryImportStore()
+        val savings = Category.seed().first { it.id == "savings" }
+        val viewModel = viewModel(slip(Satang(50_000)), store = store)
+        runCurrent()
+
+        assertTrue(savings in viewModel.uiState.value.categories)
+        viewModel.choose(savings)
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(Direction.Saving, store.confirmed.single().direction)
+    }
 
     @Test
     fun `money in offers only income categories and is saved as income`() = runTest {

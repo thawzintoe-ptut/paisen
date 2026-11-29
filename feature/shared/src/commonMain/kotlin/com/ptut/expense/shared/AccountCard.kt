@@ -96,7 +96,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
             onDismiss = { sheet = null },
         )
 
-        sheet == SHEET_DELETE -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        sheet == SHEET_DELETE -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(words.deleteAsk, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 words.deleteBody,
@@ -107,17 +107,19 @@ fun AccountCard(modifier: Modifier = Modifier) {
             SkyButton(
                 words.deleteAccount,
                 onClick = {
-                    sheet = null
-                    viewModel.deleteAccount()
+                    skySheet.close {
+                        sheet = null
+                        viewModel.deleteAccount()
+                    }
                 },
                 kind = SkyButtonKind.Danger,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(text.common.keepIt, onClick = { sheet = null }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
 
         // #218: asked first. Sign-out still sends what waits, and stops rather than lose it.
-        sheet == SHEET_SIGN_OUT -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        sheet == SHEET_SIGN_OUT -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(words.signOutAsk, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 words.signOutBody,
@@ -128,12 +130,14 @@ fun AccountCard(modifier: Modifier = Modifier) {
             SkyButton(
                 words.signOut,
                 onClick = {
-                    sheet = null
-                    viewModel.signOut()
+                    skySheet.close {
+                        sheet = null
+                        viewModel.signOut()
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(text.common.cancel, onClick = { sheet = null }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.common.cancel, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
     }
 }
@@ -143,7 +147,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
 fun SignedOutElsewhereSheet(onDismiss: () -> Unit) {
     val text = LocalCopy.current
     val words = text.shared.account
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(words.endedTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(
             words.endedBody,
@@ -151,7 +155,7 @@ fun SignedOutElsewhereSheet(onDismiss: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(text.common.done, onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.common.done, onClick = { sheet.close(onDismiss) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
     }
 }
 

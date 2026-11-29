@@ -17,7 +17,6 @@ interface PlayBook {
     val goals: Flow<List<Goal>>
     val goalDays: Flow<List<GoalDay>>
     val deposits: Flow<List<GoalDeposit>>
-    val seenAccounts: Flow<List<SeenAccount>>
 
     /** #85, #88: the first sighting of an empty tray on [day], and that day's stamp. False when already cleared. */
     suspend fun markCleared(day: LocalDate, atEpochMillis: Long, stamp: StampKind): Boolean
@@ -59,10 +58,4 @@ interface PlayBook {
 
     /** J02: takes back a deposit the reader said they made; one PaiSeN read from a slip stays. */
     suspend fun removeSaidDeposit(id: String)
-
-    /** J04: where the jar's money goes, asked once. */
-    suspend fun chooseAccount(goalId: String, account: String)
-
-    /** J04: a slip moved money to one of the reader's own accounts; the count grows by one. */
-    suspend fun seeAccount(mask: String, holder: String, atEpochMillis: Long)
 }

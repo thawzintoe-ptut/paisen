@@ -43,7 +43,7 @@ fun StampRevealView(
     modifier: Modifier = Modifier,
 ) {
     val title = (uiState as? RevealUiState.Loaded)?.title.orEmpty()
-    SkyListScreen(title = title, onBack = onBack, modifier = modifier) {
+    SkyListScreen(title = title, onBack = onBack, modifier = modifier, ready = uiState != RevealUiState.Loading) {
         when (uiState) {
             RevealUiState.Loading -> Unit
 

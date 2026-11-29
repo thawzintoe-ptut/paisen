@@ -37,6 +37,7 @@ import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * FR-5 and US-8 in Sky (p23): what the importer did and what it could not do, one row each, with
@@ -77,7 +78,7 @@ fun ActivityView(
                 )
             }
         }
-        items(uiState.entries, key = { it.id }) { entry -> EntryRow(entry, onOpen = { open(entry.target) }) }
+        items(uiState.entries, key = { it.id }) { entry -> Box(skyItem()) { EntryRow(entry, onOpen = { open(entry.target) }) } }
         item { Box(Modifier.height(SkySizes.pillClearance)) }
     }
 }

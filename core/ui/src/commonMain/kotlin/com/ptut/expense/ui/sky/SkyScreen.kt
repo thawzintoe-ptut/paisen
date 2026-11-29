@@ -31,6 +31,8 @@ fun SkyListScreen(
     modifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable () -> Unit)? = null,
+    /** False while the screen loads; the rows then fade in under the bar instead of popping. */
+    ready: Boolean = true,
     content: LazyListScope.() -> Unit,
 ) {
     Column(
@@ -41,7 +43,7 @@ fun SkyListScreen(
     ) {
         SkyTopBar(title = title, onBack = onBack, trailing = trailing)
         LazyColumn(
-            modifier = if (bottomBar == null) Modifier else Modifier.weight(1f),
+            modifier = (if (bottomBar == null) Modifier else Modifier.weight(1f)).skyArrive(ready),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
             content()

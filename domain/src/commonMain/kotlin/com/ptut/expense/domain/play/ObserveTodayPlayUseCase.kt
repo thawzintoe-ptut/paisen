@@ -102,7 +102,7 @@ class ObserveTodayPlayUseCase(
         val (goals, deposits) = jarFacts
         val today = homeToday()
         val rows = (ledger as? LedgerSnapshot.Rows)?.transactions.orEmpty()
-        val jar = goals.lastOrNull { it.archivedAtEpochMillis == null }?.takeIf { extras.jar }?.let { rows.todayJar(it, deposits, clock.now().toLocalDateTime(HomeTime)) }
+        val jar = goals.lastOrNull { it.archivedAtEpochMillis == null }?.takeIf { extras.jar }?.let { rows.todayJar(it, deposits.withSavings(it, goals, rows), clock.now().toLocalDateTime(HomeTime)) }
         val firstWeek = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY) && (parts.any || extras.anyButJar)
         if (firstWeek) {
             val goalId = goals.lastOrNull { it.archivedAtEpochMillis == null }?.id.takeIf { extras.jar }

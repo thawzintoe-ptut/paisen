@@ -81,6 +81,8 @@ import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTransactionRow
 import com.ptut.expense.ui.sky.SkyWarningBanner
 import com.ptut.expense.ui.sky.SkyWeekBars
+import com.ptut.expense.ui.sky.skyArrive
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * Home in Sky (p05, p06, p24), with one job: today. The status line, the amount with its usual-day
@@ -127,32 +129,34 @@ fun HomeView(
     questionTip: (@Composable () -> Unit)? = null,
 ) {
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-        when (uiState) {
-            HomeUiState.Loading -> Unit
+        Box(Modifier.fillMaxSize().skyArrive(ready = uiState != HomeUiState.Loading)) {
+            when (uiState) {
+                HomeUiState.Loading -> Unit
 
-            is HomeUiState.Success -> LoadedHome(
-                state = uiState,
-                onOpenReview = onOpenReview,
-                onOpenLedger = onOpenLedger,
-                onAddByHand = onAddByHand,
-                onFixImport = onFixImport,
-                onOpenTransaction = onOpenTransaction,
-                onOpenReports = onOpenReports,
-                onCategoryLine = onCategoryLine,
-                onOpenReceipt = onOpenReceipt,
-                onOpenWeek = onOpenWeek,
-                onHideNoteWeek = onHideNoteWeek,
-                onOpenStamps = onOpenStamps,
-                onTurnStamp = onTurnStamp,
-                onOpenQuestion = onOpenQuestion,
-                onOpenCoach = onOpenCoach,
-                onOpenGuess = onOpenGuess,
-                onOpenChallenge = onOpenChallenge,
-                onOpenShelf = onOpenShelf,
-                onPutIn = onPutIn,
-                runTip = runTip,
-                questionTip = questionTip,
-            )
+                is HomeUiState.Success -> LoadedHome(
+                    state = uiState,
+                    onOpenReview = onOpenReview,
+                    onOpenLedger = onOpenLedger,
+                    onAddByHand = onAddByHand,
+                    onFixImport = onFixImport,
+                    onOpenTransaction = onOpenTransaction,
+                    onOpenReports = onOpenReports,
+                    onCategoryLine = onCategoryLine,
+                    onOpenReceipt = onOpenReceipt,
+                    onOpenWeek = onOpenWeek,
+                    onHideNoteWeek = onHideNoteWeek,
+                    onOpenStamps = onOpenStamps,
+                    onTurnStamp = onTurnStamp,
+                    onOpenQuestion = onOpenQuestion,
+                    onOpenCoach = onOpenCoach,
+                    onOpenGuess = onOpenGuess,
+                    onOpenChallenge = onOpenChallenge,
+                    onOpenShelf = onOpenShelf,
+                    onPutIn = onPutIn,
+                    runTip = runTip,
+                    questionTip = questionTip,
+                )
+            }
         }
     }
 }
@@ -294,10 +298,10 @@ private fun LoadedHome(
             }
             // #68: where a scan's rows will land, so nothing above them moves when they do.
             items(state.placeholderRows, key = { "placeholder-$it" }) {
-                SheetRow { PlaceholderRow(contentDescription = text.readingSlips) }
+                SheetRow(modifier = skyItem()) { PlaceholderRow(contentDescription = text.readingSlips) }
             }
             items(state.transactions, key = { it.id }) { row ->
-                SheetRow(caught = row.caught) {
+                SheetRow(caught = row.caught, modifier = skyItem()) {
                     // M01: the row just caught says so where the others say "auto".
                     if (row.caught) SkyRow(row, onOpenTransaction, meta = row.parts.categoryAnd(text.justNow)) else SkyRow(row, onOpenTransaction)
                     if (row.caught) CaughtTick(pressed = state.playMotion, modifier = Modifier.align(Alignment.CenterStart))
@@ -319,7 +323,7 @@ private fun LoadedHome(
                 }
                 items(state.savedToday, key = { "saved-${it.id}" }) { row ->
                     // Its own day first, "Wed 12 Aug · Food & drink": it counts there, not today.
-                    SheetRow { SkyRow(row = row, onOpenTransaction = onOpenTransaction, meta = row.meta) }
+                    SheetRow(modifier = skyItem()) { SkyRow(row = row, onOpenTransaction = onOpenTransaction, meta = row.meta) }
                 }
                 if (state.savedTodayMore > 0) {
                     item {
@@ -385,9 +389,9 @@ private fun ReviewRow(review: ReviewCardUiModel, onOpenReview: () -> Unit, modif
 
 /** A row of the white sheet, continuing the [SkyPageSheet] the section header opened. */
 @Composable
-private fun SheetRow(caught: Boolean = false, content: @Composable BoxScope.() -> Unit) {
+private fun SheetRow(caught: Boolean = false, modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             // #103, M01: a soft rounded wash under the slip just caught, inset from the sheet's edge, while its toast is up.
@@ -459,6 +463,7 @@ private fun SkyRow(
         time = row.parts.time,
         categoryColor = row.color,
         onClick = { onOpenTransaction(row.id) },
+        sharedId = "today:${row.id}",
     )
 }
 

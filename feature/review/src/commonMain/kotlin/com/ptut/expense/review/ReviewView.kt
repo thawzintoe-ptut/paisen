@@ -48,6 +48,7 @@ import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyStatusPill
 import com.ptut.expense.ui.sky.SkyStatusPillTone
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * The review queue in Sky, "To check" (p12): a headline count, the line that says none of it is
@@ -108,7 +109,7 @@ fun ReviewView(
                     slip = slip,
                     onOpen = { onOpenSlip(slip.id) },
                     onDiscard = { onDiscard(slip.id) },
-                    modifier = Modifier.padding(horizontal = Spacing.sm),
+                    modifier = skyItem().padding(horizontal = Spacing.sm),
                 )
             }
 

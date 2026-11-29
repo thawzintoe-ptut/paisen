@@ -116,7 +116,7 @@ fun JoinView(
     }
     val picked = (uiState as? JoinUiState.Choose)?.names?.firstOrNull { it.memberId == asking }
     if (picked != null) {
-        SkyBottomSheet(onDismissRequest = { asking = null }) {
+        SkyBottomSheet(onDismissRequest = { asking = null }) { sheet ->
             Text(words.joinAsAsk(picked.name), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 words.joinAsBody(picked.name),
@@ -127,12 +127,14 @@ fun JoinView(
             SkyButton(
                 words.joinAs(picked.name),
                 onClick = {
-                    asking = null
-                    onPick(picked.memberId)
+                    sheet.close {
+                        asking = null
+                        onPick(picked.memberId)
+                    }
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(words.pickAgain, onClick = { asking = null }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(words.pickAgain, onClick = { sheet.close { asking = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
     }
 }

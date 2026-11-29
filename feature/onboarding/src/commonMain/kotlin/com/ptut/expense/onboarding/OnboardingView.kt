@@ -448,10 +448,10 @@ private fun GoalPreset.icon(): PtutIcon = when (this) {
 @Composable
 private fun RestorePreviewSheet(holds: String, working: Boolean, onImport: () -> Unit, onCancel: () -> Unit) {
     val copy = LocalCopy.current
-    SkyBottomSheet(onDismissRequest = onCancel) {
+    SkyBottomSheet(onDismissRequest = onCancel) { sheet ->
         Text(copy.settings.inThisFile, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(holds, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         SkyButton(label = copy.settings.importLedger, onClick = onImport, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(label = copy.common.cancel, onClick = onCancel, kind = SkyButtonKind.Outline, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(label = copy.common.cancel, onClick = { sheet.close(onCancel) }, kind = SkyButtonKind.Outline, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

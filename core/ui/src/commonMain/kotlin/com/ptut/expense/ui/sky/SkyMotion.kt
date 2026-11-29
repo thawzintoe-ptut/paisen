@@ -4,6 +4,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -15,8 +19,14 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
 import com.ptut.expense.design.SkySizes
+import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
@@ -44,16 +54,43 @@ fun <T> SkyChange(target: T, modifier: Modifier = Modifier, content: @Composable
     ) { content(it) }
 }
 
-/** #200: a list row that fades in, fades out and slides to its new place, or just appears. */
+/**
+ * #200: a list row that fades in, fades out and slides to its new place, or just appears. The slide
+ * is a spring, so a list that changes again mid-slide (typing in search) carries on without a jerk.
+ */
 @Composable
 fun LazyItemScope.skyItem(): Modifier {
     if (ptutReduceMotion) return Modifier
-    val duration = MaterialTheme.ptutMotion.chip.inMillis
+    val motion = MaterialTheme.ptutMotion
+    val duration = motion.chip.inMillis
     return Modifier.animateItem(
-        fadeInSpec = tween(durationMillis = duration),
-        placementSpec = tween(durationMillis = MaterialTheme.ptutMotion.push.inMillis),
-        fadeOutSpec = tween(durationMillis = duration),
+        fadeInSpec = tween(durationMillis = duration, easing = motion.emphasized),
+        placementSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+            visibilityThreshold = IntOffset.VisibilityThreshold,
+        ),
+        fadeOutSpec = tween(durationMillis = duration, easing = motion.exit),
     )
+}
+
+/**
+ * Content that fades and lifts in once [ready], so a screen does not pop from blank to full. It
+ * moves only when the screen first showed while loading: coming back to loaded data stays still.
+ */
+@Composable
+fun Modifier.skyArrive(ready: Boolean): Modifier {
+    val motion = MaterialTheme.ptutMotion
+    val waited = remember { !ready } && !ptutReduceMotion
+    val shown = remember { Animatable(if (waited) 0f else 1f) }
+    val lift = with(LocalDensity.current) { Spacing.sm.toPx() }
+    LaunchedEffect(ready) {
+        if (ready) shown.animateTo(1f, tween(motion.arrive.inMillis, easing = motion.emphasized))
+    }
+    return graphicsLayer {
+        alpha = shown.value
+        translationY = lift * (1f - shown.value)
+    }
 }
 
 /**

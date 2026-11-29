@@ -71,7 +71,7 @@ fun PeopleView(
 
     val row = uiState.rows.firstOrNull { it.personId != null && it.personId == picked }
     if (row != null) {
-        SkyBottomSheet(onDismissRequest = { picked = null }) {
+        SkyBottomSheet(onDismissRequest = { picked = null }) { sheet ->
             Text(row.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 if (row.archived) text.person.bringBackBody(row.name) else text.person.archiveBody(row.name),
@@ -82,8 +82,10 @@ fun PeopleView(
             SkyButton(
                 if (row.archived) text.person.bringBack else text.person.archive(row.name),
                 onClick = {
-                    picked = null
-                    row.personId?.let { onSetArchived(it, !row.archived) }
+                    sheet.close {
+                        picked = null
+                        row.personId?.let { onSetArchived(it, !row.archived) }
+                    }
                 },
                 kind = SkyButtonKind.Outline,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),

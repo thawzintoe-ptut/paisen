@@ -94,6 +94,8 @@ data class Goal(
     val createdAtEpochMillis: Long,
     val archivedAtEpochMillis: Long? = null,
     val savingsAccount: String? = null,
+    /** The saving category whose rows fill this jar; null on a jar made before it. */
+    val categoryId: String? = null,
 ) {
     val savesCash: Boolean get() = savingsAccount == CASH_ACCOUNT
 }
@@ -101,8 +103,11 @@ data class Goal(
 /** [Goal.savingsAccount] for a reader who keeps the money as cash and taps "I moved it" each time. */
 const val CASH_ACCOUNT = "cash"
 
-/** How money got into a jar: a transfer slip PaiSeN read, or the reader saying they moved it. */
-enum class DepositSource { Slip, Said }
+/** The installed saving category a jar fills from unless another is picked. */
+const val SAVINGS_CATEGORY = "savings"
+
+/** How money got into a jar: a transfer slip PaiSeN read, the reader saying they moved it, or a ledger row in the jar's category. */
+enum class DepositSource { Slip, Said, Ledger }
 
 /**
  * J02: one amount that went into a jar. [id] is `slip:<reference>` for [DepositSource.Slip], so a second
@@ -117,9 +122,6 @@ data class GoalDeposit(
     val source: DepositSource,
     val account: String? = null,
 )
-
-/** J04: an account of the reader's own that their slips moved money to, offered as the savings account. */
-data class SeenAccount(val mask: String, val holder: String, val count: Int, val lastSeenEpochMillis: Long)
 
 /**
  * #104: a day answered on Today's card. [usual] is a usual day for its weekday when it was counted, or

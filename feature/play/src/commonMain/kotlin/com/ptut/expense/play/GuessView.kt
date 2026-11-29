@@ -62,7 +62,7 @@ fun GuessView(
         is GuessUiState.Guessing -> uiState.eyebrow
         is GuessUiState.Revealed -> uiState.eyebrow
     }
-    SkyListScreen(title = title, onBack = onBack, modifier = modifier) {
+    SkyListScreen(title = title, onBack = onBack, modifier = modifier, ready = uiState != GuessUiState.Loading) {
         when (uiState) {
             GuessUiState.Loading -> Unit
 

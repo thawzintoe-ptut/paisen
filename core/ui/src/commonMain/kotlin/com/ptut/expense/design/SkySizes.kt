@@ -181,6 +181,9 @@ object SkySizes {
      * the selected bar's ink edge and the gap between its hatch lines.
      */
     val chart = 220.dp
+
+    /** Reports' own chart band: shorter than [chart], so the tiles under it show without a scroll. */
+    val reportChart = 140.dp
     val chartStub = 6.dp
     val chartBarCorner = 6.dp
     val chartEdge = 1.dp
@@ -203,4 +206,7 @@ object SkySizes {
 
     /** A week bar is rounded 6 on top, like the chart's ([chartBarCorner]), and 3 at its foot. */
     val heroBarFoot = 3.dp
+
+    /** The least a passed day's week bar shows, so ฿0 and a small day still draw. */
+    val heroBarStub = 4.dp
 }

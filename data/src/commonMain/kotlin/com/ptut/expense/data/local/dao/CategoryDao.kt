@@ -44,7 +44,14 @@ interface CategoryDao {
      * breath, because the alternative is the foreign key nulling them and a screen full of
      * spending belonging to nothing.
      */
-    @Query("UPDATE transactions SET categoryId = :to, subCategoryId = NULL WHERE categoryId = :from")
+    // Rows leaving a saving category for a spending one are money out again.
+    @Query(
+        """
+        UPDATE transactions SET categoryId = :to, subCategoryId = NULL,
+            direction = CASE WHEN direction = 'Saving' AND (SELECT direction FROM category WHERE id = :to) != 'Saving' THEN 'Expense' ELSE direction END
+        WHERE categoryId = :from
+        """,
+    )
     suspend fun reassign(from: String, to: String)
 
     @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")

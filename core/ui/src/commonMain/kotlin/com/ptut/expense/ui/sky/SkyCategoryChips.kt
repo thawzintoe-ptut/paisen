@@ -115,7 +115,7 @@ private fun MoreChip(count: Int, height: Dp, onClick: () -> Unit) {
 
 @Composable
 private fun AllCategoriesSheet(all: List<Category>, selectedId: String?, icons: Boolean, onPick: (Category) -> Unit, onDismiss: () -> Unit) {
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             LocalCopy.current.common.category,
             style = MaterialTheme.typography.titleLarge,
@@ -127,7 +127,7 @@ private fun AllCategoriesSheet(all: List<Category>, selectedId: String?, icons: 
                 SkyChoiceRow(
                     label = category.name,
                     selected = category.id == selectedId,
-                    onClick = { onPick(category) },
+                    onClick = { sheet.close { onPick(category) } },
                     icon = if (icons) PtutIcon.named(category.icon) else null,
                 )
             }

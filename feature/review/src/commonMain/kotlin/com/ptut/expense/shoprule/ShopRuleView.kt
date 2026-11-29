@@ -38,7 +38,7 @@ fun ShopRuleView(
     onRename: (String) -> Unit = {},
 ) {
     val text = LocalCopy.current.slips
-    SkyListScreen(title = text.shopRuleTitle, onBack = onBack, modifier = modifier) {
+    SkyListScreen(title = text.shopRuleTitle, onBack = onBack, modifier = modifier, ready = uiState != ShopRuleUiState.Loading) {
         when (uiState) {
             ShopRuleUiState.Loading -> Unit
 

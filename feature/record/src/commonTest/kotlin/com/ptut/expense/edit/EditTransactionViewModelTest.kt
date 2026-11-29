@@ -121,7 +121,7 @@ class EditTransactionViewModelTest : ViewModelTest() {
             assertEquals(EditTransactionUiState.Loading, awaitItem())
             val chips = (awaitItem() as EditTransactionUiState.Loaded).chips
             assertEquals(listOf("groceries", "transport", "bills"), chips.shown.map { it.id })
-            assertEquals(3, chips.moreCount)
+            assertEquals(4, chips.moreCount)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -261,6 +261,31 @@ class EditTransactionViewModelTest : ViewModelTest() {
         assertEquals(filedSlip.occurredAtEpochMillis, saved.occurredAtEpochMillis)
         assertEquals(filedSlip.source, saved.source)
         assertEquals(filedSlip.slipAmount, saved.slipAmount)
+    }
+
+    @Test
+    fun `moving a row into savings makes it saving and moving it out makes it money out again`() = runTest {
+        val ledger = FakeLedger(listOf(filedSlip))
+        val savings = Category.seed().first { it.id == "savings" }
+        val viewModel = EditTransactionViewModel("t1", ledger)
+        viewModel.uiState.test {
+            skipItems(1)
+            viewModel.choose(savings)
+            viewModel.save()
+            runCurrent()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(Direction.Saving, ledger.allTransactions.value.rows().single { it.id == "t1" }.direction)
+
+        val back = EditTransactionViewModel("t1", ledger)
+        back.uiState.test {
+            skipItems(1)
+            back.choose(transport)
+            back.save()
+            runCurrent()
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals(Direction.Expense, ledger.allTransactions.value.rows().single { it.id == "t1" }.direction)
     }
 
     /** #10's Edited filter reads this field, so it has to mean somebody changed something. */

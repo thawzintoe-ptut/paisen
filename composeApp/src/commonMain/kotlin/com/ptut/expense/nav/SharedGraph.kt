@@ -53,7 +53,7 @@ import org.koin.core.parameter.parametersOf
 
 /** v2's shared groups: the list, one group, its expenses, repeats and payments. */
 internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
-    composable<PtutRoute.Shared> {
+    sharedComposable<PtutRoute.Shared> {
         val shared = koinViewModel<SharedViewModel>()
         val switches = koinInject<ReleaseSwitches>()
         val state by shared.uiState.collectAsStateWithLifecycle()
@@ -132,7 +132,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
         )
     }
 
-    composable<PtutRoute.SharedGroup> { entry ->
+    sharedComposable<PtutRoute.SharedGroup> { entry ->
         val route = entry.toRoute<PtutRoute.SharedGroup>()
         val groupId = route.groupId
         val group = koinViewModel<GroupDetailViewModel> { parametersOf(groupId) }

@@ -40,9 +40,10 @@ data class LedgerBackup(
     val homeCode: String get() = homeCurrency ?: HomeMoney.Baht.code
 
     companion object {
-        const val FORMAT: Int = 7
+        /** Format 8: Saving rows and a jar's category; an older build refuses the file by name. */
+        const val FORMAT: Int = 8
 
-        /** Formats 1 to 6 are format 7 with fewer fields, so all seven still import. */
+        /** Formats 1 to 7 are format 8 with fewer fields, so all eight still import. */
         val READABLE: IntRange = 1..FORMAT
 
         /**

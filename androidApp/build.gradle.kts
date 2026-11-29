@@ -95,6 +95,8 @@ android {
 dependencies {
     implementation(projects.composeApp)
     implementation(libs.androidx.activity.compose)
+    // The manifest names TransportBackendDiscovery; ML Kit and Firebase bring it at runtime only.
+    compileOnly(libs.datatransport.runtime)
 
     // #213: Gemini's actions, debug only until Google's Early Access Program says yes. The source
     // and the service live in src/debug, so a release build is unchanged.

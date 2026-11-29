@@ -26,7 +26,7 @@ fun AskBeforeLeaving(changed: Boolean, onAsk: () -> Unit) {
 @Composable
 fun SkyDiscardSheet(onKeep: () -> Unit, onDiscard: () -> Unit) {
     val text = LocalCopy.current.common
-    SkyBottomSheet(onDismissRequest = onKeep) {
+    SkyBottomSheet(onDismissRequest = onKeep) { sheet ->
         Text(text.discardTitle, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(
             text.discardBody,
@@ -34,7 +34,7 @@ fun SkyDiscardSheet(onKeep: () -> Unit, onDiscard: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(text.keepEditing, onClick = onKeep, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(text.discard, onClick = onDiscard, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.keepEditing, onClick = { sheet.close(onKeep) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.discard, onClick = { sheet.close(onDiscard) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

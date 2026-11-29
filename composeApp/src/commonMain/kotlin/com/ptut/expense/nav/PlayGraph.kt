@@ -28,8 +28,6 @@ import com.ptut.expense.play.StampBookView
 import com.ptut.expense.play.StampBookViewModel
 import com.ptut.expense.play.StampRevealView
 import com.ptut.expense.play.StampRevealViewModel
-import com.ptut.expense.shared.BankApp
-import com.ptut.expense.shared.rememberBankApps
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -91,7 +89,6 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
         // Koin's parameters do not carry a null, so a missing one travels as "".
         val jar = koinViewModel<GoalJarViewModel> { parametersOf(route.goalId.orEmpty(), route.name.orEmpty(), route.target.orEmpty(), route.putIn) }
         val state by jar.uiState.collectAsStateWithLifecycle()
-        val bankApps = rememberBankApps()
         GoalJarView(
             tip = playTip(PlayTip.Jar),
             uiState = state,
@@ -100,24 +97,15 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
             onSave = jar::save,
             onEdit = jar::edit,
             onPutIn = jar::openPutIn,
-            onChangeAccount = jar::changeAccount,
             onRemoveDeposit = jar::remove,
             onArchive = { jar.archive { nav.popFrom(entry) } },
             onBack = { nav.popFrom(entry) },
             sheet = JarSheetActions(
                 onDismiss = jar::dismissSheet,
                 onPick = jar::pick,
-                // J03: K PLUS where the phone can name it; elsewhere the reader opens it, and the sheet goes either way.
-                onOpenBank = {
-                    // iOS cannot list apps, so it is handed K PLUS by name and asks by URL (#113).
-                    val kPlus = if (bankApps.canList) bankApps.installed().firstOrNull { it.name == K_PLUS } else BankApp(id = K_PLUS, name = K_PLUS)
-                    kPlus?.let(bankApps::open)
-                    jar.bankOpened()
-                },
                 onMoved = jar::moved,
-                onPickAccount = jar::pickAccount,
-                onUseAccount = jar::useAccount,
             ),
+            onFillFrom = jar::fillFrom,
         )
     }
 
@@ -147,6 +135,3 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
         MoneyScoreView(uiState = state, onBack = { nav.popFrom(entry) })
     }
 }
-
-/** The bank app whose slips the jar reads, as [com.ptut.expense.shared.BankApp.name] has it. */
-private const val K_PLUS = "K PLUS"

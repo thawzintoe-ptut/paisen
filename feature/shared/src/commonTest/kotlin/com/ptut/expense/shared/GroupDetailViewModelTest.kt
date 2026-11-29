@@ -87,6 +87,22 @@ class GroupDetailViewModelTest : ViewModelTest() {
         assertEquals(SEEN, viewModel.activitySince.value)
     }
 
+    /** A group tapped on the Shared tab is already on the phone, so its header is there to grow into. */
+    @Test
+    fun `a group already on the phone is loaded from the first frame`() = runTest {
+        val state = viewModel(collect = false).uiState.value
+
+        assertEquals("Flat 12", assertIs<GroupDetailUiState.Loaded>(state).name)
+    }
+
+    /** "This group is gone" waits for the real answer; it never flashes while the group is worked out. */
+    @Test
+    fun `a group not found yet starts loading rather than gone`() = runTest {
+        val unknown = GroupDetailViewModelFor("nope", FakeSharedRepository(flatOfThree))
+
+        assertEquals(GroupDetailUiState.Loading, unknown.uiState.value)
+    }
+
     @Test
     fun `the screen shows the group it opened`() = runTest {
         val state = loaded()
@@ -119,10 +135,18 @@ class GroupDetailViewModelTest : ViewModelTest() {
         group: SharedGroup = flatOfThree,
         repository: FakeSharedRepository = FakeSharedRepository(group),
         toasts: ToastMessages? = null,
+        collect: Boolean = true,
     ): GroupDetailViewModel {
         repository.snapshot.value = SharedSnapshot(groups = listOf(group), people = emptyList(), expenseVersions = expenses.toList(), payments = emptyList(), links = emptyMap())
-        val viewModel = GroupDetailViewModel(
-            groupId = group.id,
+        val viewModel = GroupDetailViewModelFor(group.id, repository, toasts)
+        if (collect) backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel
+    }
+
+    private fun GroupDetailViewModelFor(groupId: String, repository: FakeSharedRepository, toasts: ToastMessages? = null): GroupDetailViewModel =
+        GroupDetailViewModel(
+            groupId = groupId,
             categories = emptyList(),
             observeSnapshot = ObserveSharedSnapshotUseCase(repository),
             observeSyncStatus = ObserveSyncStatusUseCase(),
@@ -139,10 +163,6 @@ class GroupDetailViewModelTest : ViewModelTest() {
             toasts = toasts,
             work = Dispatchers.Main,
         )
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        runCurrent()
-        return viewModel
-    }
 }
 
 /** Noon in Bangkok on 12 November of [year]; 2020 and 2026 both fall on a Thursday. */

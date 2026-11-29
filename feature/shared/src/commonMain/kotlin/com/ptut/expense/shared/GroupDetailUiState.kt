@@ -51,6 +51,9 @@ data class SettleUpUiModel(val fromId: String, val toId: String, val line: Strin
 data class AddAgainUiModel(val amount: String, val description: String)
 
 sealed interface GroupDetailUiState {
+    /** Not found yet; "gone" waits for the real answer instead of flashing while the group is worked out. */
+    data object Loading : GroupDetailUiState
+
     data object Missing : GroupDetailUiState
 
     data class Loaded(

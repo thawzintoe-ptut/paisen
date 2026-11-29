@@ -68,6 +68,8 @@ fun SkyTransactionRow(
     categoryColor: String = DEFAULT_COLOR,
     /** FR-21: null where no record stands behind the row, so it neither looks nor acts tappable. */
     onClick: (() -> Unit)? = null,
+    /** The record's id, so its circle and amount grow into the record when the row is opened. */
+    sharedId: String? = null,
 ) {
     val tint = categoryTint(categoryColor)
     val type = MaterialTheme.ptutType
@@ -88,7 +90,11 @@ fun SkyTransactionRow(
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(tint.fill),
+            modifier = Modifier
+                .skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Circle) })
+                .size(SkySizes.rowCircle)
+                .clip(CircleShape)
+                .background(tint.fill),
         ) {
             Icon(
                 imageVector = ptutIcon(icon),
@@ -109,7 +115,13 @@ fun SkyTransactionRow(
             // also carries an arrow, and every amount is spoken with its direction.
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clearAndSetSemantics { contentDescription = "$amount, ${if (income) record.received else record.spent}" },
+                modifier = Modifier.clearAndSetSemantics {
+                    contentDescription = "$amount, ${when (direction) {
+                        Direction.Income -> record.received
+                        Direction.Expense -> record.spent
+                        Direction.Saving -> record.putAside
+                    }}"
+                },
             ) {
                 if (income) {
                     Icon(
@@ -119,7 +131,12 @@ fun SkyTransactionRow(
                         modifier = Modifier.padding(end = Spacing.xxs).size(SkySizes.moneyInArrow),
                     )
                 }
-                Text(text = amount, style = type.listHeadline, color = ink)
+                Text(
+                    text = amount,
+                    style = type.listHeadline,
+                    color = ink,
+                    modifier = Modifier.skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Amount) }),
+                )
             }
             if (time != null) {
                 Text(time, style = type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)

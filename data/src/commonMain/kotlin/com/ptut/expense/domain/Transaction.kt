@@ -100,15 +100,22 @@ data class PeriodSummary(
     val expense: Satang,
     val net: Satang,
     val count: Int,
+    /** Put aside for a jar: shown on its own, never in [expense] or [net]. */
+    val putAside: Satang = Satang.Zero,
 )
 
 fun List<Transaction>.summarise(): PeriodSummary {
     var income = Satang.Zero
     var expense = Satang.Zero
+    var putAside = Satang.Zero
     forEach { transaction ->
         when (transaction.direction) {
             Direction.Income -> income += transaction.amount
+
             Direction.Expense -> expense += transaction.amount
+
+            // Put aside for a jar: neither earned nor spent.
+            Direction.Saving -> putAside += transaction.amount
         }
     }
     return PeriodSummary(
@@ -116,5 +123,6 @@ fun List<Transaction>.summarise(): PeriodSummary {
         expense = expense,
         net = income - expense,
         count = size,
+        putAside = putAside,
     )
 }

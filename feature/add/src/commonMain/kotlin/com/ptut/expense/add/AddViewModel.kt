@@ -26,6 +26,7 @@ import com.ptut.expense.domain.agent.TransactionPicks
 import com.ptut.expense.domain.agent.mergeProposedTransaction
 import com.ptut.expense.domain.categories.CategoryChips
 import com.ptut.expense.domain.categories.chips
+import com.ptut.expense.domain.filedUnder
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
@@ -625,7 +626,7 @@ class AddViewModel(
             recordTransaction(
                 TransactionDraft(
                     amount = amount,
-                    direction = current.kind,
+                    direction = current.kind.filedUnder(category),
                     categoryId = category.id,
                     subCategoryId = current.subCategory?.id,
                     occurredAtEpochMillis = current.occurredAtEpochMillis,

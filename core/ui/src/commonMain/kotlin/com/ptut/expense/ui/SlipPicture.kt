@@ -41,6 +41,7 @@ import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.slip.SlipPictures
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.ui.sky.skyDialogArrive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -115,7 +116,11 @@ fun SlipPictureViewer(id: String, onClose: () -> Unit) {
     val closeLabel = LocalCopy.current.shell.closeSlipPicture
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding(),
+            modifier = Modifier
+                .fillMaxSize()
+                .skyDialogArrive(from = VIEWER_FROM)
+                .background(MaterialTheme.colorScheme.surface)
+                .safeDrawingPadding(),
         ) {
             SlipPicture(
                 id = id,
@@ -189,3 +194,6 @@ private fun ImageBitmap.fitWithin(maxSide: Int): ImageBitmap {
 
 /** Whole-pixel scaling: the source rules keep floats for money out of everything but Money.kt. */
 private fun Int.scaledTo(maxSide: Int, longer: Int): Int = (toLong() * maxSide / longer).toInt().coerceAtLeast(1)
+
+/** The viewer is a whole screen, so it grows only from here: from .86 it would read as a zoom. */
+private const val VIEWER_FROM = 0.96f

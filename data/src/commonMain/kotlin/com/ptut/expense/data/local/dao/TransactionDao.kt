@@ -134,6 +134,9 @@ interface TransactionDao {
     // #22: only the flag; the row keeps its editedAt.
     @Query("UPDATE transactions SET planned = :planned WHERE id = :id")
     suspend fun setPlanned(id: String, planned: Boolean)
+
+    @Query("UPDATE transactions SET direction = :direction WHERE id = :id")
+    suspend fun setDirection(id: String, direction: String)
 }
 
 /**

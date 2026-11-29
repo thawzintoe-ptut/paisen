@@ -34,7 +34,14 @@ abstract class SlipConfirmationDao {
      * somewhere the note on screen promised it would not.
      */
     // #26: only the rule of the same direction; a person you pay keeps that rule when they pay you.
-    @Query("DELETE FROM rule WHERE counterparty = :counterparty AND direction = :direction")
+    // Money out and saving are one side: a payee keeps one rule across them.
+    @Query(
+        """
+        DELETE FROM rule WHERE counterparty = :counterparty AND (
+            direction = :direction OR (:direction IN ('Expense', 'Saving') AND direction IN ('Expense', 'Saving'))
+        )
+        """,
+    )
     protected abstract suspend fun clearRuleFor(counterparty: String, direction: String)
 
     @Insert

@@ -41,7 +41,15 @@ import kotlinx.datetime.number
 
 /** A signed movement against the period before. Carries its direction so the UI never has to
  *  infer meaning from the colour alone. */
-data class DeltaUiModel(val text: String, val direction: TrendDirection)
+data class DeltaUiModel(
+    /** The whole sentence, read aloud: "20% less than last week". */
+    val text: String,
+    val direction: TrendDirection,
+    /** Over the figure on the tile: "vs last week". */
+    val label: String = "",
+    /** The tile's figure: "20% less". */
+    val value: String = text,
+)
 
 /** One bar of the chart (#164): a day, a week or a month, by period. */
 data class BarUiModel(
@@ -115,6 +123,8 @@ sealed interface ReportsUiState {
         val total: Satang,
         val income: Satang,
         val net: Satang,
+        /** Money put aside for a jar in the period. Zero hides its line: it is not spending. */
+        val putAside: Satang = Satang.Zero,
         /** Null when there is no earlier period to measure against — never an invented zero. */
         val delta: DeltaUiModel?,
         /**
@@ -185,6 +195,7 @@ private fun PeriodReport.toUiState(picked: Int?): ReportsUiState.Success {
         total = summary.expense,
         income = summary.income,
         net = summary.net,
+        putAside = summary.putAside,
         delta = delta(chosen = period, trend = trend),
         hasTransactions = hasTransactions,
         bars = bars(buckets, period, current = current, chosenBar = chosenBar, tallest = tallest),
@@ -273,7 +284,17 @@ private fun delta(chosen: ReportPeriod, trend: Trend): DeltaUiModel? {
     }
     // Shared with Activity's weekly wrap, so the two never word a change differently (#127).
     val phrase = trend.phrase(baseline) ?: return null
-    return DeltaUiModel(text = phrase, direction = trend.direction)
+    val percent = trend.percent ?: return null
+    return DeltaUiModel(
+        text = phrase,
+        direction = trend.direction,
+        label = text.versus(baseline),
+        value = when (trend.direction) {
+            TrendDirection.Flat -> text.noChange
+            TrendDirection.Up -> text.percentMore(percent)
+            TrendDirection.Down -> text.percentLess(-percent)
+        },
+    )
 }
 
 /**

@@ -299,6 +299,10 @@ private class FakeTransactionDao(
         all.value = all.value.map { if (it.id == id) it.copy(planned = planned) else it }
     }
 
+    override suspend fun setDirection(id: String, direction: String) {
+        all.value = all.value.map { if (it.id == id) it.copy(direction = direction) else it }
+    }
+
     val rows: List<TransactionEntity> get() = all.value
 
     var lastWindow: Pair<Long, Long>? = null

@@ -27,6 +27,8 @@ data class SlipConfirmation(
     /** True when the slip read a shop, which then stays the rule's key whatever name is typed over it. */
     val shopRead: Boolean,
     val planned: Boolean,
+    /** Saving when the chosen category is a saving one, so the row and its rule never count as spending. */
+    val direction: Direction = slip.direction,
 )
 
 /**
@@ -60,8 +62,8 @@ class ConfirmSlipUseCase(
             readAmount = if (foreign == null) slip.amount else slip.amount?.let { ForeignAmount(slip.currency, it.toMinorUnits(), foreign.rate).inHome },
             folder = slip.sourceFolder,
             displayName = typed.takeIf { confirmation.shopRead && it.isNotEmpty() && it != slip.merchant },
-            direction = slip.direction,
-            planned = confirmation.planned && slip.direction == Direction.Expense,
+            direction = confirmation.direction,
+            planned = confirmation.planned && confirmation.direction == Direction.Expense,
             foreign = foreign,
         )
         importer.confirm(confirmed)

@@ -143,6 +143,8 @@ class TransactionDetailViewTest {
         onNodeWithText("${loaded.deleteMoves} You can undo it until you do something else.").assertIsDisplayed()
 
         onNodeWithContentDescription("Keep it").performClick()
+        // A sheet's action runs once the sheet has slid away.
+        waitForIdle()
         assertTrue(kept, "the calm option reported nothing")
         assertFalse(confirmed, "keeping it went on to delete")
     }

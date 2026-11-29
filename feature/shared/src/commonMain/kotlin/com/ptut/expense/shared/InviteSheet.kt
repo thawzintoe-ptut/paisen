@@ -59,7 +59,7 @@ fun InviteSheet(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var options by rememberSaveable { mutableStateOf(false) }
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.invitePeople, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         when {
             invite == null && onMakeLink != null && !action.working && action.error == null -> {
@@ -70,7 +70,7 @@ fun InviteSheet(
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
                 SkyButton(words.makeLink, onClick = onMakeLink, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
-                SkyTextAction(label = words.notNow, onClick = onDismiss, enabled = true, modifier = Modifier.padding(top = Spacing.xs))
+                SkyTextAction(label = words.notNow, onClick = { sheet.close(onDismiss) }, enabled = true, modifier = Modifier.padding(top = Spacing.xs))
             }
 
             invite == null && action.error != null -> {

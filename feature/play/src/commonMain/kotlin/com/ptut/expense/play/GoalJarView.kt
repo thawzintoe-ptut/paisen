@@ -68,7 +68,6 @@ import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyChip
-import com.ptut.expense.ui.sky.SkyChoiceRow
 import com.ptut.expense.ui.sky.SkyEditableKeyValueRow
 import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyListScreen
@@ -110,6 +109,7 @@ private const val ROCK_SWINGS = 3f
 private const val WAVE_STEPS = 32
 
 /** J02: the jar, its pace and plan, Put money in, and every baht that went in; J03 and J04 open as sheets. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GoalJarView(
     uiState: GoalJarUiState?,
@@ -118,11 +118,11 @@ fun GoalJarView(
     onSave: () -> Unit,
     onEdit: () -> Unit,
     onPutIn: () -> Unit,
-    onChangeAccount: () -> Unit,
     onRemoveDeposit: (String) -> Unit,
     onArchive: () -> Unit,
     onBack: () -> Unit,
     sheet: JarSheetActions,
+    onFillFrom: (String) -> Unit = {},
     /** A just-in-time tip shown above the feature, or null when none is due. */
     tip: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -149,6 +149,16 @@ fun GoalJarView(
                         SkyEditableKeyValueRow(label = "${uiState.targetLabel} ${uiState.symbol}", value = uiState.target, onValueChange = onTarget, placeholder = "0")
                     }
                 }
+                if (uiState.fillFrom.isNotEmpty()) {
+                    item {
+                        Column(Modifier.padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            Text(uiState.fillFromLabel, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                uiState.fillFrom.forEach { choice -> SkyChip(label = choice.name, selected = choice.selected, onClick = { onFillFrom(choice.id) }) }
+                            }
+                        }
+                    }
+                }
                 item { SkyButton(uiState.save, onClick = onSave, enabled = uiState.canSave, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)) }
                 item { PlayLine(uiState.noMoney, Modifier.padding(horizontal = Spacing.md)) }
             }
@@ -160,7 +170,6 @@ fun GoalJarView(
                     Column(Modifier.padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PlanCard(uiState.plan)
                         SkyButton(uiState.putIn, onClick = onPutIn, modifier = Modifier.fillMaxWidth())
-                        uiState.savesTo?.let { SavesToLine(it, uiState.change, onChangeAccount) }
                     }
                 }
                 item { Text(uiState.depositsTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm)) }
@@ -192,24 +201,21 @@ fun GoalJarView(
 /** Asked first: putting the jar away takes it off Play. */
 @Composable
 private fun ArchiveJarSheet(jar: GoalJarUiState.Jar, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(jar.archiveAsk, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(jar.archiveBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SkyButton(jar.keep, onClick = onDismiss, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton(jar.archive, onClick = onConfirm, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
+            SkyButton(jar.keep, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(jar.archive, onClick = { sheet.close(onConfirm) }, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
         }
     }
 }
 
-/** What the sheets over the jar can do (J03, J04). */
+/** What the sheet over the jar can do (J03). */
 data class JarSheetActions(
     val onDismiss: () -> Unit,
     val onPick: (Satang) -> Unit,
-    val onOpenBank: () -> Unit,
     val onMoved: () -> Unit,
-    val onPickAccount: (String) -> Unit,
-    val onUseAccount: () -> Unit,
 )
 
 /** The jar, its percent and "฿7,400 saved of ฿12,000" (J02). */
@@ -237,15 +243,6 @@ private fun PlanCard(plan: String) {
 }
 
 /** "Saves to Savings ••4821 · Change": J04 asked once, changed here. */
-@Composable
-private fun SavesToLine(savesTo: String, change: String, onChange: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-        Text(savesTo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        SkyTextAction(label = change, onClick = onChange, enabled = true)
-    }
-}
-
-/** One row of Money in the jar: a slip or the reader's word, when, and the amount. */
 @Composable
 private fun DepositRow(row: DepositRowUiModel, onRemove: (String) -> Unit) {
     Row(
@@ -300,26 +297,12 @@ private fun JarSheet(sheet: JarSheetUiModel, actions: JarSheetActions) {
                 Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
                     sheet.steps.forEachIndexed { index, step -> StepLine(index + 1, step) }
                 }
-                sheet.openBank?.let { SkyButton(it, onClick = actions.onOpenBank, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) }
                 SkyButton(
                     sheet.moved,
                     onClick = actions.onMoved,
                     kind = if (sheet.openBank == null) SkyButtonKind.Ink else SkyButtonKind.Outline,
                     modifier = Modifier.fillMaxWidth().padding(top = if (sheet.openBank == null) Spacing.md else Spacing.xs),
                 )
-            }
-
-            is JarSheetUiModel.WhereDoYouSave -> {
-                Text(sheet.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-                Text(sheet.intro, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
-                sheet.none?.let { PlayLine(it, Modifier.padding(top = Spacing.sm)) }
-                Column(Modifier.padding(top = Spacing.sm)) {
-                    sheet.options.forEach { option ->
-                        SkyChoiceRow(label = option.name, selected = option.selected, onClick = { actions.onPickAccount(option.id) }, detail = option.line)
-                    }
-                }
-                PlayLine(sheet.footer, Modifier.padding(top = Spacing.sm))
-                SkyButton(sheet.use, onClick = actions.onUseAccount, enabled = sheet.canUse, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
             }
         }
     }

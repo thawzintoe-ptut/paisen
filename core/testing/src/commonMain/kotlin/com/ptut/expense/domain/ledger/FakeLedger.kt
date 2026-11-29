@@ -1,5 +1,6 @@
 package com.ptut.expense.domain.ledger
 
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.QueuedSlip
 import com.ptut.expense.domain.Transaction
@@ -70,6 +71,10 @@ class FakeLedger(
      */
     override suspend fun setPlanned(transactionId: String, planned: Boolean) {
         rewrite(currentRows.map { row -> if (row.id == transactionId) row.copy(planned = planned) else row })
+    }
+
+    override suspend fun setDirection(transactionId: String, direction: Direction) {
+        rewrite(currentRows.map { row -> if (row.id == transactionId) row.copy(direction = direction) else row })
     }
 
     override suspend fun applyEdit(transactionId: String, edit: TransactionEdit) {

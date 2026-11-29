@@ -72,7 +72,9 @@ import com.ptut.expense.ui.sky.SkyDiscardSheet
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkySegmentedToggle
+import com.ptut.expense.ui.sky.SkySheet
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * Edit category in Sky (p20): the glyph in its circle, the name on an ink rule, a row of six
@@ -174,18 +176,21 @@ fun EditCategoryView(
             Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md)) {
                 ColourRow(selected = uiState.color, onOpen = { colouring = true })
                 // Not on the artboard: a category the reader made has to say which way the money goes.
-                SkySegmentedToggle(
-                    options = listOf(text.moneyOut, text.moneyIn),
-                    selected = if (uiState.direction == Direction.Income) 1 else 0,
-                    onSelect = { onDirection(if (it == 1) Direction.Income else Direction.Expense) },
-                    modifier = Modifier.padding(top = Spacing.s12),
-                )
-                Text(
-                    text = text.directionHint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = Spacing.xxs),
-                )
+                // A saving category keeps its kind, so a goal jar never loses what fills it.
+                if (uiState.direction != Direction.Saving) {
+                    SkySegmentedToggle(
+                        options = listOf(text.moneyOut, text.moneyIn),
+                        selected = if (uiState.direction == Direction.Income) 1 else 0,
+                        onSelect = { onDirection(if (it == 1) Direction.Income else Direction.Expense) },
+                        modifier = Modifier.padding(top = Spacing.s12),
+                    )
+                    Text(
+                        text = text.directionHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = Spacing.xxs),
+                    )
+                }
                 Text(
                     text = text.subCategories,
                     style = MaterialTheme.typography.titleSmall,
@@ -200,7 +205,7 @@ fun EditCategoryView(
                 row = sub,
                 onRename = { name -> onRenameSubCategory(sub.id, name) },
                 onRemove = { onRemoveSubCategory(sub.id) },
-                modifier = Modifier.padding(horizontal = Spacing.md),
+                modifier = skyItem().padding(horizontal = Spacing.md),
             )
         }
 
@@ -547,19 +552,19 @@ private fun ChoiceSheet(
     title: String,
     keepLabel: String,
     onDismiss: () -> Unit,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.(sheet: SkySheet) -> Unit,
 ) {
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             text = title,
             style = MaterialTheme.ptutType.sheetTitle,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.md),
         )
-        content()
+        content(sheet)
         SkyButton(
             label = keepLabel,
-            onClick = onDismiss,
+            onClick = { sheet.close(onDismiss) },
             kind = SkyButtonKind.Outline,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
         )
@@ -575,7 +580,7 @@ private fun ChooseColourSheet(selected: String, onDismiss: () -> Unit, onChoose:
     val chosen = CategoryTint.named(selected)
     val text = LocalCopy.current.categories
 
-    ChoiceSheet(title = text.chooseColour, keepLabel = text.keepThisOne, onDismiss = onDismiss) {
+    ChoiceSheet(title = text.chooseColour, keepLabel = text.keepThisOne, onDismiss = onDismiss) { sheet ->
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -586,7 +591,7 @@ private fun ChooseColourSheet(selected: String, onDismiss: () -> Unit, onChoose:
                     tint = tint,
                     colors = categoryTint(tint),
                     chosen = tint == chosen,
-                    onClick = { onChoose(tint.storedName) },
+                    onClick = { sheet.close { onChoose(tint.storedName) } },
                 )
             }
         }
@@ -638,7 +643,7 @@ private fun ChooseIconSheet(
     onChoose: (String) -> Unit,
 ) {
     val text = LocalCopy.current.categories
-    ChoiceSheet(title = text.chooseIcon, keepLabel = text.keepThisOne, onDismiss = onDismiss) {
+    ChoiceSheet(title = text.chooseIcon, keepLabel = text.keepThisOne, onDismiss = onDismiss) { sheet ->
         // Forty do not fit one screen, and a grid that stops at the fold is a grid whose last
         // row nobody knows is there.
         FlowRow(
@@ -653,7 +658,7 @@ private fun ChooseIconSheet(
                 IconChoice(
                     choice = choice,
                     chosen = choice.icon.designName == selected,
-                    onClick = { onChoose(choice.icon.designName) },
+                    onClick = { sheet.close { onChoose(choice.icon.designName) } },
                 )
             }
         }
@@ -696,7 +701,7 @@ private fun WhereDoTheyGoSheet(
     onChoose: (String) -> Unit,
 ) {
     val text = LocalCopy.current.categories
-    ChoiceSheet(title = text.whereShouldTheseGo, keepLabel = text.keepTheCategory, onDismiss = onDismiss) {
+    ChoiceSheet(title = text.whereShouldTheseGo, keepLabel = text.keepTheCategory, onDismiss = onDismiss) { sheet ->
         Text(
             text = consequence,
             style = MaterialTheme.typography.bodyMedium,
@@ -710,7 +715,7 @@ private fun WhereDoTheyGoSheet(
                 .verticalScroll(rememberScrollState()),
         ) {
             destinations.forEach { destination ->
-                DestinationRow(destination = destination, onClick = { onChoose(destination.id) })
+                DestinationRow(destination = destination, onClick = { sheet.close { onChoose(destination.id) } })
             }
         }
     }

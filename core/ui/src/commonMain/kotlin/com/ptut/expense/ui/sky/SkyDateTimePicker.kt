@@ -85,6 +85,7 @@ fun SkyDateTimePicker(
             )
             DatePickerDialog(
                 onDismissRequest = { step = PickStep.None },
+                modifier = Modifier.skyDialogArrive(),
                 confirmButton = {
                     TextButton(
                         onClick = {
@@ -102,6 +103,7 @@ fun SkyDateTimePicker(
             val state = rememberTimePickerState(initialHour = start.hour, initialMinute = start.minute, is24Hour = true)
             AlertDialog(
                 onDismissRequest = { step = PickStep.None },
+                modifier = Modifier.skyDialogArrive(),
                 confirmButton = {
                     TextButton(
                         onClick = {

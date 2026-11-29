@@ -67,6 +67,8 @@ class EditCategoryViewTest {
         onNodeWithContentDescription("Change the icon").performClick()
         onNodeWithText("Choose an icon").assertIsDisplayed()
         onNodeWithContentDescription("A shop").performClick()
+        // A sheet's action runs once the sheet has slid away.
+        waitForIdle()
 
         assertEquals("store", chosen, "the grid reported no glyph up")
     }
@@ -79,6 +81,8 @@ class EditCategoryViewTest {
 
         onNodeWithContentDescription("Change the icon").performClick()
         onNodeWithContentDescription("Keep this one").performClick()
+        // A sheet's action runs once the sheet has slid away.
+        waitForIdle()
 
         assertNull(chosen, "leaving the grid alone still changed the icon")
     }
@@ -139,6 +143,8 @@ class EditCategoryViewTest {
         assertNull(movedTo, "the category went before anyone said where its rows should land")
 
         onNodeWithText("Groceries").performClick()
+        // A sheet's action runs once the sheet has slid away.
+        waitForIdle()
 
         assertEquals("groceries", movedTo, "the dialog deleted without naming a destination")
     }

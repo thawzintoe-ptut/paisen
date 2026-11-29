@@ -4,7 +4,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -63,10 +66,14 @@ fun ToastHost(
     AnimatedVisibility(
         visible = message != null,
         // The toast takes the emphasized curve page 01 assigns it, and leaves on the exit one:
-        // "nothing should linger once the user has decided it is done".
+        // "nothing should linger once the user has decided it is done". It rises a short way and
+        // grows a touch rather than travelling its whole height, and sinks the same way as it goes.
         enter = fadeIn(tween(rise, easing = motion.emphasized)) +
-            slideInVertically(tween(rise, easing = motion.emphasized)) { height -> height },
-        exit = fadeOut(tween(leave, easing = motion.exit)),
+            slideInVertically(tween(rise, easing = motion.emphasized)) { height -> (height * TOAST_TRAVEL).toInt() } +
+            scaleIn(tween(rise, easing = motion.emphasized), initialScale = TOAST_GROW),
+        exit = fadeOut(tween(leave, easing = motion.exit)) +
+            slideOutVertically(tween(leave, easing = motion.exit)) { height -> (height * TOAST_TRAVEL).toInt() } +
+            scaleOut(tween(leave, easing = motion.exit), targetScale = TOAST_GROW),
         modifier = modifier,
     ) {
         val tone = lastShown?.tone ?: ToastTone.Success
@@ -142,3 +149,9 @@ fun ToastHost(
  * at 0.75 white text keeps 4.86:1 over a white chip in night mode, and 7.26:1 in day mode.
  */
 private const val TOAST_GLASS_TINT = 0.75f
+
+/** How far the toast rises into place, as a share of its own height: enough to read as arriving. */
+private const val TOAST_TRAVEL = 0.6f
+
+/** The size it grows from, and shrinks back to as it leaves. */
+private const val TOAST_GROW = 0.92f

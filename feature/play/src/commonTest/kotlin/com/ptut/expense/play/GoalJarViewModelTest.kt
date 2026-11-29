@@ -2,24 +2,27 @@ package com.ptut.expense.play
 
 import com.ptut.expense.ViewModelTest
 import com.ptut.expense.domain.BangkokTime
+import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.ledger.FakeLedger
+import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
+import com.ptut.expense.domain.ledger.RecordTransactionUseCase
 import com.ptut.expense.domain.play.ArchiveGoalUseCase
 import com.ptut.expense.domain.play.CASH_ACCOUNT
-import com.ptut.expense.domain.play.ChooseSavingsAccountUseCase
 import com.ptut.expense.domain.play.DepositSource
 import com.ptut.expense.domain.play.FakePlayBook
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.play.GoalDeposit
 import com.ptut.expense.domain.play.ObserveGoalJarUseCase
-import com.ptut.expense.domain.play.ObserveOwnAccountsUseCase
 import com.ptut.expense.domain.play.PutMoneyInUseCase
 import com.ptut.expense.domain.play.RemoveSaidDepositUseCase
 import com.ptut.expense.domain.play.SaveGoalUseCase
-import com.ptut.expense.domain.play.SeenAccount
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -41,8 +44,17 @@ class GoalJarViewModelTest : ViewModelTest() {
     private val today = LocalDate(2026, 11, 25)
     private val goal = Goal("g1", "Chiang Mai", Satang(1_200_000), "THB", start = LocalDate(2026, 11, 1), createdAtEpochMillis = 0)
 
-    private fun TestScope.jar(book: FakePlayBook, goalId: String? = "g1", name: String? = null, target: String? = null, rows: List<Transaction> = emptyList(), putIn: Boolean = false): GoalJarViewModel {
-        val ledger = ObserveTransactionsUseCase(FakeLedger(rows))
+    private fun TestScope.jar(
+        book: FakePlayBook,
+        goalId: String? = "g1",
+        name: String? = null,
+        target: String? = null,
+        rows: List<Transaction> = emptyList(),
+        putIn: Boolean = false,
+        recorder: Recorder = Recorder(FakeLedger(rows)),
+        categories: List<Category> = Category.seed(),
+    ): GoalJarViewModel {
+        val ledger = ObserveTransactionsUseCase(recorder)
         val homeToday = GetHomeTodayUseCase(clockAt(today))
         val jar = GoalJarViewModel(
             goalId = goalId,
@@ -51,10 +63,9 @@ class GoalJarViewModelTest : ViewModelTest() {
             observeJar = ObserveGoalJarUseCase(book, ledger, homeToday, evening),
             saveGoal = SaveGoalUseCase(book, homeToday, clockAt(today)),
             archiveGoal = ArchiveGoalUseCase(book, clockAt(today)),
-            putMoneyIn = PutMoneyInUseCase(book, homeToday, clockAt(today)),
-            chooseAccount = ChooseSavingsAccountUseCase(book),
+            putMoneyIn = PutMoneyInUseCase(book, RecordTransactionUseCase(recorder)),
             removeSaidDeposit = RemoveSaidDepositUseCase(book),
-            ownAccounts = ObserveOwnAccountsUseCase(book),
+            categories = flowOf(categories),
             openPutIn = putIn,
         )
         backgroundScope.launch { jar.uiState.collect {} }
@@ -110,51 +121,98 @@ class GoalJarViewModelTest : ViewModelTest() {
         assertEquals(listOf("b", "a"), state.deposits.map { it.id })
         assertEquals("Moved to Savings ••4821", state.deposits.first().name)
         assertEquals("+฿220", state.deposits.first().amount)
-        assertEquals("Saves to Savings ••4821", state.savesTo)
+        assertNull(state.savesTo)
     }
 
     @Test
-    fun `the first Put money in asks where you save and Use this account leads to the amount`() = runTest {
-        val book = FakePlayBook(goals = listOf(goal), seenAccounts = listOf(SeenAccount("••4821", "MR. SOMCHAI J", 3, 0)))
-        val jar = jar(book, putIn = true)
+    fun `put money in saves a saving row in the jar's category and asks nothing about a bank`() = runTest {
+        val recorder = Recorder(FakeLedger(emptyList()))
+        val jar = jar(FakePlayBook(goals = listOf(goal.copy(categoryId = "savings"))), putIn = true, recorder = recorder)
 
-        val where = assertIs<JarSheetUiModel.WhereDoYouSave>(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet)
-        assertEquals(listOf("Savings ••4821", "I keep it as cash"), where.options.map { it.name })
-        assertEquals("you moved money here 3 times", where.options.first().line)
-        assertEquals(false, where.canUse)
-
-        jar.pickAccount("••4821")
-        runCurrent()
-        jar.useAccount()
-        runCurrent()
-
-        assertEquals("••4821", book.goals.value.single().savingsAccount)
-        val putIn = assertIs<JarSheetUiModel.PutMoneyIn>(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet)
-        assertEquals(listOf("฿500"), putIn.choices.map { it.label })
-        assertEquals("Move ฿500 to Savings ••4821 in K PLUS.", putIn.steps.first())
-        assertEquals("Open K PLUS", putIn.openBank)
-    }
-
-    @Test
-    fun `a cash saver gets no bank button and I moved it fills the jar by their word`() = runTest {
-        val book = FakePlayBook(goals = listOf(goal.copy(savingsAccount = CASH_ACCOUNT)))
-        val jar = jar(book)
-
-        jar.openPutIn()
-        runCurrent()
         val sheet = assertIs<JarSheetUiModel.PutMoneyIn>(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet)
         assertNull(sheet.openBank)
-        assertEquals("I moved it", sheet.moved)
+        assertEquals(listOf("It goes in your ledger under Savings. A slip you file there fills the jar too."), sheet.steps)
+        assertEquals("Save ฿500 to Savings", sheet.moved)
 
         jar.moved()
         runCurrent()
 
-        val deposit = book.deposits.value.single()
-        assertEquals(Satang(50_000), deposit.amount)
-        assertEquals(DepositSource.Said, deposit.source)
-        assertNull(deposit.account)
+        val draft = recorder.drafts.single()
+        assertEquals(Direction.Saving, draft.direction)
+        assertEquals("savings", draft.categoryId)
+        assertEquals(Satang(50_000), draft.amount)
+        assertEquals("Chiang Mai", draft.memo)
         assertNull(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet)
-        assertEquals("You said you moved it", assertIs<GoalJarUiState.Jar>(jar.uiState.value).deposits.single().name)
+    }
+
+    @Test
+    fun `a jar made before categories takes savings with its first money`() = runTest {
+        val book = FakePlayBook(goals = listOf(goal))
+        val jar = jar(book, putIn = true)
+
+        jar.moved()
+        runCurrent()
+
+        assertEquals("savings", book.goals.value.single().categoryId)
+    }
+
+    @Test
+    fun `saving rows in the jar's category from its start fill it and nothing else does`() = runTest {
+        val rows = listOf(
+            spendOn("s1", today, 30_000, category = "savings", direction = Direction.Saving),
+            spendOn("early", LocalDate(2026, 10, 30), 10_000, category = "savings", direction = Direction.Saving),
+            spendOn("food", today, 9_000),
+        )
+        val state = assertIs<GoalJarUiState.Jar>(jar(FakePlayBook(goals = listOf(goal.copy(categoryId = "savings"))), rows = rows).uiState.value)
+
+        assertEquals("฿300 saved of ฿12,000", state.savedOf)
+        val row = state.deposits.single()
+        assertEquals("Saved to Savings", row.name)
+        assertNull(row.remove)
+    }
+
+    @Test
+    fun `the newest open jar takes a shared category and an archived one gives it back`() = runTest {
+        val rows = listOf(spendOn("s1", today, 30_000, category = "savings", direction = Direction.Saving))
+        val older = goal.copy(categoryId = "savings")
+        val newer = goal.copy(id = "g2", name = "Phone", createdAtEpochMillis = 1, categoryId = "savings")
+
+        val shared = assertIs<GoalJarUiState.Jar>(jar(FakePlayBook(goals = listOf(older, newer)), rows = rows).uiState.value)
+        assertEquals("0%", shared.percent)
+
+        val alone = assertIs<GoalJarUiState.Jar>(jar(FakePlayBook(goals = listOf(older, newer.copy(archivedAtEpochMillis = 2))), rows = rows).uiState.value)
+        assertEquals("฿300 saved of ฿12,000", alone.savedOf)
+    }
+
+    @Test
+    fun `a newer jar on the same category leaves the older jar what it already held`() = runTest {
+        val rows = listOf(
+            spendOn("before", LocalDate(2026, 11, 10), 30_000, category = "savings", direction = Direction.Saving),
+            spendOn("after", today, 20_000, category = "savings", direction = Direction.Saving),
+        )
+        val older = goal.copy(categoryId = "savings")
+        val newer = goal.copy(id = "g2", name = "Phone", start = LocalDate(2026, 11, 20), createdAtEpochMillis = 1, categoryId = "savings")
+        val book = FakePlayBook(goals = listOf(older, newer))
+
+        assertEquals("฿300 saved of ฿12,000", assertIs<GoalJarUiState.Jar>(jar(book, rows = rows).uiState.value).savedOf)
+        assertEquals("฿200 saved of ฿12,000", assertIs<GoalJarUiState.Jar>(jar(book, goalId = "g2", rows = rows).uiState.value).savedOf)
+    }
+
+    @Test
+    fun `a new jar fills from the saving category picked under fill from`() = runTest {
+        val book = FakePlayBook()
+        val phone = Category("phone", "Phone fund", "account_balance", Direction.Saving)
+        val jar = jar(book, goalId = null, name = "Phone", target = "300", categories = Category.seed() + phone)
+
+        val form = assertIs<GoalJarUiState.Editing>(jar.uiState.value)
+        assertEquals(listOf("Savings", "Phone fund"), form.fillFrom.map { it.name })
+        assertEquals(listOf(true, false), form.fillFrom.map { it.selected })
+
+        jar.fillFrom("phone")
+        jar.save()
+        runCurrent()
+
+        assertEquals("phone", book.goals.value.single().categoryId)
     }
 
     @Test
@@ -170,7 +228,7 @@ class GoalJarViewModelTest : ViewModelTest() {
         jar.pick(Satang(50_000))
         runCurrent()
 
-        assertEquals("Move ฿500 to Savings ••4821 in K PLUS.", assertIs<JarSheetUiModel.PutMoneyIn>(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet).steps.first())
+        assertEquals("Save ฿500 to Savings", assertIs<JarSheetUiModel.PutMoneyIn>(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet).moved)
     }
 
     @Test
@@ -219,5 +277,14 @@ class GoalJarViewModelTest : ViewModelTest() {
         jar.save()
         runCurrent()
         assertEquals(emptyList(), book.goals.value)
+    }
+
+    /** Reads like [FakeLedger] and keeps what Put money in records. */
+    private class Recorder(private val inner: FakeLedger) : LedgerRepository by inner {
+        val drafts = mutableListOf<TransactionDraft>()
+
+        override suspend fun record(draft: TransactionDraft) {
+            drafts += draft
+        }
     }
 }

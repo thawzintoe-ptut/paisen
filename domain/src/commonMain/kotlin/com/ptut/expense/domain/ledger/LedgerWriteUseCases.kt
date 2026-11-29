@@ -5,6 +5,7 @@ import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.asEdit
+import com.ptut.expense.domain.filedUnder
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.domain.shared.SharedRepository
@@ -42,6 +43,8 @@ class EditTransactionUseCase(
     /** [categories] in the table's language, so a shared copy named after its old category takes the new one's name. */
     suspend operator fun invoke(record: Transaction, edit: TransactionEdit, categories: List<Category>) {
         ledger.applyEdit(record.id, edit)
+        val filed = record.direction.filedUnder(categories.firstOrNull { it.id == edit.categoryId })
+        if (filed != record.direction) ledger.setDirection(record.id, filed)
         runSuspendCatching { shared?.followTransaction(record.id, before = record.asEdit(), titleChange = titleChange(record.categoryId, edit.categoryId, categories)) }
     }
 

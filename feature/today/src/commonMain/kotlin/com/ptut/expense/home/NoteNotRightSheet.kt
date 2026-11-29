@@ -19,7 +19,7 @@ import com.ptut.expense.ui.sky.SkyButtonKind
 @Composable
 fun NoteNotRightSheet(onPlanned: () -> Unit, onWrongCategory: () -> Unit, onHideWeek: () -> Unit, onDismiss: () -> Unit) {
     val words = noteCopy()
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             words.whatsOff,
             style = MaterialTheme.typography.titleLarge,
@@ -32,8 +32,8 @@ fun NoteNotRightSheet(onPlanned: () -> Unit, onWrongCategory: () -> Unit, onHide
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(words.somePlanned, onClick = onPlanned, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(words.wrongCategory, onClick = onWrongCategory, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
-        SkyButton(words.hideWeek, onClick = onHideWeek, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(words.somePlanned, onClick = { sheet.close(onPlanned) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(words.wrongCategory, onClick = { sheet.close(onWrongCategory) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(words.hideWeek, onClick = { sheet.close(onHideWeek) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

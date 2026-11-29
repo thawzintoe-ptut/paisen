@@ -121,6 +121,18 @@ class TransactionDetailViewModelTest : ViewModelTest() {
     }
 
     /**
+     * A row tapped in Home or Ledger is already in the ledger, so the record draws on the first
+     * frame. A Loading frame first would leave the row's circle nothing to grow into.
+     */
+    @Test
+    fun `a row the ledger already holds is loaded from the first frame`() = runTest {
+        TransactionDetailViewModel(filedSlip.id, FakeLedger(listOf(filedSlip)), ToastMessages()).uiState.test {
+            assertTrue(awaitItem() is TransactionDetailUiState.Loaded)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /**
      * A ledger with rows but not this one. Restoring a back stack after #52 deleted the row is
      * the real path here, and a blank record under a live Delete button would offer to delete
      * something that is already gone.
@@ -354,8 +366,7 @@ class TransactionDetailViewModelTest : ViewModelTest() {
         val ledger = FakeLedger(listOf(filedSlip, other))
 
         TransactionDetailViewModel(filedSlip.id, ledger, ToastMessages()).uiState.test {
-            assertEquals(TransactionDetailUiState.Loading, awaitItem())
-            assertTrue(awaitItem() is TransactionDetailUiState.Loaded)
+            assertTrue(awaitLoaded() is TransactionDetailUiState.Loaded)
 
             ledger.rewrite(listOf(other))
 

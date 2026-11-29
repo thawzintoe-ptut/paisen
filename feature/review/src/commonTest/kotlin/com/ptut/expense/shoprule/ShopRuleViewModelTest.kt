@@ -61,7 +61,7 @@ class ShopRuleViewModelTest {
         runCurrent()
 
         val offered = assertIs<ShopRuleUiState.Loaded>(model.uiState.value).categories
-        assertTrue(offered.all { it.direction == Direction.Expense })
+        assertTrue(offered.all { it.direction != Direction.Income })
         assertTrue(offered.none { it.id == "income" })
     }
 
@@ -74,7 +74,7 @@ class ShopRuleViewModelTest {
 
         val chips = assertIs<ShopRuleUiState.Loaded>(model.uiState.value).chips
         assertEquals(listOf("shopping", "food", "transport"), chips.shown.map { it.id })
-        assertEquals(3, chips.moreCount)
+        assertEquals(4, chips.moreCount)
     }
 
     @Test

@@ -6,12 +6,6 @@ import com.ptut.expense.domain.ImportFailureKind
 import com.ptut.expense.domain.ImportOutcome
 import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.Satang
-import com.ptut.expense.domain.play.DepositSource
-import com.ptut.expense.domain.play.FakePlayBook
-import com.ptut.expense.domain.play.Goal
-import com.ptut.expense.domain.play.JarInbox
-import com.ptut.expense.domain.play.PlayBookJarInbox
-import com.ptut.expense.domain.play.SeenAccount
 import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.QueuedSlipEntry
@@ -82,14 +76,12 @@ class SlipImporterTest {
         store: InMemoryImportStore,
         clock: Clock = FixedClock(now),
         owner: SlipOwnerBook = SlipOwnerBook.Unknown,
-        jar: JarInbox = JarInbox.None,
     ) = SlipImporter(
         source = source,
         reader = FakeSlipTextReader(),
         store = store,
         clock = clock,
         owner = owner,
-        jar = jar,
         // The test's own dispatcher, so the scanning flag and the journal are read in step.
         work = EmptyCoroutineContext,
         newId = { "id-${store.filed.size}-${store.runs.size}" },
@@ -243,88 +235,30 @@ class SlipImporterTest {
     }
 
     @Test
-    fun `a transfer to the savings account of the jar fills the jar and never reaches the ledger`() = runTest {
-        val source = FakeSlipSource()
-        val store = InMemoryImportStore(listOf(lawson))
-        val owner = OwnerInMemory(SlipOwner(name = "MR. SOMCHAI J"))
-        val goal = Goal("jar", "Trip", Satang.ofMinorUnits(1_200_000), "THB", LocalDate(2026, 8, 1), createdAtEpochMillis = 0, savingsAccount = "••4821")
-        val book = FakePlayBook(goals = listOf(goal))
-        source.add("save.jpg", received("MR. SOMCHAI J", "MR. SOMCHAI JAIDEE", "016200000012TRF00012", toAccount = maskedAccount(SAVINGS_LAST_FOUR)), capturedAt())
-
-        val summary = importer(source, store, owner = owner, jar = PlayBookJarInbox(book)).run()
-
-        val deposit = book.deposits.value.single()
-        assertEquals(Satang.ofMinorUnits(50_000), deposit.amount)
-        assertEquals(DepositSource.Slip, deposit.source)
-        assertEquals("••4821", deposit.account)
-        assertEquals(1, summary.filed)
-        assertTrue(store.filed.isEmpty())
-        assertTrue(store.queued.isEmpty())
-        assertEquals("slip:016200000012TRF00012", deposit.id)
-        assertEquals(SeenAccount("••4821", "MR. SOMCHAI JAIDEE", 1, now.toEpochMilliseconds()), book.seenAccounts.value.single())
-        assertNull(source.bytesOf("save.jpg"))
-    }
-
-    @Test
-    fun `before your name is learned a transfer from you to you still fills the jar`() = runTest {
-        val source = FakeSlipSource()
-        val store = InMemoryImportStore(listOf(lawson))
-        val goal = Goal("jar", "Trip", Satang.ofMinorUnits(1_200_000), "THB", LocalDate(2026, 8, 1), createdAtEpochMillis = 0, savingsAccount = "••4821")
-        val book = FakePlayBook(goals = listOf(goal))
-        source.add("save.jpg", received("MR. SOMCHAI J", "MR. SOMCHAI JAIDEE", "016200000016TRF00016", toAccount = maskedAccount(SAVINGS_LAST_FOUR)), capturedAt())
-
-        importer(source, store, jar = PlayBookJarInbox(book)).run()
-
-        assertEquals(1, book.deposits.value.size)
-        assertEquals("••4821", book.seenAccounts.value.single().mask)
-    }
-
-    @Test
-    fun `a second picture of one transfer fills the jar once`() = runTest {
-        val source = FakeSlipSource()
-        val store = InMemoryImportStore(listOf(lawson))
-        val owner = OwnerInMemory(SlipOwner(name = "MR. SOMCHAI J"))
-        val goal = Goal("jar", "Trip", Satang.ofMinorUnits(1_200_000), "THB", LocalDate(2026, 8, 1), createdAtEpochMillis = 0, savingsAccount = "••4821")
-        val book = FakePlayBook(goals = listOf(goal))
-        val transfer = received("MR. SOMCHAI J", "MR. SOMCHAI JAIDEE", "016200000014TRF00014", toAccount = maskedAccount(SAVINGS_LAST_FOUR))
-        source.add("save.jpg", transfer, capturedAt())
-        source.add("save-again.jpg", transfer + "\nVerify Slip", capturedAt())
-
-        importer(source, store, owner = owner, jar = PlayBookJarInbox(book)).run()
-
-        assertEquals(1, book.deposits.value.size)
-        assertTrue(store.filed.isEmpty())
-    }
-
-    @Test
     fun `paying a shop whose account ends in the same four digits stays spending`() = runTest {
         val source = FakeSlipSource()
         val store = InMemoryImportStore(listOf(lawson, MerchantRule("FOODLAND RAMA IV", "groceries")))
         val owner = OwnerInMemory(SlipOwner(name = "MR. SOMCHAI J"))
-        val goal = Goal("jar", "Trip", Satang.ofMinorUnits(1_200_000), "THB", LocalDate(2026, 8, 1), createdAtEpochMillis = 0, savingsAccount = "••4821")
-        val book = FakePlayBook(goals = listOf(goal))
         source.add("shop.jpg", received("MR. SOMCHAI J", "FOODLAND RAMA IV", "016200000015TRF00015", toAccount = maskedAccount(SAVINGS_LAST_FOUR)), capturedAt())
 
-        importer(source, store, owner = owner, jar = PlayBookJarInbox(book)).run()
+        importer(source, store, owner = owner).run()
 
-        assertTrue(book.deposits.value.isEmpty())
-        assertTrue(book.seenAccounts.value.isEmpty())
-        assertEquals("groceries", store.filed.single().categoryId)
+        val filed = store.filed.single()
+        assertEquals("groceries", filed.categoryId)
+        assertEquals(Direction.Expense, filed.direction)
     }
 
     @Test
-    fun `a transfer to your own account that is not the jar one is noted and still asked about`() = runTest {
+    fun `a slip to a payee you filed under savings is filed as saving by itself`() = runTest {
         val source = FakeSlipSource()
-        val store = InMemoryImportStore(listOf(lawson))
-        val owner = OwnerInMemory(SlipOwner(name = "MR. SOMCHAI J"))
-        val book = FakePlayBook()
-        source.add("save.jpg", received("MR. SOMCHAI J", "MR. SOMCHAI JAIDEE", "016200000013TRF00013", toAccount = maskedAccount(OTHER_LAST_FOUR)), capturedAt())
+        val store = InMemoryImportStore(listOf(MerchantRule("LAWSON108_P3793 THE LIVIN", "savings", direction = Direction.Saving)))
+        source.add("a.jpg", slip(), capturedAt())
 
-        importer(source, store, owner = owner, jar = PlayBookJarInbox(book)).run()
+        importer(source, store).run()
 
-        assertEquals("••0917", book.seenAccounts.value.single().mask)
-        assertTrue(book.deposits.value.isEmpty())
-        assertEquals(1, store.queued.size)
+        val filed = store.filed.single()
+        assertEquals("savings", filed.categoryId)
+        assertEquals(Direction.Saving, filed.direction)
     }
 
     @Test

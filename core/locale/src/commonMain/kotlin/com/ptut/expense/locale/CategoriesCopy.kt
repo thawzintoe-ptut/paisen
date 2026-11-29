@@ -119,6 +119,7 @@ val BurmeseCategories = CategoriesCopy(
         "shopping" to "ဈေးဝယ်",
         "other" to "တခြား",
         "income" to "ဝင်ငွေ",
+        "savings" to "စုငွေ",
     ),
 )
 
@@ -176,5 +177,6 @@ val ThaiCategories = CategoriesCopy(
         "shopping" to "ช้อปปิ้ง",
         "other" to "อื่น ๆ",
         "income" to "รายรับ",
+        "savings" to "เงินออม",
     ),
 )

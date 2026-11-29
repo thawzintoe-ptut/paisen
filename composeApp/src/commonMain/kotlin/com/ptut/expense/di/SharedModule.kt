@@ -1,7 +1,6 @@
 package com.ptut.expense.di
 
 import com.ptut.expense.domain.Direction
-import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.play.PlayPart
 import com.ptut.expense.domain.usage.UsageLog
@@ -47,7 +46,8 @@ val sharedModule: Module = module {
         RepeatExpenseViewModel(
             groupId = groupId,
             ruleId = ruleId.ifEmpty { null },
-            categories = storedCategories().forDirection(Direction.Expense),
+            // A group shares spending only; Savings is the reader's own.
+            categories = storedCategories().filter { it.direction == Direction.Expense },
             toasts = get(),
             observeSnapshot = get(),
             loadDraft = get(),
@@ -100,7 +100,7 @@ val sharedModule: Module = module {
         AddExpenseViewModel(
             groupId = groupId,
             expenseId = expenseId.ifEmpty { null },
-            categories = storedCategories().forDirection(Direction.Expense),
+            categories = storedCategories().filter { it.direction == Direction.Expense },
             observeSnapshot = get(),
             loadDraft = get(),
             getLastRate = get(),

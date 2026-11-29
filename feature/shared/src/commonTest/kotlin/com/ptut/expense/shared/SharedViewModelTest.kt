@@ -62,6 +62,12 @@ class SharedViewModelTest : ViewModelTest() {
         assertNull(ready.payNext)
     }
 
+    /** Not "nothing shared yet" before the groups are read: that would be wrong for a frame. */
+    @Test
+    fun `the tab is loading until the groups are read`() = runTest {
+        assertEquals(SharedUiState.Loading, sharedViewModel(FakeSharedRepository()).uiState.value)
+    }
+
     @Test
     fun `before any group the tab is the first visit`() = runTest {
         val viewModel = sharedViewModel(FakeSharedRepository().also { it.snapshot.value = it.snapshot.value.copy(groups = emptyList()) })

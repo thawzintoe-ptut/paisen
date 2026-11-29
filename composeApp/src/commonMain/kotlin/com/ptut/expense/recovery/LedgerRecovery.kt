@@ -25,6 +25,7 @@ import com.ptut.expense.platform.share.rememberShareSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyLargeTitle
+import com.ptut.expense.ui.sky.skyDialogArrive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +91,7 @@ fun CrashReportPrompt(journal: CrashJournal) {
     }
     AlertDialog(
         onDismissRequest = { answer(false) },
+        modifier = Modifier.skyDialogArrive(),
         title = { Text(words.crashTitle) },
         text = { Text(words.crashBody, style = MaterialTheme.typography.bodyMedium) },
         confirmButton = { TextButton(onClick = { answer(true) }) { Text(words.share) } },

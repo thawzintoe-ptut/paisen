@@ -1,12 +1,15 @@
 package com.ptut.expense.domain.play
 
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.LedgerSpan
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
+import com.ptut.expense.domain.ledger.RecordTransactionUseCase
 import com.ptut.expense.domain.mondayOfWeekOf
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
@@ -109,12 +112,14 @@ class ObserveGoalJarUseCase(
     operator fun invoke(goalId: String?): Flow<GoalJarState?> = combine(book.goals, book.deposits, transactions(LedgerSpan.All)) { goals, deposits, ledger ->
         val goal = goals.firstOrNull { it.id == goalId && it.archivedAtEpochMillis == null } ?: return@combine null
         val today = homeToday()
+        val rows = ledger.rows()
+        val filled = deposits.withSavings(goal, goals, rows)
         GoalJarState(
             goal = goal,
-            pace = deposits.goalPace(goal, today),
-            deposits = deposits.filter { it.goalId == goal.id }.sortedWith(compareByDescending<GoalDeposit> { it.day }.thenByDescending { it.atEpochMillis }),
-            leftover = ledger.rows().leftoverToday(clock.now().toLocalDateTime(HomeTime)),
-            thisWeek = deposits.savedThisWeek(goal, today),
+            pace = filled.goalPace(goal, today),
+            deposits = filled.filter { it.goalId == goal.id }.sortedWith(compareByDescending<GoalDeposit> { it.day }.thenByDescending { it.atEpochMillis }),
+            leftover = rows.leftoverToday(clock.now().toLocalDateTime(HomeTime)),
+            thisWeek = filled.savedThisWeek(goal, today),
         )
     }
 
@@ -134,29 +139,21 @@ fun List<Transaction>.leftoverToday(now: LocalDateTime): Satang? {
     return usualDay(now.date)?.let { if (it.spent < it.usual) it.usual - it.spent else null }
 }
 
-/** J03: the reader moved money themself (or keeps cash); the jar takes their word once per tap. */
-@OptIn(ExperimentalUuidApi::class)
+/**
+ * J03: money put aside for the jar becomes a Saving row in the jar's category, so it shows in the
+ * ledger and never counts as spending. A jar made before categories takes Savings on its first one.
+ */
 class PutMoneyInUseCase(
     private val book: PlayBook,
-    private val homeToday: GetHomeTodayUseCase,
-    private val clock: Clock = Clock.System,
+    private val record: RecordTransactionUseCase,
     /** #115: one count per tap that put money in. */
     private val usage: UsageLog = UsageLog.None,
 ) {
     suspend operator fun invoke(goal: Goal, amount: Satang) {
         if (amount <= Satang.Zero) return
-        val written = book.deposit(
-            GoalDeposit(
-                id = "said:" + Uuid.random().toString(),
-                goalId = goal.id,
-                amount = amount,
-                day = homeToday(),
-                atEpochMillis = clock.now().toEpochMilliseconds(),
-                source = DepositSource.Said,
-                account = goal.savingsAccount?.takeIf { it != CASH_ACCOUNT },
-            ),
-        )
-        if (written) usage.log(UsageEvent.JarMoneyIn, mapOf(UsageFlag.FromSlip to false))
+        val category = goal.categoryId ?: SAVINGS_CATEGORY.also { book.saveGoal(goal.copy(categoryId = it)) }
+        record(TransactionDraft(amount = amount, direction = Direction.Saving, categoryId = category, memo = goal.name))
+        usage.log(UsageEvent.JarMoneyIn, mapOf(UsageFlag.FromSlip to false))
     }
 }
 
@@ -170,16 +167,6 @@ class PutBackDepositUseCase(private val book: PlayBook) {
     suspend operator fun invoke(deposit: GoalDeposit) = book.deposit(deposit)
 }
 
-/** J04: where the jar's money goes, asked once; [CASH_ACCOUNT] for a reader who keeps cash. */
-class ChooseSavingsAccountUseCase(private val book: PlayBook) {
-    suspend operator fun invoke(goalId: String, account: String) = book.chooseAccount(goalId, account)
-}
-
-/** J04: the reader's own accounts their slips moved money to, most used first. */
-class ObserveOwnAccountsUseCase(private val book: PlayBook) {
-    operator fun invoke(): Flow<List<SeenAccount>> = book.seenAccounts
-}
-
 /** #92: a new jar starts today, in the home money; saving an existing one keeps its start. */
 @OptIn(ExperimentalUuidApi::class)
 class SaveGoalUseCase(
@@ -187,15 +174,16 @@ class SaveGoalUseCase(
     private val homeToday: GetHomeTodayUseCase,
     private val clock: Clock = Clock.System,
 ) {
-    suspend operator fun invoke(goalId: String?, name: String, target: Satang): String {
+    suspend operator fun invoke(goalId: String?, name: String, target: Satang, categoryId: String = SAVINGS_CATEGORY): String {
         val existing = goalId?.let { id -> book.goals.first().firstOrNull { it.id == id } }
-        val goal = existing?.copy(name = name.trim(), target = target) ?: Goal(
+        val goal = existing?.copy(name = name.trim(), target = target, categoryId = categoryId) ?: Goal(
             id = Uuid.random().toString(),
             name = name.trim(),
             target = target,
             currency = Home.money.code,
             start = homeToday(),
             createdAtEpochMillis = clock.now().toEpochMilliseconds(),
+            categoryId = categoryId,
         )
         book.saveGoal(goal)
         return goal.id

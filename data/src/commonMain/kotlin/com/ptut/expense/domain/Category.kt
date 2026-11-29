@@ -30,7 +30,7 @@ data class Category(
          * Ids are stable and never derived from the name, so renaming a category cannot
          * orphan the shop rules pointing at it (FR-12).
          */
-        fun seed(): List<Category> = spending + earning
+        fun seed(): List<Category> = spending + earning + saving
 
         /**
          * Money out. C-2: a slip exists for money sent, so the confirm screen only ever offers
@@ -54,6 +54,11 @@ data class Category(
         val earning: List<Category> = listOf(
             Category("income", "Income", "payments", Direction.Income, sortOrder = 6),
         )
+
+        /** Money put aside: a goal jar fills from one of these, and no spending total counts it. */
+        val saving: List<Category> = listOf(
+            Category("savings", "Savings", "account_balance", Direction.Saving, sortOrder = 7),
+        )
     }
 }
 
@@ -66,7 +71,15 @@ data class Category(
  * and never the sheet that files into it.
  */
 fun List<Category>.forDirection(direction: Direction): List<Category> =
-    filter { it.direction == direction }
+    // Money out and saving offer each other's categories: a transfer to savings arrives as money out.
+    filter { if (direction == Direction.Income) it.direction == Direction.Income else it.direction != Direction.Income }
+
+/** The kind a row is filed as under [category]: money out under a saving category is Saving. */
+fun Direction.filedUnder(category: Category?): Direction = when {
+    this == Direction.Income -> Direction.Income
+    category?.direction == Direction.Saving -> Direction.Saving
+    else -> Direction.Expense
+}
 
 /**
  * An installed category the reader never renamed, named in the app's language by [seedNames]

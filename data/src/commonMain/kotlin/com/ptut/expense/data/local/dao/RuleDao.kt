@@ -32,8 +32,21 @@ interface RuleDao {
     )
     fun observeRemembered(): Flow<List<RememberedMerchantRow>>
 
-    /** FR-13: the category of later slips only. No transaction is touched. */
-    @Query("UPDATE rule SET categoryId = :categoryId WHERE id = :id")
+    /**
+     * FR-13: the category of later slips only. No transaction is touched. Money out follows the new
+     * category into or out of saving; OR REPLACE drops the payee's other money-out rule it would clash with.
+     */
+    @Query(
+        """
+        UPDATE OR REPLACE rule SET categoryId = :categoryId,
+            direction = CASE
+                WHEN direction = 'Income' THEN 'Income'
+                WHEN (SELECT direction FROM category WHERE id = :categoryId) = 'Saving' THEN 'Saving'
+                ELSE 'Expense'
+            END
+        WHERE id = :id
+        """,
+    )
     suspend fun recategorise(id: String, categoryId: String)
 
     /** The merchant's history stays filed; it is simply asked about again next time. */

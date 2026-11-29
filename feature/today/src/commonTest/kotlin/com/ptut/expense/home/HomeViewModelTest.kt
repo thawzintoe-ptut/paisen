@@ -197,6 +197,24 @@ class HomeViewModelTest : ViewModelTest() {
         }
     }
 
+    @Test
+    fun moneyPutAsideForAJarIsShownButNeverCountedAsSpending() = runTest {
+        val viewModel = viewModel(
+            transactions = listOf(
+                transaction(Satang(12_875), Direction.Expense),
+                transaction(Satang(50_000), Direction.Saving),
+            ),
+        )
+
+        viewModel.uiState.test {
+            assertEquals(HomeUiState.Loading, awaitItem())
+
+            val state = awaitItem() as HomeUiState.Success
+            assertEquals(Satang(12_875), state.summary.expense)
+            assertEquals(2, state.transactions.size)
+        }
+    }
+
     /**
      * A slip confirmed today from 12 Aug belongs to 12 Aug's totals, so it is shown and not
      * counted. Before this, Home said nothing at all about a save the reader had just made.
@@ -995,6 +1013,16 @@ class HomeViewModelTest : ViewModelTest() {
             assertEquals(AppText.copy.reports.weekAxis, bars.days.map { it.letter })
             assertEquals(listOf(1f / 3, 0f, 1f, 0f, 2f / 3, 0f, 0f), bars.days.map { it.share })
             assertEquals(listOf(4), bars.days.indices.filter { bars.days[it].today })
+        }
+    }
+
+    @Test
+    fun theDaysAfterTodayAreMarkedSoOnlyTheyDrawNoStub() = runTest {
+        val viewModel = viewModel(transactions = listOf(spent("f", at(2026, 8, 14, 10, 0), Satang(20_000))))
+
+        viewModel.uiState.test {
+            val bars = assertNotNull(awaitSuccess().weekBars)
+            assertEquals(listOf(false, false, false, false, false, true, true), bars.days.map { it.future })
         }
     }
 

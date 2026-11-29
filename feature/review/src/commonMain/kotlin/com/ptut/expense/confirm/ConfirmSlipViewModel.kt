@@ -14,6 +14,7 @@ import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.dayAndMonth
 import com.ptut.expense.domain.dayLabel
+import com.ptut.expense.domain.filedUnder
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
@@ -228,6 +229,7 @@ class ConfirmSlipViewModel(
             typedShop = typed,
             shopRead = current.shopRead,
             planned = current.planned,
+            direction = slip.direction.filedUnder(category),
         )
         state.update { it.copy(phase = ConfirmSlipPhase.Saving) }
         viewModelScope.launch {
@@ -339,7 +341,7 @@ class ConfirmSlipViewModel(
             suggestedFromShop = suggested != null,
             subCategories = subCategories.under(suggested?.id),
             moneyIn = this?.direction == Direction.Income,
-            offersPlanned = offersPlanned && this?.direction != Direction.Income,
+            offersPlanned = offersPlanned && (this?.direction ?: Direction.Expense) == Direction.Expense,
             shopRead = this?.reason != ReviewReason.Unreadable,
             nameable = this?.merchant?.isReaderNoise() == true,
             shopName = this?.merchant?.takeUnless { it.isReaderNoise() }?.let { ShopNames.of(it) ?: it }.orEmpty(),

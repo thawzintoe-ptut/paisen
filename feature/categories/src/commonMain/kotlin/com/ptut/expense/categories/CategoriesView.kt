@@ -42,6 +42,7 @@ import com.ptut.expense.ui.sky.SkyDashedAddRow
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * FR-12 and FR-13 in Sky (p19): "+" in the bar, one line on what a sub-category does, then a row
@@ -90,12 +91,14 @@ fun CategoriesView(
         }
 
         items(uiState.rows, key = { it.id }) { row ->
-            CategoryRow(
-                row = row,
-                reordering = reordering,
-                onClick = { onOpen(row.id) },
-                onMove = { by -> onMove(row.id, by) },
-            )
+            Box(skyItem()) {
+                CategoryRow(
+                    row = row,
+                    reordering = reordering,
+                    onClick = { onOpen(row.id) },
+                    onMove = { by -> onMove(row.id, by) },
+                )
+            }
         }
 
         item {

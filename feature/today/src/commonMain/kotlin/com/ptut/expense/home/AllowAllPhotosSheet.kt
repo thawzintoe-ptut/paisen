@@ -25,7 +25,7 @@ fun AllowAllPhotosSheet(
     onPickPhotos: (() -> Unit)? = null,
 ) {
     val text = LocalCopy.current.home
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             text.allowAllTitle,
             style = MaterialTheme.typography.titleLarge,
@@ -44,10 +44,10 @@ fun AllowAllPhotosSheet(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.s12),
         )
-        SkyButton(text.openSettings, onClick = onOpenSettings, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.openSettings, onClick = { sheet.close(onOpenSettings) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
         if (onPickPhotos != null) {
-            SkyButton(text.pickPhotos, onClick = onPickPhotos, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.pickPhotos, onClick = { sheet.close(onPickPhotos) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
-        SkyButton(text.notNow, onClick = onDismiss, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.notNow, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

@@ -107,6 +107,8 @@ class TransactionDetailViewModel(
 
     private val allRows = observeTransactions.one(transactionId, viewModelScope)
 
+    private val rulesNow: () -> FilingRules = filingRules::now
+
     private val deleteAsk = MutableStateFlow(DeleteAsk())
 
     private val gone = MutableStateFlow(false)
@@ -134,8 +136,16 @@ class TransactionDetailViewModel(
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS),
-                initialValue = TransactionDetailUiState.Loading,
+                initialValue = firstFrame(),
             )
+
+    /**
+     * A row opened from Home or Ledger is already in the ledger, so it draws on the first frame and
+     * the row's circle has something to grow into. Groups follow a frame later. Only a found row is
+     * seeded: "gone" waits for the observed answer, as before.
+     */
+    private fun firstFrame(): TransactionDetailUiState =
+        detailOf(allRows.value, rulesNow()) as? TransactionDetailUiState.Loaded ?: TransactionDetailUiState.Loading
 
     /**
      * The seam now says which emptiness it means, so this asks it instead of guessing. It used to
@@ -169,6 +179,7 @@ class TransactionDetailViewModel(
             consequence = consequence(),
             deleteMoves = moved?.let { text.comesOff(amount.format(), it) } ?: text.comesOffHistory(amount.format()),
             isIncome = direction == Direction.Income,
+            isSaving = direction == Direction.Saving,
             planned = planned,
             offersPlanned = offersPlanned && direction == Direction.Expense,
             ruleFooter = ruleFooter(known),
@@ -293,7 +304,7 @@ class TransactionDetailViewModel(
         if (options == null) return this
         val group = options.holding
         return copy(
-            canShare = group == null && !isIncome,
+            canShare = group == null && !isIncome && !isSaving,
             shareGroups = options.groups.map { ShareGroupUiModel(it.id, it.name, AppText.copy.record.people(it.activeMembers.size)) },
             sharedGroupId = group?.id,
             sharedGroupName = group?.name,
@@ -360,4 +371,5 @@ private data class DeleteAsk(val confirming: Boolean = false, val alsoRemove: Bo
 private fun Direction.spokenVerb(): String = when (this) {
     Direction.Income -> AppText.copy.record.received
     Direction.Expense -> AppText.copy.record.spent
+    Direction.Saving -> AppText.copy.record.putAside
 }

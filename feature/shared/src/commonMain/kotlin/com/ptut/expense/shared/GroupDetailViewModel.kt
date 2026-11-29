@@ -22,7 +22,9 @@ import com.ptut.expense.domain.shared.SyncGroupNowUseCase
 import com.ptut.expense.domain.shared.TrackGroupSeenUseCase
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.sync.GroupSyncStatus
 import com.ptut.expense.sync.RefusedChange
+import com.ptut.expense.sync.SyncHealth
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
@@ -90,7 +92,16 @@ class GroupDetailViewModel(
         getGroupDetail(snapshot, groupId, seen)?.let { detail ->
             mapper.loaded(detail, status, syncAvailable = access.available).copy(addAgain = refused.firstOrNull { it.groupId == groupId }?.addAgain())
         } ?: GroupDetailUiState.Missing
-    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), GroupDetailUiState.Missing)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), firstFrame())
+
+    /**
+     * A group opened from the Shared tab is already on the phone, so it draws on the first frame and
+     * its card has a header to grow into. Its sync line waits for the real status a moment later.
+     */
+    private fun firstFrame(): GroupDetailUiState =
+        getGroupDetail(snapshot.value, groupId, seenBefore.value)
+            ?.let { mapper.loaded(it, GroupSyncStatus(SyncHealth.Local, 0), syncAvailable = access.available).copy(syncLine = null) }
+            ?: GroupDetailUiState.Loading
 
     /** Only an expense can be entered again: it has a name and an amount in a money this build knows. */
     private fun RefusedChange.addAgain(): AddAgainUiModel? {

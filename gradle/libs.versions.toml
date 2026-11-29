@@ -33,6 +33,7 @@ ktor = "3.6.1"
 androidxCredentials = "1.6.0"
 googleId = "1.2.1"
 firebaseMessaging = "26.0.2"
+datatransportRuntime = "5.0.0"
 # #190: draws the invite QR code. Pure Compose, no camera. Held at 1.1.1 while the build was on
 # Kotlin 2.3, which cannot read the Kotlin 2.4 iOS klibs of 1.2.0+. Kotlin is 2.4 now; not yet moved.
 qrose = "1.1.1"
@@ -100,6 +101,8 @@ androidx-credentials-play-services = { module = "androidx.credentials:credential
 google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 # Shared-group push only; no BoM and no Google Services plugin (FirebaseOptions come from firebase.properties).
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+# Compile-only in androidApp: the manifest names one of its classes to strip the CCT telemetry backend.
+datatransport-runtime = { module = "com.google.android.datatransport:transport-runtime", version.ref = "datatransportRuntime" }
 qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 
 # Gemini actions (#213)

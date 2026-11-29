@@ -476,7 +476,9 @@ private fun List<DaySpend>.asWeekBars(today: LocalDate): WeekBarsUiModel {
     val letters = AppText.copy.reports.weekAxis
     val names = AppText.copy.calendar.weekdaysShort
     return WeekBarsUiModel(
-        days = mapIndexed { index, day -> WeekBar(letters[index], day.spent.ratioTo(biggest), today = day.date == today) },
+        days = mapIndexed { index, day ->
+            WeekBar(letters[index], day.spent.ratioTo(biggest), today = day.date == today, future = day.date > today)
+        },
         spoken = filter { it.date <= today }
             .mapIndexed { index, day -> "${names[index]} ${day.spent.formatCompact()}" }
             .joinToString(AppText.copy.phrases.listComma),

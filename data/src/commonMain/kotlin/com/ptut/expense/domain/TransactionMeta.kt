@@ -26,7 +26,7 @@ fun Transaction.category(categories: List<Category>): Category? =
  */
 fun Transaction.iconName(categories: List<Category>): String = when (direction) {
     Direction.Income -> INCOME_ICON
-    Direction.Expense -> category(categories)?.icon ?: UNCATEGORISED_ICON
+    Direction.Expense, Direction.Saving -> category(categories)?.icon ?: UNCATEGORISED_ICON
 }
 
 /**

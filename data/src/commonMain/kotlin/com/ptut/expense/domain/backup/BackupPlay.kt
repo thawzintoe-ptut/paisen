@@ -58,6 +58,8 @@ data class BackupGoal(
     val archivedAtEpochMillis: Long? = null,
     /** Format 7 (J04). */
     val savingsAccount: String? = null,
+    /** Format 8: the saving category that fills the jar. */
+    val categoryId: String? = null,
 )
 
 @Serializable

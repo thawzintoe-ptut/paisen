@@ -379,7 +379,7 @@ private fun VoiceLanguageSheet(
     onDismiss: () -> Unit,
 ) {
     val copy = LocalCopy.current
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             copy.add.voiceLanguageTitle,
             style = MaterialTheme.typography.titleLarge,
@@ -401,7 +401,7 @@ private fun VoiceLanguageSheet(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             )
         }
-        SkyButton(copy.common.done, onClick = onDismiss, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(copy.common.done, onClick = { sheet.close(onDismiss) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -419,7 +419,7 @@ private fun VoiceLanguageRow(language: SpeechLanguage, voice: QuickAddVoice, onP
 @Composable
 private fun OnlineAsk(language: SpeechLanguage, onListen: () -> Unit, onTypeInstead: () -> Unit) {
     val text = LocalCopy.current.add
-    SkyBottomSheet(onDismissRequest = onTypeInstead) {
+    SkyBottomSheet(onDismissRequest = onTypeInstead) { sheet ->
         Text(
             text.onlineAskTitle(language.fullName),
             style = MaterialTheme.typography.titleLarge,
@@ -432,8 +432,8 @@ private fun OnlineAsk(language: SpeechLanguage, onListen: () -> Unit, onTypeInst
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(text.listenOnline, onClick = onListen, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(text.typeInstead, onClick = onTypeInstead, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.listenOnline, onClick = { sheet.close(onListen) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.typeInstead, onClick = { sheet.close(onTypeInstead) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -472,6 +472,7 @@ private val DirectionOrder = listOf(Direction.Expense, Direction.Income)
 private fun Direction.label(common: CommonCopy): String = when (this) {
     Direction.Expense -> common.expense
     Direction.Income -> common.income
+    Direction.Saving -> common.saving
 }
 
 /**
@@ -533,7 +534,7 @@ private fun RateLine(line: String, asking: Boolean, onClick: () -> Unit) {
 @Composable
 private fun RateSheet(uiState: AddUiState, onRate: (String) -> Unit, onClose: (keep: Boolean) -> Unit) {
     val common = LocalCopy.current.common
-    SkyBottomSheet(onDismissRequest = { onClose(false) }) {
+    SkyBottomSheet(onDismissRequest = { onClose(false) }) { sheet ->
         Text(
             currencyCopy().rateFor(uiState.currency.code),
             style = MaterialTheme.typography.titleLarge,
@@ -553,8 +554,8 @@ private fun RateSheet(uiState: AddUiState, onRate: (String) -> Unit, onClose: (k
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = common.cancel, onClick = { onClose(false) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton(label = common.done, onClick = { onClose(true) }, modifier = Modifier.weight(1.6f))
+            SkyButton(label = common.cancel, onClick = { sheet.close { onClose(false) } }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = common.done, onClick = { sheet.close { onClose(true) } }, modifier = Modifier.weight(1.6f))
         }
     }
 }

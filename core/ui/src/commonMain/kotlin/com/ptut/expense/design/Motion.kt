@@ -69,6 +69,14 @@ data class PtutMotion(
     val pushParallax: Float = 0.22f,
     /** And how far it dims while it waits there. */
     val pushDim: Float = 0.35f,
+    /** Tabs fade through: the old tab leaves this fast, so two half-faded screens never show together. */
+    val tabOut: Duration = 90.milliseconds,
+    /** Then the new tab fades in over this... */
+    val tabIn: Duration = 210.milliseconds,
+    /** ...starting this long after the old one began to go: a little before it is gone, so no frame shows bare background. */
+    val tabWait: Duration = 50.milliseconds,
+    /** And grows from this size to full, so it arrives rather than just appears. */
+    val tabGrow: Float = 0.96f,
     /**
      * A task laid on top of what the reader was doing: 300ms (p02, p10). Material's sheet already shows
      * and hides with tween(300); MotionScheme is internal in material3 1.9, so it cannot be passed (#131).
@@ -76,8 +84,19 @@ data class PtutMotion(
     val sheet: Duration = 300.milliseconds,
     /** The scrim leads the sheet: the dimming arrives before the surface does. */
     val scrim: Duration = 200.milliseconds,
+    /**
+     * A sheet an action inside it closes: the card slides down and the scrim fades together, so it
+     * leaves instead of vanishing. Material's own hide is a stiff spring we cannot soften.
+     */
+    val sheetClose: Duration = 250.milliseconds,
     /** The one interruption in the app. Spring, scale .86 → 1.03 → 1. */
     val dialog: Duration = 300.milliseconds,
+    /** The dialog's spring starts at this size... */
+    val dialogFrom: Float = 0.86f,
+    /** ...and is this bouncy: 0.45 overshoots its .14 of travel by about a fifth, to 1.03. */
+    val dialogBounce: Float = 0.45f,
+    /** And this stiff, so it settles in about [dialog]. */
+    val dialogStiffness: Float = 800f,
 
     // ---- page 03 · micro-interactions -------------------------------------------------------
     /** A category chip filling from its leading edge. */
@@ -89,6 +108,8 @@ data class PtutMotion(
     val navIndicator: Duration = 260.milliseconds,
     /** The save toast rising and fading. */
     val toastRise: Duration = 260.milliseconds,
+    /** A screen's content arriving after it loaded: a short fade and lift, not a pop. */
+    val arrive: Duration = 240.milliseconds,
     /** How long a save toast stays: long enough to read seven words. */
     val toastHold: Duration = 2_600.milliseconds,
     /** How long an Undo toast stays: longer than a save toast, so there is time to reach the button. */

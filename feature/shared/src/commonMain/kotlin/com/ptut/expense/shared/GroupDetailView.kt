@@ -83,6 +83,7 @@ import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyProgress
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyArrive
 
 /** #137: p27's sky field over a white sheet of expenses and payments, with the ink add button. */
 @Composable
@@ -112,7 +113,13 @@ fun GroupDetailView(
     play: GroupPlayEntries = GroupPlayEntries(),
 ) {
     val text = LocalCopy.current.shared
+    // Only when the group had to be found first; one opened from the Shared tab is there already.
+    val arrive = Modifier.skyArrive(ready = uiState != GroupDetailUiState.Loading)
     when (uiState) {
+        GroupDetailUiState.Loading -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+            SkyTopBar(title = text.group, onBack = onBack)
+        }
+
         GroupDetailUiState.Missing -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
             SkyTopBar(title = text.group, onBack = onBack)
             SkyEmptyState(
@@ -127,7 +134,7 @@ fun GroupDetailView(
         }
 
         is GroupDetailUiState.Loaded -> Loaded(
-            uiState, onBack, onSettleUp, onBalances, onAddExpense, onOpenExpense, invite, onRepeat, onOpenRepeat, manage, refreshing, onRefresh, tabs, modifier, play, onAddAgain,
+            uiState, onBack, onSettleUp, onBalances, onAddExpense, onOpenExpense, invite, onRepeat, onOpenRepeat, manage, refreshing, onRefresh, tabs, modifier.then(arrive), play, onAddAgain,
         )
     }
 }
@@ -255,10 +262,12 @@ private fun Loaded(
 
     if (menu) {
         // One filled action, then five rows as in Settings (p21); what changes the group sits one step down.
-        SkyBottomSheet(onDismissRequest = { menu = false }) {
+        SkyBottomSheet(onDismissRequest = { menu = false }) { sheet ->
             fun pick(then: () -> Unit): () -> Unit = {
-                menu = false
-                then()
+                sheet.close {
+                    menu = false
+                    then()
+                }
             }
             Row(
                 modifier = Modifier.padding(top = Spacing.sm),
@@ -513,25 +522,26 @@ private fun MenuRow(icon: PtutIcon, label: String, onClick: () -> Unit, value: S
 @Composable
 private fun GroupSettingsSheet(state: GroupDetailUiState.Loaded, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val text = LocalCopy.current.shared.detail
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
+        fun pick(step: String): () -> Unit = { sheet.close { onPick(step) } }
         Text(text.groupSettings, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         SkyGroupedCard(
             rows = state.settingsEntries().mapNotNull<GroupSettingsEntry, @Composable () -> Unit> { entry ->
                 when (entry) {
                     GroupSettingsEntry.EditGroup -> {
-                        { MenuRow(PtutIcon.Edit, text.editGroup, onClick = { onPick(STEP_EDIT) }) }
+                        { MenuRow(PtutIcon.Edit, text.editGroup, onClick = pick(STEP_EDIT)) }
                     }
 
                     GroupSettingsEntry.MyPromptPay -> {
-                        { MenuRow(PtutIcon.AccountBalanceWallet, text.myPromptPay, value = state.myPromptPay, onClick = { onPick(STEP_PROMPTPAY) }) }
+                        { MenuRow(PtutIcon.AccountBalanceWallet, text.myPromptPay, value = state.myPromptPay, onClick = pick(STEP_PROMPTPAY)) }
                     }
 
                     GroupSettingsEntry.AddPeople -> {
-                        { MenuRow(PtutIcon.GroupAdd, text.addPeople, onClick = { onPick(STEP_ADD_PEOPLE) }) }
+                        { MenuRow(PtutIcon.GroupAdd, text.addPeople, onClick = pick(STEP_ADD_PEOPLE)) }
                     }
 
                     GroupSettingsEntry.RemoveSomeone -> {
-                        { MenuRow(PtutIcon.Group, text.removeSomeone, onClick = { onPick(STEP_REMOVE_PEOPLE) }) }
+                        { MenuRow(PtutIcon.Group, text.removeSomeone, onClick = pick(STEP_REMOVE_PEOPLE)) }
                     }
 
                     GroupSettingsEntry.LeaveOrDelete -> null
@@ -541,7 +551,7 @@ private fun GroupSettingsSheet(state: GroupDetailUiState.Loaded, onPick: (String
             modifier = Modifier.padding(top = Spacing.md),
         )
         SkyGroupedCard(
-            rows = listOf({ MenuRow(PtutIcon.Delete, state.removal.label(), onClick = { onPick(STEP_REMOVE) }, danger = true) }),
+            rows = listOf({ MenuRow(PtutIcon.Delete, state.removal.label(), onClick = pick(STEP_REMOVE), danger = true) }),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier.padding(top = Spacing.s12),
         )
@@ -563,7 +573,7 @@ private fun EditGroupSheet(name: String, type: GroupType, icon: String, onSave: 
     val text = LocalCopy.current
     var typed by rememberSaveable { mutableStateOf(name) }
     var picked by rememberSaveable { mutableStateOf(type) }
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.shared.detail.editGroup, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         FlowRow(
             modifier = Modifier.padding(top = Spacing.sm),
@@ -577,7 +587,11 @@ private fun EditGroupSheet(name: String, type: GroupType, icon: String, onSave: 
         SharedTextField(value = typed, onValueChange = { typed = it.take(SharedTextLimits.GROUP_NAME) }, label = text.shared.groupName, modifier = Modifier.padding(top = Spacing.md))
         SkyButton(
             text.common.save,
-            onClick = { onSave(typed.trim(), picked, if (picked == type) icon else picked.defaultIcon()) },
+            onClick = {
+                val newName = typed.trim()
+                val newType = picked
+                sheet.close { onSave(newName, newType, if (newType == type) icon else newType.defaultIcon()) }
+            },
             enabled = typed.isNotBlank() && (typed.trim() != name || picked != type),
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
         )
@@ -630,11 +644,11 @@ private fun AddPeopleSheet(people: List<Person>, onAdd: (List<NewMember>) -> Uni
     var typed by rememberSaveable { mutableStateOf("") }
     val chosen = remember { mutableStateListOf<NewMember>() }
     val adding = chosen.withTyped(typed)
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(words.addPeople, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(words.addPeopleNote, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         PeoplePicker(people = people, chosen = chosen, typed = typed, onTyped = { typed = it })
-        SkyButton(words.addPeople, onClick = { onAdd(adding) }, enabled = adding.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(words.addPeople, onClick = { sheet.close { onAdd(adding) } }, enabled = adding.isNotEmpty(), modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
     }
 }
 
@@ -645,7 +659,7 @@ private fun RemovePeopleSheet(others: List<GroupPersonUiModel>, onRemove: (id: S
     val words = text.shared.detail
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val person = others.firstOrNull { it.id == asking }
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         if (person == null) {
             Text(words.removeSomeone, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             others.forEach { other ->
@@ -670,8 +684,10 @@ private fun RemovePeopleSheet(others: List<GroupPersonUiModel>, onRemove: (id: S
                 SkyButton(
                     text.shared.expense.remove,
                     onClick = {
-                        onRemove(person.id, person.name)
-                        onDismiss()
+                        sheet.close {
+                            onRemove(person.id, person.name)
+                            onDismiss()
+                        }
                     },
                     kind = SkyButtonKind.Danger,
                     modifier = Modifier.weight(1f),
@@ -695,7 +711,7 @@ private fun RemoveGroupSheet(
     val words = text.shared.detail
     // #218: Leave stopped because changes could not be sent; the second tap leaves without them.
     val unsent = action.waiting > 0
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             when (removal) {
                 GroupRemoval.Leave -> words.leaveAsk(name)
@@ -736,7 +752,7 @@ private fun RemoveGroupSheet(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SkyButton(text.common.keepIt, onClick = onDismiss, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(text.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
             SkyButton(
                 when {
                     unsent -> words.leaveAnyway
@@ -813,7 +829,7 @@ private fun PaymentSheet(
     onReact: (ReactionKind?) -> Unit = {},
 ) {
     val text = LocalCopy.current.shared.payment
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.detailTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
         Text(row.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xxs))
         Text(row.amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs))
@@ -821,7 +837,7 @@ private fun PaymentSheet(
         Text(row.occurred, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(row.recorded, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         reactions?.let { ReactionRow(it, onReact, Modifier.padding(top = Spacing.md)) }
-        SkyButton(text.remove, onClick = onRemove, kind = SkyButtonKind.DangerOutline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.remove, onClick = { sheet.close(onRemove) }, kind = SkyButtonKind.DangerOutline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
     }
 }
 
@@ -830,7 +846,7 @@ private fun PaymentSheet(
 private fun RemovePaymentSheet(shared: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     val copy = LocalCopy.current
     val text = copy.shared.payment
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.removeAsk, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(
             if (shared) text.removeBodyShared else text.removeBodyLocal,
@@ -838,8 +854,8 @@ private fun RemovePaymentSheet(shared: Boolean, onConfirm: () -> Unit, onDismiss
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(text.remove, onClick = onConfirm, kind = SkyButtonKind.Danger, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(copy.common.keepIt, onClick = onDismiss, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.remove, onClick = { sheet.close(onConfirm) }, kind = SkyButtonKind.Danger, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(copy.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 

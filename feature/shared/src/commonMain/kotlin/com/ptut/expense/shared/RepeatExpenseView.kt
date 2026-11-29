@@ -60,6 +60,7 @@ import com.ptut.expense.ui.sky.SkySegmentedToggle
 import com.ptut.expense.ui.sky.SkySwitch
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyDialogArrive
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -221,7 +222,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
         )
 
         // #218: no Undo follows a stop, so it is asked first.
-        SHEET_STOP -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_STOP -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(
                 words.stopAsk(form.description.ifBlank { words.title }),
                 style = MaterialTheme.typography.titleLarge,
@@ -230,12 +231,14 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
             )
             Text(words.stopBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                SkyButton(text.common.keepIt, onClick = { sheet = null }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+                SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
                 SkyButton(
                     words.stop,
                     onClick = {
-                        sheet = null
-                        actions.onStop()
+                        skySheet.close {
+                            sheet = null
+                            actions.onStop()
+                        }
                     },
                     kind = SkyButtonKind.Danger,
                     modifier = Modifier.weight(1f),
@@ -243,29 +246,35 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
             }
         }
 
-        SHEET_PAYER -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_PAYER -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(text.shared.paidBy, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             state.payers.forEach { payer ->
                 SheetChoice(payer.name, selected = payer.memberId == form.payerMemberId) {
-                    sheet = null
-                    actions.onPayer(payer.memberId)
+                    skySheet.close {
+                        sheet = null
+                        actions.onPayer(payer.memberId)
+                    }
                 }
             }
         }
 
-        SHEET_END -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_END -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(words.ends, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             SheetChoice(words.never, selected = form.end == RepeatEnd.Never) {
-                sheet = null
-                actions.onEnd(RepeatEnd.Never)
+                skySheet.close {
+                    sheet = null
+                    actions.onEnd(RepeatEnd.Never)
+                }
             }
             ENDS_AFTER.forEach { times ->
                 SheetChoice(words.afterTimes(times), selected = form.end == RepeatEnd.After(times)) {
-                    sheet = null
-                    actions.onEnd(RepeatEnd.After(times))
+                    skySheet.close {
+                        sheet = null
+                        actions.onEnd(RepeatEnd.After(times))
+                    }
                 }
             }
-            SheetChoice(words.onADate, selected = form.end is RepeatEnd.OnDate) { sheet = SHEET_END_DATE }
+            SheetChoice(words.onADate, selected = form.end is RepeatEnd.OnDate) { skySheet.close { sheet = SHEET_END_DATE } }
         }
 
         SHEET_START, SHEET_END_DATE -> {
@@ -279,6 +288,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
             )
             DatePickerDialog(
                 onDismissRequest = { sheet = null },
+                modifier = Modifier.skyDialogArrive(),
                 confirmButton = {
                     TextButton(
                         onClick = {

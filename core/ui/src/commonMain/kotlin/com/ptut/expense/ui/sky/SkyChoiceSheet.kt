@@ -33,11 +33,11 @@ data class SkyChoice(val id: String, val label: String)
 /** A titled list with the [chosen] row ticked. The currency lists on Add and first run use it. */
 @Composable
 fun SkyChoiceSheet(title: String, options: List<SkyChoice>, chosen: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(top = Spacing.sm)) {
             options.forEach { option ->
-                SkyChoiceRow(label = option.label, selected = option.id == chosen, onClick = { onPick(option.id) })
+                SkyChoiceRow(label = option.label, selected = option.id == chosen, onClick = { sheet.close { onPick(option.id) } })
             }
         }
     }

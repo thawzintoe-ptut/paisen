@@ -1,26 +1,23 @@
 package com.ptut.expense.nav
 
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.composable
+import com.ptut.expense.ui.sky.LocalSkyScreenScope
+import com.ptut.expense.ui.sky.LocalSkySharedScope
 
 /**
- * The app's [androidx.navigation.compose.NavHost], wrapped so the two platforms can disagree
- * about how a screen arrives without the graph being written twice.
- *
- * Page 02 wants a push: 300ms on the standard curve, the outgoing screen drifting 22% and dimming
- * rather than leaving. Android gets exactly that. iOS keeps the platform's own, and the reason is
- * the page's own rule — "Chrome stays native… A shipped animation cannot beat the feel of the
- * system it is imitating."
- *
- * There is a mechanical reason underneath it too. `NavHost.uikit.kt` compares the transitions it
- * is handed against its defaults *by identity*, and only when all four match does it hand the
- * host an edge-limited back gesture and the iOS blackout under the outgoing screen. Those
- * defaults are already a push — slide in from the start edge, outgoing parallaxed 30% — so on
- * iOS the choice is between the page's 22% and a back-swipe that only fires from the correct
- * edge. The gesture wins; 8% of parallax is not worth a right-edge swipe that pops a screen.
+ * The app's [androidx.navigation.compose.NavHost], one per platform so each can tune the back
+ * gesture. Both draw page 02's moves from NavTransitions.kt: a push at 300ms on the standard curve
+ * with the covered screen drifting 22% and dimming, back as the same move reversed, and tabs
+ * fading through.
  */
 @Composable
 expect fun PtutNavHost(
@@ -47,3 +44,21 @@ private fun PtutRoute?.isBarDestination(): Boolean =
 /** The same question, asked of the destinations a transition scope actually hands over. */
 internal fun androidx.navigation.NavDestination.isBarDestination(): Boolean =
     BarDestination.entries.any { hasRoute(it.route::class) }
+
+/**
+ * The layer a row's circle and amount fly over while they grow into the record (see skyShared).
+ * The host fills it, so [modifier] goes here and the NavHost inside fills the layer.
+ */
+@Composable
+internal fun SharedHost(modifier: Modifier, content: @Composable () -> Unit) {
+    SharedTransitionLayout(modifier) {
+        CompositionLocalProvider(LocalSkySharedScope provides this) { content() }
+    }
+}
+
+/** A destination whose rows or record may grow into another's (skyShared rides its enter and exit). */
+internal inline fun <reified T : Any> NavGraphBuilder.sharedComposable(
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T> { entry -> CompositionLocalProvider(LocalSkyScreenScope provides this) { content(entry) } }
+}

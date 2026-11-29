@@ -40,6 +40,7 @@ import com.ptut.expense.ui.sky.SkyDashedAddRow
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyItem
 
 /**
  * FR-5 in Sky (p22): "Where your slips are", one row per gallery folder with its path and image
@@ -100,7 +101,7 @@ fun PhotoFoldersView(
             }
 
             items(uiState.rows, key = { it.id }) { row ->
-                FolderRow(row = row, onToggle = { onToggle(row.id) })
+                Box(skyItem()) { FolderRow(row = row, onToggle = { onToggle(row.id) }) }
             }
 
             uiState.chooseMore?.let { label ->

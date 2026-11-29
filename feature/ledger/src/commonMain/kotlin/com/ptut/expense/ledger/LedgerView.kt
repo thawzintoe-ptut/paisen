@@ -65,6 +65,8 @@ import com.ptut.expense.ui.sky.SkySearchField
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.SkyTransactionRow
+import com.ptut.expense.ui.sky.skyArrive
+import com.ptut.expense.ui.sky.skyItem
 import kotlinx.coroutines.launch
 
 /**
@@ -98,9 +100,11 @@ fun LedgerView(
     // After the process is gone the text comes back but the state holder starts empty.
     LaunchedEffect(Unit) { if (typed.isNotEmpty()) onSearch(typed) }
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
-        when (uiState) {
-            LedgerUiState.Loading -> Unit
-            is LedgerUiState.Success -> LoadedLedger(uiState, typed, search, onFilter, onOpenTransaction, onBack)
+        Box(Modifier.fillMaxSize().skyArrive(ready = uiState != LedgerUiState.Loading)) {
+            when (uiState) {
+                LedgerUiState.Loading -> Unit
+                is LedgerUiState.Success -> LoadedLedger(uiState, typed, search, onFilter, onOpenTransaction, onBack)
+            }
         }
     }
 }
@@ -204,7 +208,7 @@ private fun LoadedLedger(
             dayIndex.clear()
             state.days.forEach { day ->
                 dayIndex[day.key] = list.size
-                list.item(key = day.key) { DayHeader(day, end = rowEnd) }
+                list.item(key = day.key) { Box(skyItem()) { DayHeader(day, end = rowEnd) } }
                 list.items(day.rows, key = { it.id }) { row ->
                     SkyTransactionRow(
                         merchant = row.merchant,
@@ -215,7 +219,8 @@ private fun LoadedLedger(
                         time = row.parts.time,
                         categoryColor = row.color,
                         onClick = { onOpenTransaction(row.id) },
-                        modifier = Modifier.padding(start = Spacing.md, end = rowEnd),
+                        sharedId = "ledger:${row.id}",
+                        modifier = skyItem().padding(start = Spacing.md, end = rowEnd),
                     )
                 }
             }
@@ -284,16 +289,17 @@ private fun FiltersButton(filter: LedgerFilter, searching: Boolean, onClick: () 
 private fun FilterSheet(chosen: LedgerFilter, onFilter: (LedgerFilter) -> Unit, onDismiss: () -> Unit) {
     val text = LocalCopy.current.history
     var more by rememberSaveable { mutableStateOf(chosen.opensMoreFilters()) }
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(
             text = text.show,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.s12),
         )
-        FilterChips(PrimaryLedgerFilters, chosen, onFilter)
+        val pick: (LedgerFilter) -> Unit = { filter -> sheet.close { onFilter(filter) } }
+        FilterChips(PrimaryLedgerFilters, chosen, pick)
         if (more) {
-            FilterChips(MoreLedgerFilters, chosen, onFilter, modifier = Modifier.padding(top = Spacing.xs))
+            FilterChips(MoreLedgerFilters, chosen, pick, modifier = Modifier.padding(top = Spacing.xs))
         } else {
             SkyTextAction(label = text.moreFilters, onClick = { more = true }, enabled = true)
         }

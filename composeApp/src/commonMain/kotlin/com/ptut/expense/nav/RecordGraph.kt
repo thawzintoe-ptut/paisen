@@ -2,7 +2,9 @@ package com.ptut.expense.nav
 
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -69,8 +71,18 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
         )
     }
 
-    composable<PtutRoute.TransactionDetail> { entry ->
+    sharedComposable<PtutRoute.TransactionDetail> { entry ->
         val id = entry.toRoute<PtutRoute.TransactionDetail>().transactionId
+        // Keyed by where the row was, so Home and History rows never fly to each other on their own push.
+        val sharedId = remember(entry) {
+            nav.previousBackStackEntry?.destination?.let { from ->
+                when {
+                    from.hasRoute(PtutRoute.Today::class) -> "today:$id"
+                    from.hasRoute(PtutRoute.Ledger::class) || from.hasRoute(PtutRoute.LedgerSlice::class) -> "ledger:$id"
+                    else -> null
+                }
+            }
+        }
         val detail =
             koinViewModel<TransactionDetailViewModel> { parametersOf(id) }
         val state by detail.uiState.collectAsStateWithLifecycle()
@@ -93,6 +105,7 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
             onOpenSharedGroup = { nav.navigate(PtutRoute.SharedGroup(it)) { launchSingleTop = true } },
             onSetAlsoRemove = detail::setAlsoRemove,
             onSetPlanned = detail::setPlanned,
+            sharedId = sharedId,
         )
     }
 

@@ -46,8 +46,10 @@ import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkySectionHeader
+import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.skyItem
+import com.ptut.expense.ui.sky.skyShared
 
 /** #64: what the shell hands the group screen's tabs, read from Who pays whom's and Activity's own view models. */
 data class GroupTabsState(
@@ -73,10 +75,22 @@ internal fun GroupHeader(
     val on = MaterialTheme.ptut.heroOn
     Column(modifier.padding(horizontal = Spacing.md)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            GroupTile(icon = state.icon, ink = true, size = SkySizes.groupFab)
+            GroupTile(
+                icon = state.icon,
+                ink = true,
+                size = SkySizes.groupFab,
+                modifier = Modifier.skyShared(SkySharedKey(state.groupId, SkySharedKey.Part.Circle)),
+            )
             Column(Modifier.weight(1f)) {
                 // A long or Burmese name wraps once, then ends with an ellipsis.
-                Text(state.name, style = MaterialTheme.typography.headlineMedium, color = on, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    state.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = on,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.skyShared(SkySharedKey(state.groupId, SkySharedKey.Part.Name)),
+                )
                 Text(state.memberLine, style = MaterialTheme.typography.bodyLarge, color = on)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {

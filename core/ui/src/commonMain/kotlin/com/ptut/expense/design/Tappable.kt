@@ -1,13 +1,16 @@
 package com.ptut.expense.design
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,18 +54,13 @@ fun Modifier.tappable(
 ): Modifier = composed {
     val interactions = remember { MutableInteractionSource() }
     val pressed by interactions.collectIsPressedAsState()
-    val still = ptutReduceMotion || pressScale == 1f
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled && !still) pressScale else 1f,
-        animationSpec = if (still) snap() else spring(dampingRatio = PRESS_DAMPING, stiffness = PRESS_STIFFNESS),
-        label = "press",
-    )
+    val scale = rememberPressScale(pressed = pressed && enabled, pressScale = pressScale)
     var focused by remember { mutableStateOf(false) }
     val ring = MaterialTheme.colorScheme.primary
 
     graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        scaleX = scale.value
+        scaleY = scale.value
     }
         // Drawn before the clip, so the ring can sit outside the shape.
         .drawWithContent {
@@ -91,6 +89,36 @@ const val PRESS_SCALE_COMPACT = 0.96f
 private val FOCUS_RING_WIDTH = 2.dp
 private val FOCUS_RING_GAP = 2.dp
 
-/** Quick and only just springy: the press answers inside ~100ms and settles without a wobble. */
-private const val PRESS_DAMPING = 0.8f
-private const val PRESS_STIFFNESS = 1500f
+/**
+ * The press every control shares (page 03): down in `keyDown` on the standard curve, and back on a
+ * soft spring that gives just past full size. A tap shorter than the press still shows all of it
+ * before springing back, so a quick tap never reads as a twitch. Still under reduce motion.
+ */
+@Composable
+fun rememberPressScale(pressed: Boolean, pressScale: Float): Animatable<Float, AnimationVector1D> {
+    val scale = remember { Animatable(1f) }
+    val still = ptutReduceMotion || pressScale == 1f
+    val down = MaterialTheme.ptutMotion.keyDown.inMillis
+    val easing = MaterialTheme.ptutMotion.standard
+    LaunchedEffect(pressed, still, pressScale) {
+        when {
+            still -> scale.snapTo(1f)
+
+            pressed -> scale.animateTo(pressScale, tween(down, easing = easing))
+
+            else -> {
+                // Lifted mid-press: finish the way down first, in the time it had left.
+                if (scale.targetValue == pressScale && scale.value > pressScale) {
+                    val left = (down * ((scale.value - pressScale) / (1f - pressScale))).toInt()
+                    scale.animateTo(pressScale, tween(left, easing = easing))
+                }
+                scale.animateTo(1f, spring(dampingRatio = RELEASE_DAMPING, stiffness = RELEASE_STIFFNESS))
+            }
+        }
+    }
+    return scale
+}
+
+/** The release's give: 0.55 carries a 0.96 press about half a percent past full size, then settles. */
+private const val RELEASE_DAMPING = 0.55f
+private const val RELEASE_STIFFNESS = 500f

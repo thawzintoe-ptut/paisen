@@ -94,6 +94,11 @@ sealed interface SharedUiState {
     /** What groups no longer here would not take; a member removed while offline reads theirs here. */
     val lost: List<LostChangeUiModel>
 
+    /** The groups are not read yet; never shown as "nothing shared", which would be wrong for a frame. */
+    data object Loading : SharedUiState {
+        override val lost: List<LostChangeUiModel> = emptyList()
+    }
+
     /** p34: before any group exists. */
     data class Empty(val people: List<Person>, override val lost: List<LostChangeUiModel> = emptyList()) : SharedUiState
 
@@ -148,7 +153,7 @@ class SharedViewModel(
         } else {
             getSharedHome(snapshot, query).ready(snapshot, query).copy(syncLine = status.line(), signedOut = status.health == SyncHealth.SignedOut, lost = lost)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SharedUiState.Empty(emptyList()))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SharedUiState.Loading)
 
     fun dismissLost(id: String) {
         viewModelScope.launch { dismissRefused(id) }

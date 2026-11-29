@@ -31,7 +31,8 @@ object RuleEngine {
 
     fun ruleFor(counterparty: String, rules: List<MerchantRule>, direction: Direction = Direction.Expense): MerchantRule? {
         val key = counterparty.matchKey()
-        return rules.firstOrNull { it.direction == direction && it.counterparty.matchKey() == key }
+        // A transfer you filed under a saving category is money out on the slip, so money out finds that rule too.
+        return rules.firstOrNull { (it.direction == direction || (direction == Direction.Expense && it.direction == Direction.Saving)) && it.counterparty.matchKey() == key }
     }
 }
 

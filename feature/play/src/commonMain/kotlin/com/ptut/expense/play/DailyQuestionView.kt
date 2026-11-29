@@ -48,7 +48,7 @@ fun DailyQuestionView(
         is QuestionUiState.Asking -> uiState.title
         is QuestionUiState.Answered -> uiState.title
     }
-    SkyListScreen(title = title, onBack = onBack, modifier = modifier) {
+    SkyListScreen(title = title, onBack = onBack, modifier = modifier, ready = uiState != QuestionUiState.Loading) {
         when (uiState) {
             QuestionUiState.Loading -> Unit
 

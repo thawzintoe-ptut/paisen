@@ -30,10 +30,8 @@ val playUseCases: Module = module {
     factory { SaveGoalUseCase(get(), get()) }
     factory { ArchiveGoalUseCase(get()) }
     factory { PutMoneyInUseCase(get(), get(), usage = getOrNull() ?: UsageLog.None) }
-    factory { ChooseSavingsAccountUseCase(get()) }
     factory { RemoveSaidDepositUseCase(get()) }
     factory { PutBackDepositUseCase(get()) }
-    factory { ObserveOwnAccountsUseCase(get()) }
     factory { GetMonthStoryUseCase(get(), get(), get()) }
     factory { MarkStorySeenUseCase(get()) }
     factory { GetMonthCloseUseCase(get(), get(), get()) }

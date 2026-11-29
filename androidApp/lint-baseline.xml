@@ -2,17 +2,6 @@
 <issues format="6" by="lint 9.2.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.2.1)" variant="all" version="9.2.1">
 
     <issue
-        id="MissingClass"
-        message="Class referenced in the manifest, `com.google.android.datatransport.runtime.backends.TransportBackendDiscovery`, was not found in the project or the libraries"
-        errorLine1="            android:name=&quot;com.google.android.datatransport.runtime.backends.TransportBackendDiscovery&quot;"
-        errorLine2="                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/AndroidManifest.xml"
-            line="131"
-            column="27"/>
-    </issue>
-
-    <issue
         id="InconsistentArrays"
         message="Array `add_expense_synonyms` has an inconsistent number of items (3 in `values/strings.xml`, 2 in `values-th/strings.xml`)"
         errorLine1="    &lt;string-array name=&quot;add_expense_synonyms&quot;>"

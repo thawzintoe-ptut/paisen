@@ -101,7 +101,7 @@ class AddViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertEquals(listOf("transport", "bills", "food"), viewModel.uiState.value.chips.shown.map { it.id })
-        assertEquals(3, viewModel.uiState.value.chips.moreCount)
+        assertEquals(4, viewModel.uiState.value.chips.moreCount)
 
         viewModel.choose(Category.seed().first { it.id == "shopping" })
 
@@ -223,6 +223,19 @@ class AddViewModelTest : ViewModelTest() {
         viewModel.chooseSubCategory(Supermarket)
 
         assertNull(viewModel.uiState.value.subCategory)
+    }
+
+    @Test
+    fun `money out filed under savings is saved as saving`() = runTest {
+        val ledger = RecordingLedger()
+        val viewModel = withSubCategories(ledger)
+
+        viewModel.type(entryOf("500"))
+        viewModel.choose(Category.seed().first { it.id == "savings" })
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(Direction.Saving, ledger.recorded.single().direction)
     }
 
     @Test

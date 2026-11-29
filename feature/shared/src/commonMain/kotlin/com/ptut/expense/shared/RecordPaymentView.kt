@@ -219,7 +219,7 @@ private fun OpenBankApp(qr: Painter) {
     line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs)) }
     if (listing) {
         val installed = remember { banks.installed() }
-        SkyBottomSheet(onDismissRequest = { listing = false }) {
+        SkyBottomSheet(onDismissRequest = { listing = false }) { sheet ->
             Text(text.openYourBank, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             if (installed.isEmpty()) {
                 Text(
@@ -233,8 +233,10 @@ private fun OpenBankApp(qr: Painter) {
                 SkyButton(
                     app.name,
                     onClick = {
-                        listing = false
-                        banks.open(app)
+                        sheet.close {
+                            listing = false
+                            banks.open(app)
+                        }
                     },
                     kind = SkyButtonKind.Outline,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12),

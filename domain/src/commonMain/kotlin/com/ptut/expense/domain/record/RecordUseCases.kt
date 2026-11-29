@@ -65,4 +65,7 @@ class FilingRules(private val held: List<RememberedMerchant>) {
  */
 class ObserveFilingRulesUseCase(private val rules: RuleRepository? = null) {
     operator fun invoke(): Flow<FilingRules> = rules?.rules?.map(::FilingRules) ?: flowOf(FilingRules(emptyList()))
+
+    /** The rules held right now, for a screen that draws before its first collection. */
+    fun now(): FilingRules = FilingRules(rules?.rules?.value.orEmpty())
 }

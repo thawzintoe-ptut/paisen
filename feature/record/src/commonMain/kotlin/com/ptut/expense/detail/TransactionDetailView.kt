@@ -60,8 +60,10 @@ import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyRollingAmount
+import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkySwitchRow
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyShared
 
 /**
  * The record in Sky (p16): the category in its circle, the shop and the signed amount, four rows,
@@ -86,6 +88,8 @@ fun TransactionDetailView(
     onOpenSharedGroup: (groupId: String) -> Unit = {},
     onSetAlsoRemove: (Boolean) -> Unit = {},
     onSetPlanned: (Boolean) -> Unit = {},
+    /** The record's id, so the opened row's circle and amount grow into this card's. */
+    sharedId: String? = null,
 ) {
     val text = LocalCopy.current.record
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
@@ -105,7 +109,7 @@ fun TransactionDetailView(
 
             is TransactionDetailUiState.Loaded -> {
                 var picking by rememberSaveable { mutableStateOf(false) }
-                Record(uiState, onBack, onEdit, onAskToDelete, onOpenShopRule, onShare = { picking = true }, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned)
+                Record(uiState, onBack, onEdit, onAskToDelete, onOpenShopRule, onShare = { picking = true }, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
                 if (uiState.confirmingDelete) {
                     DeleteSheet(state = uiState, onKeepIt = onKeepIt, onConfirmDelete = onConfirmDelete, onSetAlsoRemove = onSetAlsoRemove)
                 }
@@ -134,6 +138,7 @@ private fun Record(
     onShare: () -> Unit,
     onOpenSharedGroup: (String) -> Unit,
     onSetPlanned: (Boolean) -> Unit = {},
+    sharedId: String? = null,
 ) {
     val copy = LocalCopy.current
     val text = copy.record
@@ -153,7 +158,12 @@ private fun Record(
             val tint = categoryTint(state.categoryColor)
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.padding(top = Spacing.md).size(DETAIL_CIRCLE).clip(CircleShape).background(tint.fill),
+                modifier = Modifier
+                    .padding(top = Spacing.md)
+                    .skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Circle) })
+                    .size(DETAIL_CIRCLE)
+                    .clip(CircleShape)
+                    .background(tint.fill),
             ) {
                 Icon(ptutIcon(state.categoryIcon), contentDescription = null, tint = tint.on, modifier = Modifier.size(SkySizes.barGlyph))
             }
@@ -167,7 +177,7 @@ private fun Record(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = Spacing.s12),
             )
-            SignedAmount(state)
+            SignedAmount(state, sharedId)
 
             Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) {
                 SkyHairline()
@@ -227,7 +237,7 @@ private fun Record(
 
 /** "฿642.50": the symbol smaller, the satang in grey only when there are some, ruby or green by direction. */
 @Composable
-private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
+private fun SignedAmount(state: TransactionDetailUiState.Loaded, sharedId: String?) {
     SkyRollingAmount(
         symbol = state.amount.symbol,
         whole = state.amount.whole,
@@ -237,6 +247,7 @@ private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
         // #71: measured at its own width, so the figure never shrinks or breaks onto a second line.
         modifier = Modifier
             .padding(top = Spacing.xs)
+            .skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Amount) })
             .wrapContentWidth(unbounded = true)
             .clearAndSetSemantics { contentDescription = state.spoken },
     )
@@ -255,7 +266,7 @@ private fun DeleteSheet(
 ) {
     val copy = LocalCopy.current
     val text = copy.record
-    SkyBottomSheet(onDismissRequest = onKeepIt) {
+    SkyBottomSheet(onDismissRequest = onKeepIt) { sheet ->
         Box(
             Modifier
                 .padding(top = Spacing.md)
@@ -301,8 +312,8 @@ private fun DeleteSheet(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = copy.common.keepIt, onClick = onKeepIt, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton(label = copy.common.delete, onClick = onConfirmDelete, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.keepIt, onClick = { sheet.close(onKeepIt) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.delete, onClick = { sheet.close(onConfirmDelete) }, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
         }
     }
 }
@@ -333,7 +344,7 @@ private fun ShareRow(label: String, onClick: () -> Unit) {
 @Composable
 private fun ShareGroupSheet(groups: List<ShareGroupUiModel>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val text = LocalCopy.current.record
-    SkyBottomSheet(onDismissRequest = onDismiss) {
+    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.shareThisCost, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         if (groups.isEmpty()) {
             Text(
@@ -348,7 +359,7 @@ private fun ShareGroupSheet(groups: List<ShareGroupUiModel>, onPick: (String) ->
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = Spacing.xs)
-                    .tappable(PtutRadii.r12, Role.Button) { onPick(group.id) }
+                    .tappable(PtutRadii.r12, Role.Button) { sheet.close { onPick(group.id) } }
                     .semantics(mergeDescendants = true) {}
                     .heightIn(min = SkySizes.transactionRow),
                 verticalArrangement = Arrangement.Center,

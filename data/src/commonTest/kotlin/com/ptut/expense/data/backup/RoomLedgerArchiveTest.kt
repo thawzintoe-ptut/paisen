@@ -449,6 +449,8 @@ private class TransactionsOnDisk(
 
     override suspend fun setPlanned(id: String, planned: Boolean) = error("an archive never marks a row")
 
+    override suspend fun setDirection(id: String, direction: String) = error("an archive never refiles a row")
+
     override fun observeBetween(
         fromEpochMillis: Long,
         untilEpochMillis: Long,

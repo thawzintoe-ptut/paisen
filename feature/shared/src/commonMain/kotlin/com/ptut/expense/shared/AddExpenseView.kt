@@ -227,7 +227,7 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             },
         )
 
-        SHEET_CURRENCY -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_CURRENCY -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(words.currency, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 state.currencies.forEach { currency ->
@@ -235,15 +235,17 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
                         label = "${currency.code}  ${currency.symbol}",
                         selected = currency == form.currency,
                         onClick = {
-                            sheet = null
-                            actions.onCurrency(currency)
+                            skySheet.close {
+                                sheet = null
+                                actions.onCurrency(currency)
+                            }
                         },
                     )
                 }
             }
         }
 
-        SHEET_CATEGORY -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_CATEGORY -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(text.common.category, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 state.categories.forEach { category ->
@@ -252,30 +254,36 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
                         selected = category.id == form.categoryId,
                         icon = PtutIcon.named(category.icon),
                         onClick = {
-                            sheet = null
-                            actions.onCategory(category.id)
+                            skySheet.close {
+                                sheet = null
+                                actions.onCategory(category.id)
+                            }
                         },
                     )
                 }
             }
         }
 
-        SHEET_QUICK -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_QUICK -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             QuickSplitSheet(
                 state = state,
                 onPayer = actions.onQuickPayer,
                 onChoice = { payerId, choice ->
-                    sheet = null
-                    actions.onQuickSplit(payerId, choice)
+                    skySheet.close {
+                        sheet = null
+                        actions.onQuickSplit(payerId, choice)
+                    }
                 },
                 onMore = {
-                    sheet = null
-                    actions.onOpenSplit(true)
+                    skySheet.close {
+                        sheet = null
+                        actions.onOpenSplit(true)
+                    }
                 }.takeIf { offerSplitOptions },
             )
         }
 
-        SHEET_REMOVE -> SkyBottomSheet(onDismissRequest = { sheet = null }) {
+        SHEET_REMOVE -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
             Text(words.removeAsk, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 words.removeBody,
@@ -286,8 +294,10 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             SkyButton(
                 words.remove,
                 onClick = {
-                    sheet = null
-                    actions.onRemove()
+                    skySheet.close {
+                        sheet = null
+                        actions.onRemove()
+                    }
                 },
                 kind = SkyButtonKind.Danger,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
@@ -470,15 +480,17 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
         )
     }
     if (payerOpen) {
-        SkyBottomSheet(onDismissRequest = { payerOpen = false }) {
+        SkyBottomSheet(onDismissRequest = { payerOpen = false }) { sheet ->
             Text(text.shared.paidBy, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
             state.payers.forEach { payer ->
                 SkyChoiceRow(
                     label = payer.name,
                     selected = payer.name == state.payerName,
                     onClick = {
-                        payerOpen = false
-                        actions.onPayer(payer.memberId)
+                        sheet.close {
+                            payerOpen = false
+                            actions.onPayer(payer.memberId)
+                        }
                     },
                 )
             }

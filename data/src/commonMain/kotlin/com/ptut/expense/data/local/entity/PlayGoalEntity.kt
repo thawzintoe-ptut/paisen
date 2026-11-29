@@ -16,4 +16,6 @@ data class PlayGoalEntity(
     val archivedAtEpochMillis: Long? = null,
     /** Schema 27 (J04): the account mask the jar's money goes to, `cash`, or null until asked. */
     val savingsAccount: String? = null,
+    /** Schema 32: the saving category whose rows fill the jar. */
+    val categoryId: String? = null,
 )

@@ -85,7 +85,7 @@ fun SkyHeroPill(text: String, modifier: Modifier = Modifier) {
 
 /** One day of [SkyWeekBars]: its letter, its share of the week's biggest day, and whether it is today. */
 @Immutable
-data class WeekBar(val letter: String, val share: Float, val today: Boolean)
+data class WeekBar(val letter: String, val share: Float, val today: Boolean, val future: Boolean = false)
 
 /** Seven bars for the week, today's in ink, read aloud once as [spoken]. */
 @Composable
@@ -96,11 +96,13 @@ fun SkyWeekBars(days: List<WeekBar>, spoken: String, modifier: Modifier = Modifi
         Row(Modifier.fillMaxWidth().height(SkySizes.heroWeek), horizontalArrangement = gap, verticalAlignment = Alignment.Bottom) {
             days.forEach { day ->
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
-                    if (day.share > 0f) {
+                    // A day that has passed keeps a stub at ฿0, so an empty day reads as empty, not missing.
+                    if (!day.future) {
                         Box(
                             Modifier
                                 .fillMaxWidth()
                                 .fillMaxHeight(day.share)
+                                .heightIn(min = SkySizes.heroBarStub)
                                 .clip(BAR_SHAPE)
                                 .background(if (day.today) MaterialTheme.colorScheme.primary else ink.copy(alpha = BAR_REST)),
                         )
