@@ -37,12 +37,16 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.agent.SpeechLanguage
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Category
@@ -187,13 +191,19 @@ fun AddSheet(
                 onSelect = { actions.onKind(DirectionOrder[it]) },
             )
 
-            DraftAmount(
-                entry = uiState.entry,
-                kind = uiState.kind,
-                onType = actions.onType,
-                symbol = uiState.currency.symbol,
-                onSymbol = if (uiState.offersCurrencies) ({ choosingCurrency = true }) else null,
-            )
+            // Money stands beside the figure and never over it.
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) {
+                    DraftAmount(
+                        entry = uiState.entry,
+                        kind = uiState.kind,
+                        onType = actions.onType,
+                        symbol = uiState.currency.symbol,
+                        onSymbol = if (uiState.offersCurrencies) ({ choosingCurrency = true }) else null,
+                    )
+                }
+                if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+            }
 
             // Anything but baht counts as baht at a rate: one line says what it comes to, and a tap changes the rate.
             uiState.rateLine?.let { line -> RateLine(line = line, asking = uiState.needsRate, onClick = rateActions.onOpenRate) }

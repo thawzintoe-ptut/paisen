@@ -110,6 +110,16 @@ object SkySizes {
     /** The delete sheet's slot (p17): 322 by 130, wider and shorter than the empty state's. */
     const val deleteIllustrationRatio = 322f / 130f
 
+    /** The money crew: in Today's hero corner, beside a figure, and in the debug kit. */
+    val crewHero = 72.dp
+    val crewBeside = 56.dp
+    val crewKit = 56.dp
+    val crewSmall = 40.dp
+    val crewTile = 64.dp
+
+    /** The character a full-screen moment is about. */
+    val crewMoment = 150.dp
+
     /** First run's slot (p23): 334 by 190. */
     const val firstRunIllustrationRatio = 334f / 190f
 
@@ -183,9 +193,15 @@ object SkySizes {
     val chart = 220.dp
 
     /** Reports' own chart band: shorter than [chart], so the tiles under it show without a scroll. */
-    val reportChart = 140.dp
+    val reportChart = 88.dp
+
+    /** V2 board 14: the strip the trend line on "vs last month" is drawn in. */
+    val trendLine = 20.dp
     val chartStub = 6.dp
     val chartBarCorner = 6.dp
+
+    /** V2 C24: a trip recap column a day, so a short trip is a few columns, not one block. */
+    val recapDayBar = 36.dp
     val chartEdge = 1.dp
     val chartHatch = 6.dp
 

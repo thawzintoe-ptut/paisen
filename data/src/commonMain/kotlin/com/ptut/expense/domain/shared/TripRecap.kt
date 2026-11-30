@@ -15,6 +15,9 @@ import kotlinx.datetime.plus
 /** The next-trip estimate rounds to this many of the group's money. */
 private const val ESTIMATE_STEP_WHOLE = 100L
 
+/** The built-in Food & drink category: a shared expense in it is a meal together. */
+private const val MEALS_CATEGORY = "food"
+
 /** #97: a trip's total, its days and people, the headline per person per day, and each day's spend. */
 data class TripRecap(
     val total: Satang,
@@ -22,6 +25,12 @@ data class TripRecap(
     val people: Int,
     val perPersonPerDay: Satang,
     val byDay: List<Pair<LocalDate, Satang>>,
+    /** V2 C24: the one expense that cost the most, or null with none. */
+    val biggest: SharedExpense? = null,
+    /** V2 C24: Food & drink expenses that two or more people shared. */
+    val meals: Int = 0,
+    /** V2 C24: days from the trip's last day to the payment that squared it; null while anyone owes. */
+    val settledAfterDays: Int? = null,
 )
 
 /**
@@ -45,6 +54,15 @@ fun SharedSnapshot.tripRecap(groupId: String, zone: TimeZone = HomeTime): TripRe
         people = people,
         perPersonPerDay = Satang.ofMinorUnits(total.toMinorUnits() / (days.toLong() * people)),
         byDay = (0 until days).map { offset -> first.plus(offset, DateTimeUnit.DAY).let { day -> day to (byDate[day] ?: Satang.Zero) } },
+        biggest = expenses.maxByOrNull { it.satang.toMinorUnits() },
+        meals = expenses.count { expense -> expense.categoryId == MEALS_CATEGORY && expense.shares.count { it.satang > Satang.Zero } >= 2 },
+        // Square with no payment at all (one person, or shares that cancel out) counts as the last day.
+        settledAfterDays = if (nets(groupId).values.any { it != Satang.Zero }) {
+            null
+        } else {
+            allSquareAt(groupId)?.let { id -> paymentsIn(groupId).firstOrNull { it.id == id } }
+                ?.let { last.daysUntil(it.occurredAtEpochMillis.dateIn(zone)).coerceAtLeast(0) } ?: 0
+        },
     )
 }
 

@@ -47,8 +47,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.GlassBackdrop
 import com.ptut.expense.design.GlassSurface
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
@@ -57,6 +60,7 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.glassSource
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.rememberGlassBackdrop
@@ -955,6 +959,13 @@ private fun AllSquareCard(square: AllSquareUiModel) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
             Text(square.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
             Text(square.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            if (ptutCrewOn) {
+                Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.Bottom) {
+                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall)
+                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Cheer, width = SkySizes.crewSmall)
+                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall)
+                }
+            }
         }
         PlayStamp(face = square.stampFace, caption = square.stampCaption, tone = StampTone.Sky, contentDescription = square.title)
     }

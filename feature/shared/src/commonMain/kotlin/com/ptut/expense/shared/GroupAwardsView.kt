@@ -16,11 +16,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.ui.sky.SkyListScreen
 
@@ -30,7 +35,12 @@ fun GroupAwardsView(uiState: GroupAwardsUiState?, onBack: () -> Unit, modifier: 
     SkyListScreen(title = uiState?.title.orEmpty(), onBack = onBack, modifier = modifier) {
         uiState ?: return@SkyListScreen
         uiState.line?.let { line ->
-            item { Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.md)) }
+            item {
+                Row(Modifier.padding(horizontal = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    if (ptutCrewOn) MoneyCrew(kind = CrewKind.Bank, mood = CrewMood.Cheer, width = SkySizes.crewBeside)
+                }
+            }
         }
         uiState.awards.forEach { award -> item(key = award.title) { AwardCard(award) } }
     }

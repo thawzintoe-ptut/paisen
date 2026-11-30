@@ -46,6 +46,7 @@ import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.ui.AmountEntry
+import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
@@ -647,7 +648,7 @@ class AddViewModel(
             usageLog.log(UsageEvent.ExpenseAdded)
             toasts.show(
                 if (filled != null) {
-                    ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone)
+                    ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(filled.name, filled.target))
                 } else {
                     ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name))
                 },

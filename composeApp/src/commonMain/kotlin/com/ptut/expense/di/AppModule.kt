@@ -1,6 +1,7 @@
 package com.ptut.expense.di
 
 import com.ptut.expense.AppViewModel
+import com.ptut.expense.agent.LanguageModelPort
 import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.agent.agentModule
 import com.ptut.expense.data.local.LedgerGate
@@ -191,6 +192,8 @@ val ledgerModule: Module = module {
             catalogDao = database.catalogBackupDao(),
             homeBook = getOrNull(),
             playDao = database.playDao(),
+            settings = getOrNull(),
+            languages = getOrNull(),
         )
     }
 
@@ -261,6 +264,7 @@ fun dataModule(databaseContext: PtutDatabaseContext): Module = module {
     single<LanguageStore> { languageStore(databaseContext) }
     single { repeatReminders(databaseContext) }
     single<SpeechInput> { speechInput(databaseContext) }
+    single<LanguageModelPort> { languageModel(databaseContext) }
     single { screenReader(databaseContext) }
     // A single: its lock keeps two runs from adding the same repeat twice.
     single { RunDueRepeatsUseCase(repository = get(), reminders = get(), words = RepeatReminderWords) }

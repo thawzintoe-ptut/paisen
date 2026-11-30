@@ -33,6 +33,8 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
             state = state,
             onOpenSlip = { nav.navigate(PtutRoute.ConfirmSlip(it)) { launchSingleTop = true } },
             onDiscard = review::discard,
+            onOpenStamps = { nav.navigate(PtutRoute.StampBook) { launchSingleTop = true } },
+            onTurnStamp = { nav.navigate(PtutRoute.StampReveal(it)) { launchSingleTop = true } },
             onBack = { nav.popFrom(entry) },
         )
     }

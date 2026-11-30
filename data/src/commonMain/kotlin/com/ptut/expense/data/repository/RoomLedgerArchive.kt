@@ -8,6 +8,7 @@ import com.ptut.expense.data.local.dao.SharedDao
 import com.ptut.expense.data.local.dao.TransactionDao
 import com.ptut.expense.data.local.dao.withCheckedSubCategory
 import com.ptut.expense.data.local.entity.CategoryEntity
+import com.ptut.expense.data.local.entity.CurrencyRateEntity
 import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
@@ -22,6 +23,7 @@ import com.ptut.expense.data.local.entity.PlayStampEntity
 import com.ptut.expense.data.local.entity.PlayWeekEntity
 import com.ptut.expense.data.local.entity.RepeatRuleEntity
 import com.ptut.expense.data.local.entity.RuleEntity
+import com.ptut.expense.data.local.entity.SeenAccountEntity
 import com.ptut.expense.data.local.entity.SharedGroupEntity
 import com.ptut.expense.data.local.entity.SharedPaymentEntity
 import com.ptut.expense.data.local.entity.SubCategoryEntity
@@ -46,7 +48,9 @@ import com.ptut.expense.domain.backup.BackupPlayMonth
 import com.ptut.expense.domain.backup.BackupPlayWeek
 import com.ptut.expense.domain.backup.BackupPreview
 import com.ptut.expense.domain.backup.BackupProblem
+import com.ptut.expense.domain.backup.BackupRate
 import com.ptut.expense.domain.backup.BackupRepeat
+import com.ptut.expense.domain.backup.BackupSeenAccount
 import com.ptut.expense.domain.backup.BackupShare
 import com.ptut.expense.domain.backup.BackupShared
 import com.ptut.expense.domain.backup.BackupShopRule
@@ -58,8 +62,13 @@ import com.ptut.expense.domain.backup.LedgerArchive
 import com.ptut.expense.domain.backup.LedgerBackup
 import com.ptut.expense.domain.backup.MergeReport
 import com.ptut.expense.domain.backup.preview
+import com.ptut.expense.domain.backup.restoredFrom
+import com.ptut.expense.domain.backup.toBackup
 import com.ptut.expense.domain.home.HomeBook
+import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.shared.Currencies
+import com.ptut.expense.locale.Language
+import com.ptut.expense.locale.LanguageStore
 import kotlin.time.Clock
 
 /**
@@ -80,6 +89,9 @@ class RoomLedgerArchive(
     private val homeBook: HomeBook? = null,
     /** #82: play's facts. Null where only the ledger is backed up. */
     private val playDao: PlayDao? = null,
+    /** Format 9: Settings' choices and the app's language. Null where a test binds neither. */
+    private val settings: AppSettings? = null,
+    private val languages: LanguageStore? = null,
 ) : LedgerArchive {
 
     override suspend fun export(): String = LedgerBackup.encode(
@@ -102,6 +114,8 @@ class RoomLedgerArchive(
             homeCurrency = Home.money.code,
             homeZone = Home.choice.value.zoneId,
             play = playDao?.let { exportPlay(it) },
+            settings = settings?.choices?.value?.toBackup(languages?.read()),
+            rates = sharedDao?.allRates().orEmpty().map { BackupRate(it.currency, it.home, it.rateUnscaled, it.rateScale, it.updatedAtEpochMillis) },
         ),
     )
 
@@ -115,11 +129,18 @@ class RoomLedgerArchive(
         val backup = LedgerBackup.decode(json)
         // A failure part way must not leave the file's rows under the old home, which refuses the retry.
         lateinit var report: MergeReport
-        mergeDao.inOneWrite { report = restoreAll(backup) }
-        return report
+        lateinit var known: Set<String>
+        mergeDao.inOneWrite { report = restoreAll(backup) { known = it } }
+        // After the write and after a new home, which would otherwise clear the file's weekly target.
+        val file = backup.settings ?: return report
+        settings?.restore { it.restoredFrom(file, known) }
+        // Only a language this build offers in Settings, so a restore never opens a hidden one.
+        val language = Language.of(file.language)?.takeIf { it in Language.offered(offersUnreleased = false) } ?: return report
+        languages?.write(language)
+        return report.copy(language = language)
     }
 
-    private suspend fun restoreAll(backup: LedgerBackup): MergeReport {
+    private suspend fun restoreAll(backup: LedgerBackup, onKnown: (Set<String>) -> Unit): MergeReport {
         refuseOtherHome(backup)
         // #46: decided before the merge, which is what stops the ledger being empty.
         val fileHome = backup.home()
@@ -142,6 +163,7 @@ class RoomLedgerArchive(
                 )
             },
         ) ?: categoryDao.ids().toSet()
+        onKnown(known)
         val rows = backup.transactions.map { transactionDao.withCheckedSubCategory(it.toEntity(known, backup.homeCode)) }
         val lost = backup.transactions.filter { it.categoryId != null && it.categoryId !in known }.map { it.id }.toSet()
         val added = mergeDao.merge(rows)
@@ -149,6 +171,7 @@ class RoomLedgerArchive(
         val groupsAdded = backup.shared?.let { shared -> sharedDao?.let { restoreShared(it, shared, known) } } ?: 0
         // #82: a clash keeps the phone's own row, so a restore never undoes a stamp or a turned card.
         backup.play?.let { play -> playDao?.let { restorePlay(it, play) } }
+        sharedDao?.let { dao -> restoreRates(dao, backup.rates) }
         // Last of all: the new home rebuilds the shell, and nothing may still be merging under the old one.
         if (takesFileHome) homeBook?.adopt(fileHome)
         return MergeReport(
@@ -157,6 +180,13 @@ class RoomLedgerArchive(
             groupsAdded = groupsAdded,
             lostCategory = added.count { it in lost },
         )
+    }
+
+    /** A rate is the last one typed, so the newer of the phone's and the file's stays. */
+    private suspend fun restoreRates(dao: SharedDao, rates: List<BackupRate>) {
+        val held = dao.allRates().associateBy { it.currency to it.home }
+        val newer = rates.filter { file -> held[file.currency to file.home]?.let { it.updatedAtEpochMillis < file.updatedAtEpochMillis } ?: true }
+        dao.restoreRates(newer.map { CurrencyRateEntity(it.currency, it.rateUnscaled, it.rateScale, it.updatedAtEpochMillis, it.home) })
     }
 
     private suspend fun exportPlay(dao: PlayDao) = BackupPlay(
@@ -169,6 +199,7 @@ class RoomLedgerArchive(
         goals = dao.allGoals().map { BackupGoal(it.id, it.name, it.targetMinor, it.currency, it.startDate, it.createdAtEpochMillis, it.archivedAtEpochMillis, it.savingsAccount, it.categoryId) },
         goalDays = dao.allGoalDays().map { BackupGoalDay(it.goalId, it.date, it.usualMinor, it.atEpochMillis) },
         deposits = dao.allDeposits().map { BackupDeposit(it.id, it.goalId, it.amountMinor, it.date, it.atEpochMillis, it.source, it.account) },
+        seenAccounts = dao.allSeenAccounts().map { BackupSeenAccount(it.mask, it.holder, it.seenCount, it.lastSeenEpochMillis) },
     )
 
     private suspend fun restorePlay(dao: PlayDao, play: BackupPlay) = dao.restore(
@@ -181,6 +212,7 @@ class RoomLedgerArchive(
         goals = play.goals.map { PlayGoalEntity(it.id, it.name, it.targetMinor, it.currency, it.startDate, it.createdAtEpochMillis, it.archivedAtEpochMillis, it.savingsAccount, it.categoryId) },
         goalDays = play.goalDays.map { PlayGoalDayEntity(it.goalId, it.date, it.usualMinor, it.atEpochMillis) },
         deposits = play.deposits.map { PlayGoalDepositEntity(it.id, it.goalId, it.amountMinor, it.date, it.atEpochMillis, it.source, it.account) },
+        seenAccounts = play.seenAccounts.map { SeenAccountEntity(it.mask, it.holder, it.seenCount, it.lastSeenEpochMillis) },
     )
 
     /** #46: amounts in other money cannot join a ledger with rows; only an empty one can change home. */

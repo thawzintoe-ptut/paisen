@@ -31,6 +31,8 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":composeApp")
 include(":androidApp")
+// #207: the assistant's model as a Play AI pack. The folder name is the pack name.
+include(":assistant_model")
 
 include(":data")
 include(":domain")

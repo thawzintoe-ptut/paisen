@@ -31,6 +31,7 @@ import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.AmountEntry
+import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
@@ -279,7 +280,7 @@ class GoalJarViewModel(
                     // The same milestone a saving from Add gives when it fills the jar.
                     if (fills) {
                         haptics?.milestone()
-                        toasts?.show(ToastMessage(AppText.copy.add.jarFull(jar.goal.name), tone = ToastTone.Milestone))
+                        toasts?.show(ToastMessage(AppText.copy.add.jarFull(jar.goal.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(jar.goal.name, jar.goal.target)))
                     }
                 }
                 .onFailure { failed() }

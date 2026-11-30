@@ -168,6 +168,9 @@ class AppSettings(private val store: AppSettingsStore) {
     /** #83: the switches are written whole, as [setWeeklyTarget] writes its target. */
     fun setPlay(play: PlayChoices) = update { it.copy(play = play) }
 
+    /** Backup format 9: a restore writes the file's choices in one go. */
+    fun restore(change: (AppChoices) -> AppChoices) = update(change)
+
     fun setSlipOwner(name: String?) = update { it.copy(slipOwner = SlipOwner(name = name?.trim()?.takeIf(String::isNotEmpty))) }
 
     /**

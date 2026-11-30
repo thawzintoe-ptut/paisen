@@ -15,9 +15,18 @@ import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
+import com.ptut.expense.domain.play.FakePlayBook
+import com.ptut.expense.domain.play.ObservePlayOnUseCase
+import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
+import com.ptut.expense.domain.play.PlayGate
+import com.ptut.expense.domain.play.StampKind
+import com.ptut.expense.domain.settings.AppChoices
+import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
+import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.QueuedSlipEntry
+import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.importer.FakeSlipSource
 import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
@@ -31,10 +40,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -158,6 +170,30 @@ class ReviewViewModelTest : ViewModelTest() {
         }
     }
 
+    @Test
+    fun `a clear tray shows the run and the stamp it earned`() = runTest {
+        val book = FakePlayBook()
+        book.markCleared(LocalDate(2026, 8, 14), atEpochMillis = 1L, stamp = StampKind.Friday)
+        val viewModel = viewModel(queued = emptyList(), play = book)
+
+        viewModel.uiState.test {
+            val state = awaitItem().takeIf { it.run != null } ?: awaitItem()
+
+            val run = assertNotNull(state.run)
+            assertEquals("Friday:2026-08-14", run.stampId)
+            assertEquals("Tray clear today. A stamp is waiting.", run.nextLine)
+        }
+    }
+
+    @Test
+    fun `play left unbound draws no run card`() = runTest {
+        val viewModel = viewModel(queued = emptyList())
+
+        viewModel.uiState.test {
+            assertNull(awaitItem().run)
+        }
+    }
+
     // FR-8
 
     @Test
@@ -179,6 +215,7 @@ class ReviewViewModelTest : ViewModelTest() {
         source: FakeSlipSource = FakeSlipSource(),
         store: InMemoryImportStore = InMemoryImportStore(),
         filed: List<Transaction> = emptyList(),
+        play: FakePlayBook? = null,
     ): ReviewViewModel {
         val ledger = FakeLedger(queued, filed)
         val discards = SlipDiscards(SlipImporter(source, FakeSlipTextReader(), store), ToastMessages(), CoroutineScope(Dispatchers.Main)) { Duration.ZERO }
@@ -186,10 +223,22 @@ class ReviewViewModelTest : ViewModelTest() {
             observeQueuedSlips = ObserveQueuedSlipsUseCase(ledger, discards.pending),
             observeTransactions = ObserveTransactionsUseCase(ledger),
             discardSlip = DiscardSlipWithUndoUseCase(discards),
-            clock = object : Clock {
-                override fun now(): Instant = this@ReviewViewModelTest.now
+            clock = fixedClock,
+            observeTodayPlay = play?.let { book ->
+                ObserveTodayPlayUseCase(
+                    playOn = ObservePlayOnUseCase(ObserveAppChoicesUseCase(appSettings(AppChoices())), PlayGate(flagOn = true, debug = true)),
+                    book = book,
+                    homeToday = GetHomeTodayUseCase(fixedClock),
+                    transactions = ObserveTransactionsUseCase(ledger),
+                    clock = fixedClock,
+                    work = Dispatchers.Unconfined,
+                )
             },
         )
+    }
+
+    private val fixedClock = object : Clock {
+        override fun now(): Instant = this@ReviewViewModelTest.now
     }
 
     private fun slip(

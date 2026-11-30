@@ -51,6 +51,10 @@ internal class PlayTables : PlayDao() {
 
     override suspend fun restoreDeposits(rows: List<PlayGoalDepositEntity>) = depositRows.update { held -> held + rows.filterNot { it.id in held }.associateBy { it.id } }
 
+    override suspend fun allSeenAccounts(): List<SeenAccountEntity> = seenRows.value.values.toList()
+
+    override suspend fun restoreSeenAccounts(rows: List<SeenAccountEntity>) = seenRows.update { held -> held + rows.filterNot { it.mask in held }.associateBy { it.mask } }
+
     override fun observeDays(): Flow<List<PlayDayEntity>> = dayRows.map { it.values.sortedBy(PlayDayEntity::date) }
 
     override fun observeWeeks(): Flow<List<PlayWeekEntity>> = weekRows.map { it.values.sortedBy(PlayWeekEntity::monday) }

@@ -1,5 +1,7 @@
 package com.ptut.expense.domain.backup
 
+import com.ptut.expense.locale.Language
+
 /**
  * What an import did, so the toast can say it. The two counts are separate on purpose: importing
  * a file the ledger already holds is a success that adds nothing, and reporting it as "0 added"
@@ -11,6 +13,8 @@ data class MergeReport(
     val groupsAdded: Int = 0,
     /** #215: rows added without the category the file named, because this phone has no such category. */
     val lostCategory: Int = 0,
+    /** Format 9: the file's language, saved for the next launch. The screen that restored puts it on. */
+    val language: Language? = null,
 )
 
 /** Why a file was refused, worded by the screen that shows it. */

@@ -18,6 +18,8 @@ data class BackupPlay(
     val goalDays: List<BackupGoalDay> = emptyList(),
     /** Format 7 (J02): money that went into a jar. Absent in formats 5 and 6. */
     val deposits: List<BackupDeposit> = emptyList(),
+    /** Format 9: the accounts a jar's money went to. Absent before. */
+    val seenAccounts: List<BackupSeenAccount> = emptyList(),
 )
 
 @Serializable

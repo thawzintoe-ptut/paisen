@@ -27,12 +27,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
@@ -76,6 +80,7 @@ fun CategoriesView(
                 modifier = Modifier.padding(start = Spacing.md, end = Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall, modifier = Modifier.padding(end = Spacing.xs))
                 Text(
                     text = text.intro,
                     style = MaterialTheme.typography.bodyMedium,

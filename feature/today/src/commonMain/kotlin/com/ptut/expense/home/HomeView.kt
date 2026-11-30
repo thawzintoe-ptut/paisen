@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -46,7 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.LocalReduceMotion
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.PulseDot
@@ -56,6 +60,7 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
@@ -70,6 +75,7 @@ import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.noteCopy
 import com.ptut.expense.ui.categoryAnd
 import com.ptut.expense.ui.categoryAndProvenance
+import com.ptut.expense.ui.play.PlayRunCard
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHeroCard
 import com.ptut.expense.ui.sky.SkyHeroLine
@@ -230,7 +236,18 @@ private fun LoadedHome(
                 }
                 // #128: the day's figure, its comparison, the week and the category line in one hero card.
                 SkyHeroCard(modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) {
-                    PeriodAmount(state = state, empty = empty)
+                    // Money sits in the corner, over nothing: the label's row ends well before it.
+                    Box(Modifier.fillMaxWidth()) {
+                        PeriodAmount(state = state, empty = empty)
+                        if (ptutCrewOn) {
+                            MoneyCrew(
+                                kind = CrewKind.Money,
+                                mood = todayMood(empty = empty, over = state.compared?.over == true),
+                                width = SkySizes.crewHero,
+                                modifier = Modifier.align(Alignment.TopEnd),
+                            )
+                        }
+                    }
                     state.weekBars?.let { bars -> SkyWeekBars(bars.days, bars.spoken) }
                     if (state.topCategories.isNotEmpty()) {
                         CategoryTotalsLine(state.topCategories, onOpenReports = {
@@ -616,6 +633,13 @@ private fun PeriodAmount(state: HomeUiState.Success, empty: Boolean, modifier: M
     }
 }
 
+/** Money's mood on Today: asleep on a day with nothing spent, worried on one above the usual. */
+private fun todayMood(empty: Boolean, over: Boolean): CrewMood = when {
+    empty -> CrewMood.Sleep
+    over -> CrewMood.Worry
+    else -> CrewMood.Idle
+}
+
 /** The card's softer ink, for the satang, an empty day and the income line (V2 board 03: 70%). */
 private const val HERO_SOFT = 0.7f
 
@@ -677,8 +701,9 @@ private fun NotRightLink(card: WeeklyCardUiModel, onOpenWeek: (WeeklyCardUiModel
         textDecoration = TextDecoration.Underline,
         modifier = Modifier
             .padding(horizontal = Spacing.md)
-            .padding(top = Spacing.xs)
-            .tappable(PtutRadii.r12, Role.Button) { asking = true },
+            .tappable(PtutRadii.r12, Role.Button) { asking = true }
+            .heightIn(min = Sizes.minTouchTarget)
+            .wrapContentHeight(),
     )
     if (asking) {
         NoteNotRightSheet(

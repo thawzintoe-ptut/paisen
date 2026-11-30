@@ -6,6 +6,7 @@ import com.ptut.expense.data.local.dao.LedgerMergeDao
 import com.ptut.expense.data.local.dao.TransactionDao
 import com.ptut.expense.data.local.entity.CategoryEntity
 import com.ptut.expense.data.local.entity.RuleEntity
+import com.ptut.expense.data.local.entity.SeenAccountEntity
 import com.ptut.expense.data.local.entity.SubCategoryEntity
 import com.ptut.expense.data.local.entity.TransactionEntity
 import com.ptut.expense.data.repository.PlayTables
@@ -14,6 +15,7 @@ import com.ptut.expense.data.repository.RoomPlayBook
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeChoice
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.backup.BackupProblem
 import com.ptut.expense.domain.backup.BackupUnreadable
 import com.ptut.expense.domain.backup.LedgerBackup
@@ -21,18 +23,31 @@ import com.ptut.expense.domain.home.FakeHomeBook
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.play.GoalDay
 import com.ptut.expense.domain.play.StampKind
+import com.ptut.expense.domain.settings.AppChoices
+import com.ptut.expense.domain.settings.AppSettings
+import com.ptut.expense.domain.settings.FakeAppSettingsStore
+import com.ptut.expense.domain.settings.PlayChoices
+import com.ptut.expense.domain.slip.SlipOwner
+import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.Language
+import com.ptut.expense.locale.LanguageStore
+import com.ptut.expense.locale.NoteTone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class RoomLedgerArchiveTest {
+
+    @AfterTest
+    fun backToEnglish() = AppText.use(Language.English)
 
     private val satangExact = row(id = "t1", amountMinor = 2_825, reference = "0142K9")
     private val byHand = row(id = "t2", amountMinor = 7_000, reference = null, source = "Manual")
@@ -217,6 +232,87 @@ class RoomLedgerArchiveTest {
     }
 
     @Test
+    fun `a jar's accounts survive export and import and the phone's own count stays`() = runTest {
+        val held = PlayTables()
+        held.seenRows.value = mapOf(
+            "x1234" to SeenAccountEntity("x1234", "THAW Z", seenCount = 3, lastSeenEpochMillis = 10),
+            "x9876" to SeenAccountEntity("x9876", "THAW Z", seenCount = 1, lastSeenEpochMillis = 11),
+        )
+        val file = archive(play = held).export()
+        val phone = PlayTables()
+        phone.seenRows.value = mapOf("x1234" to SeenAccountEntity("x1234", "THAW Z", seenCount = 5, lastSeenEpochMillis = 20))
+
+        archive(play = phone).restore(file)
+
+        assertEquals(5, phone.seenRows.value.getValue("x1234").seenCount)
+        assertEquals(held.seenRows.value["x9876"], phone.seenRows.value["x9876"])
+    }
+
+    @Test
+    fun `a restore replaces this phone's settings with the file's and keeps the lock and usage id`() = runTest {
+        val written = AppChoices(
+            moodByTimeOfDay = false,
+            weeklyCheckIn = false,
+            weeklyTarget = WeeklyTarget("food", Satang(150_000)),
+            slipOwner = SlipOwner(name = "MR. THAW Z"),
+            noteTone = NoteTone.Playful,
+            play = PlayChoices(on = true, guess = false, seenTips = setOf("jar", "stamps"), welcomedOn = "2026-11-01"),
+        )
+        val file = archive(settings = AppSettings(FakeAppSettingsStore(written)), language = HeldLanguage(Language.Burmese)).export()
+        val phone = AppSettings(FakeAppSettingsStore(AppChoices(appLock = true, usageId = "phone-id")))
+        val language = HeldLanguage(null)
+
+        val report = archive(settings = phone, language = language).restore(file)
+
+        assertEquals(written.copy(appLock = true, usageId = "phone-id"), phone.choices.value)
+        assertEquals(Language.Burmese, language.held)
+        // Saved, and handed back for the screen to put on: the archive never switches the app itself.
+        assertEquals(Language.Burmese, report.language)
+        assertEquals(Language.English, AppText.language.value)
+    }
+
+    @Test
+    fun `a restore keeps this phone's usage opt-out and the slip name it learned`() = runTest {
+        val file = archive(settings = AppSettings(FakeAppSettingsStore(AppChoices(shareUsage = true)))).export()
+        val phone = AppSettings(FakeAppSettingsStore(AppChoices(shareUsage = false, slipOwner = SlipOwner(name = "MR. THAW Z"))))
+
+        archive(settings = phone).restore(file)
+
+        assertEquals(false, phone.choices.value.shareUsage)
+        assertEquals("MR. THAW Z", phone.choices.value.slipOwner.name)
+    }
+
+    @Test
+    fun `the preview says when a file carries settings`() = runTest {
+        val withSettings = archive(settings = AppSettings(FakeAppSettingsStore())).export()
+        val without = archive(holding = listOf(satangExact)).export()
+
+        assertTrue(archive().preview(withSettings).hasSettings)
+        assertEquals(false, archive().preview(without).hasSettings)
+    }
+
+    @Test
+    fun `a weekly target on a category this phone does not hold is dropped`() = runTest {
+        val file = archive(settings = AppSettings(FakeAppSettingsStore(AppChoices(weeklyTarget = WeeklyTarget("pets", Satang(90_000)))))).export()
+        val phone = AppSettings(FakeAppSettingsStore(AppChoices(weeklyTarget = WeeklyTarget("food", Satang(50_000)))))
+
+        archive(settings = phone).restore(file)
+
+        assertEquals(null, phone.choices.value.weeklyTarget)
+    }
+
+    @Test
+    fun `a file from before settings leaves this phone's settings alone`() = runTest {
+        val file = archive(holding = listOf(satangExact)).export()
+        val choices = AppChoices(moodByTimeOfDay = false, noteTone = NoteTone.Playful)
+        val phone = AppSettings(FakeAppSettingsStore(choices))
+
+        archive(settings = phone).restore(file)
+
+        assertEquals(choices, phone.choices.value)
+    }
+
+    @Test
     fun `a day the phone marked before the import keeps its mark and takes the file's answer`() = runTest {
         val monday = LocalDate(2026, 11, 23)
         val held = PlayTables()
@@ -377,6 +473,8 @@ class RoomLedgerArchiveTest {
         catalog: FakeCatalog? = null,
         homeBook: FakeHomeBook? = null,
         play: PlayTables? = null,
+        settings: AppSettings? = null,
+        language: LanguageStore? = null,
     ) = RoomLedgerArchive(
         transactionDao = TransactionsOnDisk(holding) { mapOf("coffee" to "food") + catalog?.parents().orEmpty() },
         categoryDao = SeededCategories(setOf("food", "transport")),
@@ -384,7 +482,17 @@ class RoomLedgerArchiveTest {
         catalogDao = catalog,
         homeBook = homeBook,
         playDao = play,
+        settings = settings,
+        languages = language,
     )
+
+    private class HeldLanguage(var held: Language?) : LanguageStore {
+        override fun read(): Language? = held
+
+        override fun write(language: Language) {
+            held = language
+        }
+    }
 
     private fun row(
         id: String,

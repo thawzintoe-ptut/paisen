@@ -6,27 +6,11 @@ import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatCompactParts
 import com.ptut.expense.domain.longName
-import com.ptut.expense.domain.play.DayMark
 import com.ptut.expense.domain.play.PERCENT
 import com.ptut.expense.domain.play.TodayPlay
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.inAppLanguage
 import kotlinx.datetime.LocalDate
-
-/** One day on the run card's week: its letter, how it reads, and what a screen reader says. */
-data class DayDotUiModel(val letter: String, val mark: DayMark, val label: String, val waiting: Int?)
-
-/** #85: Main's run card. [stampId] is today's face-down stamp, which the card turns over. */
-data class PlayStripUiModel(
-    val eyebrow: String,
-    val runTitle: String,
-    val freezes: String?,
-    val dots: List<DayDotUiModel>,
-    val nextLine: String,
-    val stampsLabel: String,
-    val stampId: String?,
-    val turnLabel: String,
-)
 
 /** #87: the ink Play card on Today; the whole card opens today's question. */
 data class PlayQuestionCardUiModel(val eyebrow: String, val title: String, val action: String)
@@ -128,42 +112,4 @@ internal fun TodayPlay.coachCard(today: LocalDate, categories: List<Category>): 
     val weekday = line.weekday.longName()
     val said = if (line.difference > Satang.Zero) text.more(name, amount, weekday) else text.less(name, amount, weekday)
     return CoachLineUiModel(said, text.disc, text.label(said), line.categoryId, today.toString(), today.toString())
-}
-
-/** Null with the run switched off, so Today draws no card at all. */
-internal fun TodayPlay.strip(queued: Int): PlayStripUiModel? {
-    val run = run ?: return null
-    val text = AppText.copy.play.run
-    val weekdays = AppText.copy.calendar.weekdays
-    val dots = run.week.mapIndexed { index, mark ->
-        val day = weekdays[index]
-        DayDotUiModel(
-            letter = text.weekLetters[index],
-            mark = mark,
-            label = when (mark) {
-                DayMark.Cleared -> text.dayCleared(day)
-                DayMark.Frozen -> text.dayFrozen(day)
-                DayMark.Missed -> text.dayMissed(day)
-                DayMark.Today -> text.dayToday(day, queued)
-                DayMark.Ahead -> text.dayAhead(day)
-            },
-            waiting = queued.takeIf { mark == DayMark.Today && it > 0 },
-        )
-    }
-    val next = when {
-        run.todayCleared && stampWaiting != null -> text.clearToday
-        run.todayCleared -> text.keptToday
-        queued > 0 -> text.next(queued, run.length + 1)
-        else -> text.startLine
-    }
-    return PlayStripUiModel(
-        eyebrow = text.eyebrow,
-        runTitle = text.days(run.length),
-        freezes = run.freezes.takeIf { it > 0 }?.let(text.freezes),
-        dots = dots,
-        nextLine = next,
-        stampsLabel = text.stamps,
-        stampId = stampWaiting,
-        turnLabel = text.turnStamp,
-    )
 }

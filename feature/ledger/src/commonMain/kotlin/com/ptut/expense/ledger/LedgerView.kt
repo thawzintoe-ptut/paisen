@@ -48,10 +48,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import com.ptut.expense.design.CrewArt
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.LedgerFilter
 import com.ptut.expense.locale.LocalCopy
@@ -201,6 +206,7 @@ private fun LoadedLedger(
                         body = if (state.ledgerIsEmpty) text.emptyBody else text.noMatchBody,
                         status = if (state.ledgerIsEmpty) text.emptyStatus else text.hiddenByFilter(state.hiddenByFilter),
                         statusIcon = if (state.ledgerIsEmpty) PtutIcon.Sync.image else PtutIcon.FilterAltOff.image,
+                        illustration = if (ptutCrewOn && !state.ledgerIsEmpty) ({ CrewArt(CrewKind.Money, CrewMood.Surprise) }) else null,
                         // Only where there is something to clear: on an empty ledger it would do nothing.
                         cta = text.clearFilters.takeUnless { state.ledgerIsEmpty },
                         onCta = {

@@ -49,6 +49,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
@@ -57,6 +60,7 @@ import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
@@ -222,7 +226,19 @@ data class JarSheetActions(
 @Composable
 private fun JarHero(jar: GoalJarUiState.Jar) {
     Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md), horizontalAlignment = Alignment.CenterHorizontally) {
-        GoalJarFill(jar.fraction, jar.label, Modifier.padding(top = Spacing.xs).jarGlow())
+        if (ptutCrewOn) {
+            // V2 C03: the jar is Jar of the money crew, as full as the saving is, cheering once it is full.
+            MoneyCrew(
+                kind = CrewKind.Jar,
+                mood = if (jar.fraction >= 1f) CrewMood.Cheer else CrewMood.Idle,
+                width = PlaySizes.jarWidth,
+                modifier = Modifier.padding(top = Spacing.xs).jarGlow(),
+                level = jar.fraction,
+                contentDescription = jar.label,
+            )
+        } else {
+            GoalJarFill(jar.fraction, jar.label, Modifier.padding(top = Spacing.xs).jarGlow())
+        }
         Text(jar.percent, style = MaterialTheme.ptutType.hero, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.s12))
         Text(jar.savedOf, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
     }

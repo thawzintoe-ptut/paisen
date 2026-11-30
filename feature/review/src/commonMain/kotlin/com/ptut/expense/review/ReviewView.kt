@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,11 +30,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.CrewArt
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.ReviewReason
@@ -42,6 +49,7 @@ import com.ptut.expense.locale.SlipsCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.ui.DisplayAmount
 import com.ptut.expense.ui.SlipPicture
+import com.ptut.expense.ui.play.PlayRunCard
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyEmptyState
@@ -63,6 +71,8 @@ fun ReviewView(
     state: ReviewUiState,
     onOpenSlip: (String) -> Unit,
     onDiscard: (String) -> Unit,
+    onOpenStamps: () -> Unit,
+    onTurnStamp: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -70,24 +80,45 @@ fun ReviewView(
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         SkyTopBar(title = text.reviewTitle, onBack = onBack)
         if (state.slips.isEmpty()) {
-            SkyEmptyState(
-                headline = text.reviewEmptyHeadline,
-                body = text.reviewEmptyBody,
-                status = text.reviewEmptyStatus(state.filedAutomatically),
-                statusIcon = PtutIcon.Bolt.image,
-                modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
-            )
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                SkyEmptyState(
+                    headline = text.reviewEmptyHeadline,
+                    body = text.reviewEmptyBody,
+                    status = text.reviewEmptyStatus(state.filedAutomatically),
+                    statusIcon = PtutIcon.Bolt.image,
+                    illustration = if (ptutCrewOn) ({ CrewArt(CrewKind.Slip, CrewMood.Cheer) }) else null,
+                    modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
+                )
+                // V2 C05: a clear tray is what keeps the run, so the run and its stamp show here too.
+                state.run?.let { run ->
+                    PlayRunCard(
+                        strip = run,
+                        onOpenStamps = onOpenStamps,
+                        onTurnStamp = onTurnStamp,
+                        modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md),
+                    )
+                }
+                Box(Modifier.height(SkySizes.pillClearance))
+            }
             return@Column
         }
 
         LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             item {
                 Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.sm, bottom = Spacing.xs)) {
-                    Text(
-                        text = text.reviewHeadline(state.slips.size),
-                        style = MaterialTheme.ptutType.pageTitle,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = text.reviewHeadline(state.slips.size),
+                            style = MaterialTheme.ptutType.pageTitle,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                        )
+                        // V2 C22: the slips wait in a line, and the one at the front steps forward.
+                        if (ptutCrewOn) {
+                            MoneyCrew(kind = CrewKind.Slip, mood = CrewMood.Walk, width = SkySizes.crewBeside)
+                            MoneyCrew(kind = CrewKind.Slip, mood = CrewMood.Idle, width = SkySizes.crewSmall)
+                        }
+                    }
                     Text(
                         text = text.reviewNotCounted,
                         style = MaterialTheme.typography.bodyLarge,

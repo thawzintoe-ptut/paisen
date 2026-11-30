@@ -434,6 +434,10 @@ internal class FakeSharedDao : SharedDao {
     override suspend fun rate(currency: String, home: String): CurrencyRateEntity? = error("unused")
 
     override suspend fun upsertRate(rate: CurrencyRateEntity) = error("unused")
+
+    override suspend fun allRates(): List<CurrencyRateEntity> = error("unused")
+
+    override suspend fun restoreRates(rows: List<CurrencyRateEntity>) = error("unused")
 }
 
 /** The snapshot the status line reads, built from [dao] each time it is asked. */

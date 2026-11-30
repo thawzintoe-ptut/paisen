@@ -12,6 +12,8 @@ import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.LedgerSpan
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.metaLine
+import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
+import com.ptut.expense.domain.play.TodayPlay
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.formatMinor
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
@@ -21,10 +23,11 @@ import com.ptut.expense.domain.slip.shownShop
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.DisplayAmount
 import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.play.strip
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -50,12 +53,15 @@ class ReviewViewModel(
     /** #114: a haptic on every save and delete, played by the shell. */
     private val haptics: Haptics = Haptics(),
     private val soonestExpiry: GetSoonestEvidenceExpiryUseCase = GetSoonestEvidenceExpiryUseCase(clock),
+    /** V2 C05: the run, for the card under an empty tray. None where nothing binds it. */
+    observeTodayPlay: ObserveTodayPlayUseCase? = null,
 ) : ViewModel() {
 
     val uiState: StateFlow<ReviewUiState> = combine(
         observeQueuedSlips(),
         observeTransactions(LedgerSpan.Recent),
-    ) { slips, snapshot -> slips.toUiState(snapshot.filedRows()) }
+        observeTodayPlay?.invoke() ?: flowOf(TodayPlay.Off),
+    ) { slips, snapshot, play -> slips.toUiState(snapshot.filedRows()).copy(run = play.run?.strip(play.stampWaiting, slips.size)) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS),

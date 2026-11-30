@@ -43,10 +43,7 @@ sealed interface ModelState {
     data class Failed(val reason: String) : ModelState
 }
 
-/**
- * Both platforms until the model pack ships: neither build carries the pack or LiteRT-LM yet
- * (#207 and #208 are blocked on #205's eval numbers).
- */
+/** No model at all: the graph tests' stand-in, where nothing may load a native library. */
 class UnavailableLanguageModel : LanguageModelPort {
     private val notOffered = MutableStateFlow<ModelState>(ModelState.NotOffered)
     override val state: StateFlow<ModelState> = notOffered.asStateFlow()

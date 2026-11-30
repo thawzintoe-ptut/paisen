@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -27,10 +28,15 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.platform.share.encodePngOffMain
 import com.ptut.expense.platform.share.rememberShareSheet
@@ -113,7 +119,10 @@ private fun StoryCardFace(card: StoryCardUiModel, showAmount: Boolean, modifier:
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         // p03: the title first, then its figure big, then the line under it.
-        Text(if (showAmount) card.title else card.hiddenTitle, style = MaterialTheme.typography.titleLarge, color = colors.heroOn)
+        Row(verticalAlignment = Alignment.Top) {
+            Text(if (showAmount) card.title else card.hiddenTitle, style = MaterialTheme.typography.titleLarge, color = colors.heroOn, modifier = Modifier.weight(1f))
+            if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+        }
         card.figure?.let { figure ->
             Text(
                 text = if (showAmount) figure else hidden,

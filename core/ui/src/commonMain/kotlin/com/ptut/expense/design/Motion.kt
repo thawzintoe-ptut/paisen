@@ -147,6 +147,13 @@ data class PtutMotion(
     val slipFlight: Duration = 3_200.milliseconds,
     val sharedSplit: Duration = 3_600.milliseconds,
 
+    // ---- the money crew: one loop per mood, each under 5s like the drawings above ----------
+    val crewIdle: Duration = 4_800.milliseconds,
+    val crewWalk: Duration = 960.milliseconds,
+    val crewCheer: Duration = 3_600.milliseconds,
+    val crewSleep: Duration = 3_600.milliseconds,
+    val crewWorry: Duration = 2_400.milliseconds,
+
     // ---- #84 · play (Design V3 play.css) ----------------------------------------------------
     /** A stamp pressed onto the page, 1.35× to 1×, after the card under it has turned. */
     val stampPress: Duration = 500.milliseconds,

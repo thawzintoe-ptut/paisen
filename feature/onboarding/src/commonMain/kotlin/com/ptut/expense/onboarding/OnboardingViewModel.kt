@@ -312,6 +312,8 @@ class OnboardingViewModel(
                 if (firstRunHome != Home.choice.value) commitHome()
                 merge()
             } ?: return@whileRestoring
+            // Put on without the Settings return a pick in Settings asks for: first run ends on Today.
+            merged.language?.let(AppText::use)
             toasts?.show(ToastMessage(merged.phrase()))
             onboarding.finish()
         }

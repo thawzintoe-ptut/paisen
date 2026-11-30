@@ -17,5 +17,9 @@ kotlin {
             implementation(projects.core.locale)
             implementation(projects.core.platform)
         }
+        androidMain.dependencies {
+            implementation(libs.litertlm.android)
+            implementation(libs.play.ai.delivery)
+        }
     }
 }

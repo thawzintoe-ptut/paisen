@@ -21,11 +21,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.STAMP_TILT
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.ui.play.PlayMeter
 import com.ptut.expense.ui.play.PlayStamp
 import com.ptut.expense.ui.sky.SkyGroupTitle
@@ -74,7 +79,11 @@ private fun NoSpendCalendar(state: StampBookUiState, modifier: Modifier = Modifi
         modifier = modifier.fillMaxWidth().clip(PtutRadii.r20).background(scheme.tertiaryContainer).padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.s6),
     ) {
-        Text(state.noSpendTitle, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(state.noSpendTitle, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, modifier = Modifier.weight(1f))
+            // A day with nothing spent is Money asleep.
+            if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Sleep, width = SkySizes.crewSmall)
+        }
         Text(state.noSpendLine, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
             state.weekLetters.forEach { letter ->

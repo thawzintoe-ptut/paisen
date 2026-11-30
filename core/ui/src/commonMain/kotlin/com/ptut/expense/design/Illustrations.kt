@@ -166,7 +166,7 @@ private fun artInk() = ArtInk(
 
 /** The loop's clock, or null under reduced motion, where each drawing holds its still frame. */
 @Composable
-private fun loopProgress(period: Duration): State<Float>? {
+internal fun loopProgress(period: Duration): State<Float>? {
     if (ptutReduceMotion) return null
     return rememberInfiniteTransition(label = "drawing").animateFloat(
         initialValue = 0f,

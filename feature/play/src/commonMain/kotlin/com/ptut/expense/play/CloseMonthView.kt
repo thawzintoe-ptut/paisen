@@ -19,11 +19,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.ui.play.PlayStamp
 import com.ptut.expense.ui.play.StampTone
 import com.ptut.expense.ui.sky.SkyButton
@@ -35,6 +40,13 @@ import com.ptut.expense.ui.sky.SkyListScreen
 fun CloseMonthView(uiState: CloseMonthUiState?, onNext: () -> Unit, onSeal: () -> Unit, onOpenSlips: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
     SkyListScreen(title = uiState?.title.orEmpty(), onBack = onBack, modifier = modifier) {
         uiState ?: return@SkyListScreen
+        item(key = "bank") {
+            if (ptutCrewOn) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md), horizontalArrangement = Arrangement.End) {
+                    MoneyCrew(kind = CrewKind.Bank, mood = if (uiState.sealed != null) CrewMood.Cheer else CrewMood.Idle, width = SkySizes.crewTile)
+                }
+            }
+        }
         uiState.steps.forEachIndexed { index, step ->
             item(key = step.title) {
                 CloseStepCard(

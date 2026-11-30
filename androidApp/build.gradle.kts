@@ -71,6 +71,9 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 
+    // #207: the model goes to Play in the release bundle; an APK from installDebug leaves it out.
+    assetPacks += ":assistant_model"
+
     buildTypes {
         getByName("release") {
             isMinifyEnabled = true

@@ -59,6 +59,7 @@ val recordModule: Module = module {
             retention = get<ObserveAppChoicesUseCase>().invoke().value.retention,
             haptics = get(),
             soonestExpiry = get(),
+            observeTodayPlay = get(),
         )
     }
 

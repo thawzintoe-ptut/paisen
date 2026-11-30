@@ -50,6 +50,9 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutBrandMark
 import com.ptut.expense.design.PtutIcon
@@ -58,6 +61,7 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
@@ -265,6 +269,14 @@ private fun SlipsStep(access: SlipAccess, onChooseFolder: (String) -> Unit) {
         SlipAccess.Unasked -> {
             StepTitle(text.slipsTitle)
             StepText(text.slipsText)
+            if (ptutCrewOn) {
+                Row(Modifier.padding(top = Spacing.md), verticalAlignment = Alignment.Bottom) {
+                    MoneyCrew(kind = CrewKind.Slip, mood = CrewMood.Walk, width = SkySizes.crewBeside)
+                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+                    MoneyCrew(kind = CrewKind.Jar, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+                    MoneyCrew(kind = CrewKind.Bank, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+                }
+            }
             // Android 14+ offers "Select photos" first; only Allow all lets new slips in unasked.
             SkyNoticeCard(text = text.allowAllHint, icon = PtutIcon.PhotoLibrary.image, modifier = Modifier.padding(top = Spacing.md))
         }

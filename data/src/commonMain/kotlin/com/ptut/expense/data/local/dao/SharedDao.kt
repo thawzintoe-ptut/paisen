@@ -533,6 +533,13 @@ interface SharedDao {
 
     @Upsert
     suspend fun upsertRate(rate: CurrencyRateEntity)
+
+    @Query("SELECT * FROM currency_rate")
+    suspend fun allRates(): List<CurrencyRateEntity>
+
+    /** Backup format 9: the archive passes only the rates newer than this phone's. */
+    @Upsert
+    suspend fun restoreRates(rows: List<CurrencyRateEntity>)
 }
 
 /** SQLite's default cap on bound variables in one statement. */

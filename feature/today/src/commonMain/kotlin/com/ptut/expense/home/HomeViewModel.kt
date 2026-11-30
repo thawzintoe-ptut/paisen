@@ -68,6 +68,8 @@ import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.displayName
 import com.ptut.expense.ui.metaLine
 import com.ptut.expense.ui.metaParts
+import com.ptut.expense.ui.play.PlayStripUiModel
+import com.ptut.expense.ui.play.strip
 import com.ptut.expense.ui.sky.WeekBar
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -213,8 +215,8 @@ data class ReviewCardUiModel(val title: String, val detail: String)
 /** The period's income and its signed net; [netBelowZero] is the one case that is money out. */
 data class IncomeLineUiModel(val income: String, val net: String, val netBelowZero: Boolean)
 
-/** "฿180 less than a usual Friday" and its trend glyph's name (#119). */
-data class ComparedUiModel(val line: String, val glyph: String)
+/** "฿180 less than a usual Friday" and its trend glyph's name (#119); [over] when the day is above the usual one. */
+data class ComparedUiModel(val line: String, val glyph: String, val over: Boolean = false)
 
 /** "฿12,400" and "฿800 less than your usual by this day"; [pace] is null with no whole earlier month. */
 data class MonthLineUiModel(val total: String, val pace: String?)
@@ -434,7 +436,7 @@ class HomeViewModel(
                 monthLine = home.monthPace?.asMonthLine(),
                 moodCard = if (extras.mood) getMoodRecap(home.history, now)?.asMoodCard() else null,
                 weeklyCard = weeklyCard,
-                play = extras.play.strip(queued.size),
+                play = extras.play.run?.strip(extras.play.stampWaiting, queued.size),
                 question = extras.play.questionCard(),
                 coach = coach,
                 challenge = extras.play.challengeRow(categories),
@@ -523,7 +525,7 @@ private fun List<DaySpend>.asWeekBars(today: LocalDate): WeekBarsUiModel {
     )
 }
 
-private fun UsualDay.asCompared() = ComparedUiModel(line = differencePhrase(), glyph = difference.trendGlyph())
+private fun UsualDay.asCompared() = ComparedUiModel(line = differencePhrase(), glyph = difference.trendGlyph(), over = difference > Satang.Zero)
 
 private fun MonthPace.asMonthLine(): MonthLineUiModel? =
     takeIf { spent > Satang.Zero }?.let { MonthLineUiModel(total = spent.formatCompact(), pace = pacePhrase()) }

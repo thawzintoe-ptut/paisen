@@ -18,9 +18,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 
 /** One day's bar: its share of the busiest day, and what a screen reader says. */
-data class RecapBarUiModel(val fraction: Float, val label: String)
+/** [day] is the short name under the column; [label] is what a screen reader says. */
+data class RecapBarUiModel(val fraction: Float, val label: String, val day: String = "")
 
 sealed interface TripRecapUiState {
     data object Missing : TripRecapUiState
@@ -45,6 +48,13 @@ sealed interface TripRecapUiState {
         val share: String,
         /** FR-97.4: the share card hides amounts unless Settings › Play shows them. */
         val shareAmounts: Boolean,
+        /** V2 C24: the trip's facts as label and value, in the board's order. */
+        val facts: List<Pair<String, String>> = emptyList(),
+        val keepGroup: String = "",
+        /** V2 C24: "Krabi · 4 days · 4 people", "฿1,240 a person a day", "฿19,840 in all · everyone settled". */
+        val eyebrow: String = "",
+        val headline: String = "",
+        val inAll: String = "",
     ) : TripRecapUiState
 }
 
@@ -68,7 +78,7 @@ class TripRecapViewModel(
             perPersonLabel = text.perPersonPerDay,
             line = text.recapLine(recap.days, recap.people),
             total = text.recapTotal(recap.total.format(money)),
-            bars = recap.byDay.map { (day, amount) -> RecapBarUiModel(amount.ratioTo(busiest), text.dayBar(day.weekdayAndDay(), amount.format(money))) },
+            bars = recap.byDay.map { (day, amount) -> RecapBarUiModel(amount.ratioTo(busiest), text.dayBar(day.weekdayAndDay(), amount.format(money)), day.columnName()) },
             nextTripTitle = text.nextTripTitle,
             nextTripAmount = next.estimate.format(money),
             nextTrip = text.nextTrip(next.estimate.format(money), next.perWeek.format(money), next.weeks),
@@ -77,6 +87,23 @@ class TripRecapViewModel(
             jarTarget = group.money.typedText(next.estimate.toMinorUnits()),
             share = text.share,
             shareAmounts = amounts,
+            facts = listOfNotNull(
+                recap.biggest?.let { text.mostSpentOn to text.mostSpentValue(it.description, it.satang.format(money)) },
+                recap.meals.takeIf { it > 0 }?.let { text.mealsTogether to it.toString() },
+                text.settledUp to (recap.settledAfterDays?.let(text.settledAfter) ?: text.settledNotYet),
+            ),
+            keepGroup = text.keepGroup,
+            eyebrow = text.recapEyebrow(group.name, recap.days, recap.people),
+            headline = text.recapHeadline(recap.perPersonPerDay.format(money)),
+            inAll = text.recapInAll(recap.total.format(money), recap.settledAfterDays != null),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), TripRecapUiState.Missing)
+}
+
+/** The day under its column: the short weekday, or the run card's letter where a language has no short form. */
+private fun LocalDate.columnName(): String {
+    val index = dayOfWeek.isoDayNumber - 1
+    val calendar = AppText.copy.calendar
+    val short = calendar.weekdaysShort[index]
+    return if (short == calendar.weekdays[index]) AppText.copy.play.run.weekLetters[index] else short
 }

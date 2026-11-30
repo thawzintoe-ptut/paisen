@@ -64,6 +64,14 @@
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.PtutExpense">
 
+        <!-- #207: LiteRT-LM may use the GPU where the phone has these; the app runs without them. -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

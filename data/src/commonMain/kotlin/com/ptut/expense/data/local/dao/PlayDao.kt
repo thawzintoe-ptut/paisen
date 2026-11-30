@@ -187,6 +187,12 @@ abstract class PlayDao {
     @Query("SELECT * FROM play_goal_deposit")
     abstract suspend fun allDeposits(): List<PlayGoalDepositEntity>
 
+    @Query("SELECT * FROM seen_account")
+    abstract suspend fun allSeenAccounts(): List<SeenAccountEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun restoreSeenAccounts(rows: List<SeenAccountEntity>)
+
     @Upsert
     protected abstract suspend fun restoreDays(rows: List<PlayDayEntity>)
 
@@ -222,6 +228,7 @@ abstract class PlayDao {
         goals: List<PlayGoalEntity>,
         goalDays: List<PlayGoalDayEntity> = emptyList(),
         deposits: List<PlayGoalDepositEntity> = emptyList(),
+        seenAccounts: List<SeenAccountEntity> = emptyList(),
     ) {
         val haveDays = allDays().associateBy { it.date }
         restoreDays(days.map { row -> haveDays[row.date]?.filledFrom(row) ?: row })
@@ -233,6 +240,7 @@ abstract class PlayDao {
         restoreGoals(goals)
         restoreGoalDays(goalDays)
         restoreDeposits(deposits)
+        restoreSeenAccounts(seenAccounts)
     }
 }
 

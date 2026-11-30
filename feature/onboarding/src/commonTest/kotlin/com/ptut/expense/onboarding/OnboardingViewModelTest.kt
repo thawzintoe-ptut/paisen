@@ -24,6 +24,7 @@ import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
 import kotlinx.coroutines.test.runCurrent
@@ -113,6 +114,23 @@ class OnboardingViewModelTest : ViewModelTest() {
         assertEquals(bahtInYangon, archive.homeAtRestore)
     }
 
+    @Test
+    fun `a restore in another language puts it on and first run still ends on Today`() = runTest {
+        val viewModel = OnboardingViewModel(onboarding, photoAccess, restoreSteps = RestoreDriver(FakeArchive(language = Language.Burmese)), files = FakeFiles())
+
+        try {
+            viewModel.restore()
+            runCurrent()
+            viewModel.confirmRestore()
+            runCurrent()
+
+            assertEquals(Language.Burmese, AppText.language.value)
+            assertEquals(false, AppText.reopenSettings)
+        } finally {
+            AppText.use(Language.English)
+        }
+    }
+
     /** The platform's own text is English and says nothing the reader can act on. */
     @Test
     fun `a restore that fails shows the copy and not the exception text`() = runTest {
@@ -163,7 +181,7 @@ class OnboardingViewModelTest : ViewModelTest() {
         }
     }
 
-    private class FakeArchive(private val fails: Exception? = null) : LedgerArchive {
+    private class FakeArchive(private val fails: Exception? = null, private val language: Language? = null) : LedgerArchive {
         var homeAtRestore: HomeChoice? = null
 
         override suspend fun export(): String = ""
@@ -172,7 +190,7 @@ class OnboardingViewModelTest : ViewModelTest() {
 
         override suspend fun restore(json: String): MergeReport {
             homeAtRestore = Home.choice.value
-            return MergeReport(added = 1, alreadyHeld = 0)
+            return MergeReport(added = 1, alreadyHeld = 0, language = language)
         }
     }
 

@@ -28,6 +28,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GroupPlayViewModelTest : ViewModelTest() {
 
@@ -120,5 +121,9 @@ class GroupPlayViewModelTest : ViewModelTest() {
         assertEquals("1 day, 2 people", state.line)
         assertEquals("300.00", state.jarTarget)
         assertEquals(false, state.shareAmounts)
+        assertEquals("Settled up" to "On the last day", state.facts.last())
+        assertEquals("Keep group", state.keepGroup)
+        assertEquals("฿240.00 a person a day", state.headline)
+        assertTrue(state.eyebrow.endsWith(" · 1 day · 2 people"), state.eyebrow)
     }
 }

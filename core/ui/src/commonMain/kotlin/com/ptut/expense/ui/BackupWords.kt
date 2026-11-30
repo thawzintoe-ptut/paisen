@@ -54,6 +54,7 @@ fun BackupPreview.phrase(): String {
         groups.takeIf { it > 0 }?.let(AppText.copy.phrases.restoreGroups),
         categories.takeIf { it > 0 }?.let { text.categoryCounts(it, subCategories) },
         shopRules.takeIf { it > 0 }?.let(text.shopRuleCount),
+        text.fileSettings.takeIf { hasSettings },
     ).joinToString(" · ")
 }
 

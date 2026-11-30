@@ -122,6 +122,8 @@ class LedgerBackupViewModel(
     fun restore() = whileFree {
         // #73: a file the archive refuses gets the refused state, not a toast; it wrote nothing.
         val merged = restoring.import { merge -> Home.fromSettings { merge() } } ?: return@whileFree
+        // Format 9: the file's language rebuilds the shell, which comes back to Settings as a pick there does.
+        merged.language?.let(AppText::choose)
         val line = merged.phrase()
         lastMerge.value = line
         toasts.show(ToastMessage(line))

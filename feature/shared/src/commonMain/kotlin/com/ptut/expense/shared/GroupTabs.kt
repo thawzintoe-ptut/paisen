@@ -34,12 +34,16 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyButton
@@ -153,6 +157,8 @@ internal fun GroupHeader(
             Row(Modifier.padding(top = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 SkyButton(text.detail.settleUp, onClick = { onSettleUp(settle.fromId, settle.toId) })
                 Text(settle.line, style = MaterialTheme.typography.bodyLarge, color = on, modifier = Modifier.weight(1f))
+                // V2 C19: money still owed, so Money walks toward the settle-up.
+                if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Walk, width = SkySizes.crewSmall)
             }
         }
     }

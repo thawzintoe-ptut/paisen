@@ -225,7 +225,8 @@ class PtutAppTest {
 
         // History is pushed from Home's Purchases header since Shared took its pill slot (#33).
         onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Purchases"))
-        onNodeWithText("Purchases").performClick()
+        // The header's own click: a tap can land on the pill, which the content scrolls beneath (#155).
+        onNodeWithText("Purchases").performSemanticsAction(SemanticsActions.OnClick)
         // The Ledger has two scrollables — the day list and the filter chips — so the day list
         // is named by its axis rather than by "the one that scrolls".
         onNode(dayList()).performScrollToNode(hasText("Big C Extra"))

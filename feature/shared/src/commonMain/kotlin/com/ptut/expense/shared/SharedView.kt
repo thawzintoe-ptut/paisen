@@ -36,19 +36,27 @@ import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SharedArt
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Home
@@ -75,7 +83,6 @@ import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyPageSheet
 import com.ptut.expense.ui.sky.SkySharedKey
-import com.ptut.expense.ui.sky.SkyStatCard
 import com.ptut.expense.ui.sky.SkySubChip
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.skyArrive
@@ -249,27 +256,33 @@ private fun Balances(
                 // #48: a second money gets its own figure and line under the first, never one sum.
                 if (state.overall.isNotEmpty()) {
                     SkyHeroCard(modifier = Modifier.padding(top = Spacing.sm)) {
-                        state.overall.forEachIndexed { index, line ->
-                            SharedHero(
-                                label = line.label,
-                                amount = line.amount,
-                                tint = line.tone.ink(),
-                                labelColor = MaterialTheme.ptut.heroOn,
-                                money = line.money,
-                                modifier = if (index == 0) Modifier else Modifier.padding(top = Spacing.md),
-                            )
-                            if (line.showHalves) HalvesLine(line, modifier = Modifier.padding(top = Spacing.xs))
+                        Box(Modifier.fillMaxWidth()) {
+                            Column {
+                                state.overall.forEachIndexed { index, line ->
+                                    SharedHero(
+                                        label = line.label,
+                                        amount = line.amount,
+                                        tint = line.tone.ink(),
+                                        labelColor = MaterialTheme.ptut.heroOn,
+                                        money = line.money,
+                                        modifier = if (index == 0) Modifier else Modifier.padding(top = Spacing.md),
+                                    )
+                                    if (line.showHalves) HalvesLine(line, modifier = Modifier.padding(top = Spacing.xs))
+                                }
+                            }
+                            // V2 C18: Money in the card's corner, as on Today's hero.
+                            if (ptutCrewOn) {
+                                MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside, modifier = Modifier.align(Alignment.TopEnd))
+                            }
                         }
                     }
                 }
                 state.payNext?.let { pay ->
-                    SkyStatCard(
+                    PayNextCard(
                         title = pay.title,
                         line = pay.line,
-                        icon = PtutIcon.Payments.image,
                         onClick = { onPay(pay.groupId, pay.fromMemberId, pay.toMemberId, pay.amount) },
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
-                        filled = true,
                     )
                 }
                 // #196: one quiet line while a change waits; nothing when all is sent.
@@ -413,7 +426,7 @@ private fun NothingShared(onStartGroup: () -> Unit, onJoinCode: () -> Unit, modi
                 .aspectRatio(SkySizes.illustrationRatio)
                 .clip(PtutRadii.r28)
                 .background(MaterialTheme.ptut.barTrack),
-        ) { SharedArt() }
+        ) { if (ptutCrewOn) SharedCrew() else SharedArt() }
         Text(
             text.home.emptyTitle,
             style = MaterialTheme.ptutType.sheetTitle,
@@ -651,3 +664,47 @@ private const val SHEET_CODE = "code"
 private const val SHEET_SIGN_IN = "sign-in"
 
 private const val SHARED_LOADING_ROWS = 3
+
+/** V2 C13: two of the crew and an open seat, in the first-visit picture slot. Only the seat is not a character. */
+@Composable
+private fun SharedCrew() {
+    val seat = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewHero)
+        MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+        Box(
+            Modifier.padding(start = Spacing.xs).size(SkySizes.crewBeside).drawBehind {
+                val line = SEAT_LINE.dp.toPx()
+                drawCircle(
+                    color = seat,
+                    radius = (size.minDimension - line) / 2f,
+                    style = Stroke(width = line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(line * SEAT_DASH, line * SEAT_DASH))),
+                )
+            },
+        )
+    }
+}
+
+private const val SEAT_LINE = 2
+private const val SEAT_DASH = 3f
+
+/** Board 30: the one payment you owe, as a ruby row with a chevron. The whole card opens it. */
+@Composable
+private fun PayNextCard(title: String, line: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = MaterialTheme.ptut.onSignature
+    Row(
+        modifier = modifier
+            .clip(PtutRadii.r20)
+            .tappable(PtutRadii.r20, Role.Button, onClick = onClick)
+            .background(MaterialTheme.ptut.signature)
+            .padding(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = ink)
+        }
+        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+    }
+}

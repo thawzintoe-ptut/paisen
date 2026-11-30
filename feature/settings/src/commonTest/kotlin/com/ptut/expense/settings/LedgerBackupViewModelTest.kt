@@ -11,6 +11,7 @@ import com.ptut.expense.domain.backup.BackupProblem
 import com.ptut.expense.domain.backup.BackupUnreadable
 import com.ptut.expense.domain.backup.BuildLedgerExportUseCase
 import com.ptut.expense.domain.backup.LedgerArchive
+import com.ptut.expense.domain.backup.LedgerBackup
 import com.ptut.expense.domain.backup.MergeReport
 import com.ptut.expense.domain.backup.ObserveLedgerHoldingUseCase
 import com.ptut.expense.domain.backup.RestoreDriver
@@ -21,6 +22,7 @@ import com.ptut.expense.domain.settings.MarkExportedUseCase
 import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -146,6 +148,27 @@ class LedgerBackupViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a restore in another language switches the app and comes back to Settings`() = runTest {
+        val backup = viewModel(
+            files = RecordingFiles(reads = "a file"),
+            archive = FakeArchive(report = MergeReport(added = 1, alreadyHeld = 0, language = Language.Burmese)),
+        )
+
+        try {
+            backup.chooseFile()
+            runCurrent()
+            backup.restore()
+            runCurrent()
+
+            assertEquals(Language.Burmese, AppText.language.value)
+            assertTrue(AppText.reopenSettings)
+        } finally {
+            AppText.settingsReopened()
+            AppText.use(Language.English)
+        }
+    }
+
+    @Test
     fun `a file the ledger already held is a success rather than a zero`() = runTest {
         val backup = viewModel(
             files = RecordingFiles(reads = "a file"),
@@ -168,7 +191,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
     fun `a file from a newer version gets the refused state with its reason and no toast`() = runTest {
         val backup = viewModel(
             files = RecordingFiles(reads = "not a ledger"),
-            archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(9))),
+            archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(LedgerBackup.FORMAT + 1))),
         )
         val uiState = collected(backup)
 
@@ -185,7 +208,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
 
     @Test
     fun `choosing another file that reads clears the refusal and shows its preview`() = runTest {
-        val archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(9)))
+        val archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(LedgerBackup.FORMAT + 1)))
         val backup = viewModel(files = RecordingFiles(reads = "a file"), archive = archive)
         val uiState = collected(backup)
 
@@ -202,7 +225,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
     @Test
     fun `backing out of the picker keeps the refusal on screen`() = runTest {
         val files = RecordingFiles(reads = "not a ledger")
-        val backup = viewModel(files = files, archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(9))))
+        val backup = viewModel(files = files, archive = FakeArchive(failsWith = BackupUnreadable(BackupProblem.OtherVersion(LedgerBackup.FORMAT + 1))))
         val uiState = collected(backup)
 
         backup.chooseFile()

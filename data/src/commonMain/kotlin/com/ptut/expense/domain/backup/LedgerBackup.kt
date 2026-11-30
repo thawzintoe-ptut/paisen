@@ -35,15 +35,18 @@ data class LedgerBackup(
     val homeZone: String? = null,
     /** Format 5 (#82): play's facts on this phone. Absent in formats 1 to 4. */
     val play: BackupPlay? = null,
+    /** Format 9: the choices in Settings, and the rates typed for other money. Absent before. */
+    val settings: BackupSettings? = null,
+    val rates: List<BackupRate> = emptyList(),
 ) {
     /** The code every row without its own currency is in. */
     val homeCode: String get() = homeCurrency ?: HomeMoney.Baht.code
 
     companion object {
-        /** Format 8: Saving rows and a jar's category; an older build refuses the file by name. */
-        const val FORMAT: Int = 8
+        /** Format 9: settings, rates and seen accounts; an older build refuses the file by name. */
+        const val FORMAT: Int = 9
 
-        /** Formats 1 to 7 are format 8 with fewer fields, so all eight still import. */
+        /** Formats 1 to 8 are format 9 with fewer fields, so all nine still import. */
         val READABLE: IntRange = 1..FORMAT
 
         /**
@@ -116,6 +119,8 @@ data class BackupPreview(
     /** #46: what the file counts in, which an empty ledger takes as its own. */
     val homeCurrency: String = HomeMoney.Baht.code,
     val homeZone: String? = null,
+    /** Format 9: the file carries Settings, which a restore puts in place of this phone's. */
+    val hasSettings: Boolean = false,
 )
 
 fun LedgerBackup.preview(): BackupPreview = BackupPreview(
@@ -127,6 +132,7 @@ fun LedgerBackup.preview(): BackupPreview = BackupPreview(
     categories = categories.size,
     subCategories = subCategories.size,
     shopRules = shopRules.size,
+    hasSettings = settings != null,
 )
 
 /**

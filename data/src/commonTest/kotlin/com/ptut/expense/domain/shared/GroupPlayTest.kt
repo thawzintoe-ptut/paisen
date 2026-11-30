@@ -113,6 +113,23 @@ class GroupPlayTest {
     }
 
     @Test
+    fun `a trip recap names the biggest expense and counts shared meals and says when it was squared`() {
+        val dinner = playExpense("Dinner", "me", 60_000, day(20), "me", "aye").copy(categoryId = "food")
+        val lunch = playExpense("Lunch", "aye", 20_000, day(21), "me", "aye").copy(categoryId = "food")
+        val taxi = playExpense("Taxi", "me", 10_000, day(21), "me").copy(categoryId = "food")
+        val trip = playSnapshot(playGroup("me", "aye", endedOn = day(21)), listOf(dinner, lunch, taxi), listOf(playPayment("p1", "aye", "me", 20_000, day(23))))
+
+        val recap = trip.tripRecap("g1", BangkokTime)
+
+        assertEquals("Dinner", recap?.biggest?.description)
+        assertEquals(2, recap?.meals)
+        assertEquals(2, recap?.settledAfterDays)
+        assertNull(trip.copy(payments = emptyList()).tripRecap("g1", BangkokTime)?.settledAfterDays)
+        val alone = playSnapshot(playGroup("me", endedOn = day(21)), listOf(taxi))
+        assertEquals(0, alone.tripRecap("g1", BangkokTime)?.settledAfterDays)
+    }
+
+    @Test
     fun `the next trip rounds the share up to a hundred and spreads it over the weeks`() {
         val next = TripRecap(Satang(80_050), days = 5, people = 2, perPersonPerDay = Satang(8_005), byDay = emptyList()).nextTrip(HomeMoney.Baht, weeks = 12)
 

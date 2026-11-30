@@ -38,11 +38,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.QrPaper
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.locale.LocalCopy
@@ -90,6 +94,7 @@ fun RecordPaymentView(
             ) {
                 Person(name = state.fromName, label = state.fromLabel, isMe = state.fromIsMe)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = Spacing.sm)) {
+                    if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Walk, width = SkySizes.crewSmall)
                     Text(words.paidCaps, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     SkyHairline(Modifier.width(SkySizes.payAvatar))
                 }

@@ -22,19 +22,25 @@ import androidx.navigation.compose.rememberNavController
 import com.ptut.expense.add.AddViewModel
 import com.ptut.expense.agent.AgentInbox
 import com.ptut.expense.agent.ProposedAction
+import com.ptut.expense.design.LocalMoneyCrew
 import com.ptut.expense.design.PtutTheme
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.systemAllowsFrost
 import com.ptut.expense.di.ReleaseSwitches
 import com.ptut.expense.domain.DayPart
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.dayPartAt
+import com.ptut.expense.domain.formatParts
+import com.ptut.expense.domain.play.ObservePlayOnUseCase
+import com.ptut.expense.domain.play.PlayPart
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.slip.SlipPictures
 import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.nav.BarDestination
 import com.ptut.expense.nav.PtutNavHost
 import com.ptut.expense.nav.PtutRoute
@@ -58,10 +64,14 @@ import com.ptut.expense.shared.SignedOutElsewhereSheet
 import com.ptut.expense.sync.InviteLinks
 import com.ptut.expense.sync.SharedSync
 import com.ptut.expense.sync.push.GroupLinks
+import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.HapticEvent
 import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.JarFullMoment
+import com.ptut.expense.ui.JarFullWords
 import com.ptut.expense.ui.LocalSlipPictures
 import com.ptut.expense.ui.ToastHost
+import com.ptut.expense.ui.ToastMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.getKoin
@@ -83,7 +93,11 @@ fun PtutApp() {
         val onboarding = koinInject<Onboarding>()
         val firstRunAnswered by onboarding.isFinished.collectAsStateWithLifecycle()
 
-        CompositionLocalProvider(LocalSlipPictures provides koinInject<SlipPictures>()) {
+        // The money crew is play: one switch, read here, hides it on every screen.
+        val playOn = koinInject<ObservePlayOnUseCase>()
+        val crewOn by remember(playOn) { playOn(PlayPart.Stamps) }.collectAsStateWithLifecycle(initialValue = false)
+
+        CompositionLocalProvider(LocalSlipPictures provides koinInject<SlipPictures>(), LocalMoneyCrew provides crewOn) {
             if (firstRunAnswered) AppLockGate { LedgerShell() } else FirstRun()
         }
     }
@@ -168,6 +182,25 @@ private fun LedgerShell() {
 
     val app = koinViewModel<AppViewModel>()
     val toast by app.toast.collectAsStateWithLifecycle()
+    // A full jar gets the whole screen while the crew shows; it outlives its toast until closed.
+    val crewOn = ptutCrewOn
+    var celebrating by remember { mutableStateOf<ToastMessage?>(null) }
+    LaunchedEffect(toast, crewOn) {
+        toast?.takeIf { crewOn && it.celebration != null }?.let { celebrating = it }
+    }
+    (celebrating?.celebration as? Celebration.JarFull)?.let { won ->
+        val copy = LocalCopy.current
+        JarFullMoment(
+            jar = won.jar,
+            amount = won.target.formatParts(),
+            words = JarFullWords(headline = copy.play.extras.jarFull, done = copy.common.done, startJar = copy.play.group.startJar),
+            onDone = { celebrating = null },
+            onStartJar = {
+                celebrating = null
+                navController.navigate(PtutRoute.GoalJar()) { launchSingleTop = true }
+            },
+        )
+    }
 
     // #114: Confirm for a save, Reject for a delete. Compose plays them through the platform's
     // own haptics (View on Android, UINotificationFeedbackGenerator on iOS) and its system setting.
@@ -270,7 +303,8 @@ private fun LedgerShell() {
         // Handed to the shell, which floats it above the pill.
         toast = {
             ToastHost(
-                message = toast,
+                // The moment already says it, so its toast stays out of the way.
+                message = toast.takeUnless { it === celebrating },
                 onAction = app::runToastAction,
                 modifier = Modifier.padding(horizontal = Spacing.sm),
             )

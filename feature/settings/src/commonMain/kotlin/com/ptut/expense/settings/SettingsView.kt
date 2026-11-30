@@ -24,12 +24,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import com.ptut.expense.design.CrewKind
+import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.AppText
@@ -71,13 +75,31 @@ fun SettingsView(
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         item { SkyLargeTitle(text.title, Modifier.padding(top = Spacing.md)) }
+        // V2 C20: one still character in a card under the title, holding the privacy line; none on the rows.
+        item {
+            if (ptutCrewOn) {
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = Spacing.sm)
+                        .fillMaxWidth()
+                        .clip(PtutRadii.r20)
+                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        .padding(Spacing.sm),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+                    Text(text.footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                }
+            }
+        }
         // #101: a fix that sits behind Advanced marks the Advanced row, the first of its two taps.
         val focusBehindAdvanced = focusRow != null && uiState.advanced.any { group -> group.rows.any { it.id == focusRow } }
         settingsCards(uiState.groups, onAction, onSwitch, leading = mapOf(SettingsGroup.Account to account)) { row ->
             row.id == focusRow || (row.id == SettingsAction.Advanced && focusBehindAdvanced)
         }
         // NFR-1 as #191 narrowed it, and NFR-5, said once at the end rather than in a privacy page.
-        item { SkyIntro(text.footer, Modifier.padding(top = Spacing.xs)) }
+        item { if (!ptutCrewOn) SkyIntro(text.footer, Modifier.padding(top = Spacing.xs)) }
         footer?.let { item { it() } }
         item { Box(Modifier.height(SkySizes.pillClearance)) }
     }

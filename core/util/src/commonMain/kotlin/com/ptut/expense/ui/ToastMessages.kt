@@ -1,5 +1,6 @@
 package com.ptut.expense.ui
 
+import com.ptut.expense.domain.Satang
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -34,10 +35,18 @@ enum class ToastTone {
  */
 data class ToastAction(val label: String, val onAction: suspend () -> Unit)
 
+/** A milestone big enough for a whole screen where the build shows one; the toast stays its fallback. */
+sealed interface Celebration {
+    /** The saving that filled [jar], whose goal was [target]. */
+    data class JarFull(val jar: String, val target: Satang) : Celebration
+}
+
 data class ToastMessage(
     val text: String,
     val tone: ToastTone = ToastTone.Success,
     val action: ToastAction? = null,
+    /** Set on the rare win that earns a full screen; null for every everyday line. */
+    val celebration: Celebration? = null,
     /**
      * Research finding 8: run when the line leaves without its action, replaced by the next one or
      * left behind on another screen. What waited on the Undo can happen now.

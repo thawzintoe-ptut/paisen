@@ -68,6 +68,28 @@ data class PlayGroupCopy(
     val recapNone: String = "Nothing was spent on this trip.",
     val share: String = "Share",
     val dayBar: (day: String, amount: String) -> String = { day, amount -> "$day: $amount" },
+    // V2 C24: the trip's facts under the recap, and the way out that keeps the group.
+    val mostSpentOn: String = "Most spent on",
+    val mostSpentValue: (what: String, amount: String) -> String = { what, amount -> "$what · $amount" },
+    val mealsTogether: String = "Meals together",
+    val settledUp: String = "Settled up",
+    val settledAfter: (days: Int) -> String = { days ->
+        when (days) {
+            0 -> "On the last day"
+            1 -> "1 day after the trip"
+            else -> "$days days after the trip"
+        }
+    },
+    val settledNotYet: String = "Not yet",
+    val keepGroup: String = "Keep group",
+    // V2 C24's headline: the trip in one line, the cost a person a day, and the total.
+    val recapEyebrow: (name: String, days: Int, people: Int) -> String = { name, days, people ->
+        "$name · ${if (days == 1) "1 day" else "$days days"} · ${if (people == 1) "1 person" else "$people people"}"
+    },
+    val recapHeadline: (amount: String) -> String = { amount -> "$amount a person a day" },
+    val recapInAll: (amount: String, settled: Boolean) -> String = { amount, settled ->
+        if (settled) "$amount in all · everyone settled" else "$amount in all"
+    },
 )
 
 val BurmesePlayGroup = PlayGroupCopy(
@@ -115,4 +137,13 @@ val BurmesePlayGroup = PlayGroupCopy(
     recapNone = "ဒီခရီးမှာ ဘာမှ မသုံးခဲ့ဘူး။",
     share = "မျှဝေမယ်",
     dayBar = { day, amount -> "$day: $amount" },
+    mostSpentOn = "အများဆုံး သုံးခဲ့တာ",
+    mealsTogether = "အတူ စားခဲ့တဲ့ အကြိမ်",
+    settledUp = "ကျေခဲ့တာ",
+    settledAfter = { days -> if (days == 0) "ခရီး နောက်ဆုံးရက်မှာ" else "ခရီးပြီး ${days.inMyanmarDigits()} ရက်အကြာ" },
+    settledNotYet = "မကျေသေးဘူး",
+    keepGroup = "အဖွဲ့ကို ထားမယ်",
+    recapEyebrow = { name, days, people -> "$name · ${days.inMyanmarDigits()} ရက် · ${people.inMyanmarDigits()} ယောက်" },
+    recapHeadline = { amount -> "တစ်ယောက် တစ်ရက် $amount" },
+    recapInAll = { amount, settled -> if (settled) "စုစုပေါင်း $amount · အားလုံး ကျေပြီ" else "စုစုပေါင်း $amount" },
 )

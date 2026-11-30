@@ -2,6 +2,8 @@ package com.ptut.expense.di
 
 import androidx.lifecycle.SavedStateHandle
 import com.ptut.expense.ViewModelTest
+import com.ptut.expense.agent.LanguageModelPort
+import com.ptut.expense.agent.UnavailableLanguageModel
 import com.ptut.expense.agent.agentModule
 import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.data.local.PtutDatabaseConstructor
@@ -195,6 +197,7 @@ private val platformStandIns = module {
     single { FolderAccess(action = null, explanation = "") }
     single { FolderChooser { } }
     single { ScreenReader { false } }
+    single<LanguageModelPort> { UnavailableLanguageModel() }
 }
 
 /**

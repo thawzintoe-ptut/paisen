@@ -2,6 +2,7 @@ package com.ptut.expense.review
 
 import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.ui.DisplayAmount
+import com.ptut.expense.ui.play.PlayStripUiModel
 
 /**
  * One queue card, ready to draw. It carries no [com.ptut.expense.domain.QueuedSlip]: the screen's
@@ -30,4 +31,6 @@ data class ReviewUiState(
      * empty state names how many slips it filed without asking.
      */
     val filedAutomatically: Int,
+    /** V2 C05: the run card under an empty tray, or null with the run switched off. */
+    val run: PlayStripUiModel? = null,
 )

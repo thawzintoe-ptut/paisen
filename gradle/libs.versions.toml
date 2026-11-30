@@ -42,6 +42,9 @@ qrose = "1.1.1"
 androidxAppFunctions = "1.0.0-rc01"
 # Only a floor for appfunctions, which pulls 32.0.1 (deserialization DoS, fixed in 33.7.2).
 guava = "33.7.2-android"
+# #207: FunctionGemma on the phone. LiteRT-LM runs it; Play's AI pack brings it, on Wi-Fi, when asked.
+litertlm = "0.20.0"
+playAiDelivery = "0.2.0-beta01"
 
 turbine = "1.2.1"
 
@@ -109,6 +112,10 @@ qrose = { module = "io.github.alexzhirkevich:qrose", version.ref = "qrose" }
 androidx-appfunctions = { module = "androidx.appfunctions:appfunctions", version.ref = "androidxAppFunctions" }
 androidx-appfunctions-compiler = { module = "androidx.appfunctions:appfunctions-compiler", version.ref = "androidxAppFunctions" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
+
+# On-device assistant (#207)
+litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
+play-ai-delivery = { module = "com.google.android.play:ai-delivery", version.ref = "playAiDelivery" }
 
 # Test
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }

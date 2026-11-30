@@ -1,7 +1,6 @@
 package com.ptut.expense.agent
 
 import com.ptut.expense.agent.resources.Res
-import com.ptut.expense.di.languageModel
 import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.categories.CategoryRepository
@@ -18,12 +17,11 @@ import kotlin.time.Clock
 
 /**
  * #205–#208. Every piece is a `single`: the normaliser reads its model once, and Siri, the icon and
- * the Add sheet share one loop. The groups are read through `getOrNull` because the iOS UI tests
+ * the Add sheet share one loop. The model itself needs the platform context, so `dataModule` binds it. The groups are read through `getOrNull` because the iOS UI tests
  * build the app without the shared-costs graph.
  */
 val agentModule: Module = module {
     single { NormaliserSource { Res.readBytes(ZAWGYI_MODEL_FILE) } }
-    single<LanguageModelPort> { languageModel() }
     single { AgentReader(ledger = get()) }
     single {
         val scope = this
