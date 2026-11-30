@@ -39,7 +39,7 @@ datatransportRuntime = "5.0.0"
 qrose = "1.1.1"
 # #213: Gemini calls these on Android 16+. Alpha, and debug builds only until Google's Early Access
 # Program says yes; a release build carries none of it.
-androidxAppFunctions = "1.0.0-rc01"
+androidxAppFunctions = "1.0.0"
 # Only a floor for appfunctions, which pulls 32.0.1 (deserialization DoS, fixed in 33.7.2).
 guava = "33.7.2-android"
 # #207: FunctionGemma on the phone. LiteRT-LM runs it; Play's AI pack brings it, on Wi-Fi, when asked.
