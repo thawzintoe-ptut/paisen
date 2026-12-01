@@ -1,0 +1,84 @@
+name: Main checks gate
+
+# A release does not build what main's CI already checked on this commit: it waits for those checks
+# instead. A tag pushed right after its commit waits for that run. Without inputs it waits for the
+# two iOS checks, so an IPA ships only when main's CI passed them.
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: 'Shown in the job name, for example "Android checks"'
+        type: string
+        default: 'iOS checks'
+      checks:
+        description: 'Exact check names on main, one per line'
+        type: string
+        default: |
+          Link and build (iOS)
+          Unit tests (iOS)
+      fallback:
+        description: 'True: when main never ran the checks, output passed=false instead of failing'
+        type: boolean
+        default: false
+    outputs:
+      passed:
+        description: 'true when every check passed on main; false when main never ran them (fallback only)'
+        value: ${{ jobs.wait.outputs.passed }}
+
+permissions: {}
+
+jobs:
+  wait:
+    name: ${{ inputs.label }} passed on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      checks: read
+    outputs:
+      passed: ${{ steps.wait.outputs.passed }}
+    steps:
+      # Exact names: the release's own runs are called "checks / ..." and "tests / ...".
+      - name: Wait for the checks on this commit
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKS: ${{ inputs.checks }}
+          FALLBACK: ${{ inputs.fallback }}
+        run: |
+          state() {
+            gh api -X GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+              -f check_name="$1" -f filter=latest \
+              --jq 'if .total_count == 0 then "missing" else (.check_runs[0].conclusion // "running") end'
+          }
+          for attempt in $(seq 80); do
+            waiting=0
+            while IFS= read -r check; do
+              [ -n "$check" ] || continue
+              s=$(state "$check")
+              case "$s" in
+                success) ;;
+                running) waiting=1 ;;
+                # main's run shows up within seconds of the push; after 2 minutes there is none.
+                missing)
+                  if [ "$attempt" -le 4 ]; then
+                    waiting=1
+                  elif [ "$FALLBACK" = true ]; then
+                    echo "::notice::main's CI never ran '$check' on $GITHUB_SHA, so the release runs the checks itself."
+                    echo "passed=false" >> "$GITHUB_OUTPUT"
+                    exit 0
+                  else
+                    echo "::error::main's CI never ran '$check' on $GITHUB_SHA (an older commit, a release/* hotfix, or not the last commit of a push), so nothing ships."
+                    exit 1
+                  fi ;;
+                *) echo "::error::'$check' is $s on $GITHUB_SHA, so nothing ships. Fix main and tag again."; exit 1 ;;
+              esac
+            done <<< "$CHECKS"
+            if [ "$waiting" = 0 ]; then
+              echo "Every check passed on $GITHUB_SHA."
+              echo "passed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 30
+          done
+          echo "::error::main's checks on $GITHUB_SHA did not finish in 40 minutes, so nothing ships."
+          exit 1

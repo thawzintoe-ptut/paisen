@@ -1,8 +1,9 @@
 name: Production Release
 
 # A tag vX.Y.Z becomes a signed production release: the GitHub release and a 20% staged rollout on
-# Play, which waits for approval in the production environment. The checks run first through
-# pull-request.yml and unit-tests.yml, so a release never gets weaker checks than a pull request.
+# Play, which waits for approval in the production environment. It ships only what passed the same
+# checks as a pull request: main's run on this commit, or, when main never ran them (a release/*
+# hotfix), pull-request.yml and unit-tests.yml here.
 on:
   push:
     tags: ['v*', '!v*-*']
@@ -24,8 +25,24 @@ jobs:
     with:
       expect-kind: production
 
-  checks:
+  # main's CI already built and tested this commit, so the signed build starts as soon as it passed.
+  android-checks:
     needs: meta
+    permissions:
+      checks: read
+    uses: ./.github/workflows/main-checks-gate.yml
+    with:
+      label: Android checks
+      checks: |
+        Source rules
+        Build (Android)
+        Unit tests (Android)
+      fallback: true
+
+  # Only when main never ran the checks on this commit.
+  checks:
+    needs: [meta, android-checks]
+    if: needs.android-checks.outputs.passed != 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/pull-request.yml
@@ -33,7 +50,8 @@ jobs:
       skip-ios: true
 
   tests:
-    needs: meta
+    needs: [meta, android-checks]
+    if: needs.android-checks.outputs.passed != 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/unit-tests.yml
@@ -45,10 +63,15 @@ jobs:
     if: vars.IOS_SIDELOAD_ENABLED == 'true'
     permissions:
       checks: read
-    uses: ./.github/workflows/ios-gate.yml
+    uses: ./.github/workflows/main-checks-gate.yml
 
+  # checks and tests are skipped when main's run passed, so the status check reads the gate first.
   build:
-    needs: [meta, checks, tests]
+    needs: [meta, android-checks, checks, tests]
+    if: >-
+      !cancelled() && needs.android-checks.result == 'success' &&
+      (needs.android-checks.outputs.passed == 'true' ||
+      (needs.checks.result == 'success' && needs.tests.result == 'success'))
     permissions:
       contents: read
       id-token: write # build provenance for the APK and AAB
@@ -63,8 +86,9 @@ jobs:
 
   # The free way onto an iPhone: an unsigned IPA on the GitHub release, which each tester signs with
   # their own Apple ID in SideStore or AltStore. Off until IOS_SIDELOAD_ENABLED is true.
+  # Built while ios-checks waits; github-release-ios needs ios-checks, so it ships only after.
   build-ios-sideload:
-    needs: [meta, checks, tests, ios-checks]
+    needs: meta
     if: vars.IOS_SIDELOAD_ENABLED == 'true'
     permissions:
       contents: read
@@ -77,8 +101,11 @@ jobs:
       version-code: ${{ needs.meta.outputs.code }}
       signing: none
 
+  # A skipped job anywhere above (checks, tests) skips every job below it unless its `if` says
+  # otherwise, so the jobs after build name the results they need.
   github-release:
     needs: [meta, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     permissions:
       contents: write
     uses: ./.github/workflows/github-release.yml
@@ -89,7 +116,10 @@ jobs:
 
   # After github-release, so the APK is out even when the iPhone build fails.
   github-release-ios:
-    needs: [meta, github-release, build-ios-sideload]
+    needs: [meta, github-release, ios-checks, build-ios-sideload]
+    if: >-
+      !cancelled() && needs.github-release.result == 'success' &&
+      needs.ios-checks.result == 'success' && needs.build-ios-sideload.result == 'success'
     permissions:
       contents: write
     uses: ./.github/workflows/github-release.yml
@@ -104,7 +134,7 @@ jobs:
   # Deploy Production Build to Firebase sends it again by hand.
   firebase:
     needs: [meta, build, github-release]
-    if: vars.FIREBASE_ENABLED == 'true'
+    if: ${{ !cancelled() && needs.github-release.result == 'success' && vars.FIREBASE_ENABLED == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/distribute-firebase.yml
@@ -115,7 +145,7 @@ jobs:
 
   play:
     needs: [meta, build]
-    if: vars.PLAY_PRODUCTION_ENABLED == 'true'
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.PLAY_PRODUCTION_ENABLED == 'true' }}
     permissions:
       contents: read
     uses: ./.github/workflows/upload-play.yml

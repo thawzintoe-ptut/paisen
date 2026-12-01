@@ -40,26 +40,33 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      # pre-push can be skipped with --no-verify, so the source rules are re-checked here.
-      # Unqualified task names run in every module that has the task.
-      - run: ./gradlew verifySourceRules
-      # A feature reads :data through its repositories, never its Room types.
-      - run: ./gradlew verifyFeatureImports
-      # NFR-5: no account number reaches the repo inside a slip transcript.
-      - run: ./gradlew verifyNoAccountNumbers
-      # A comma in a backtick test name compiles here and breaks the iOS target.
-      - run: ./gradlew verifyNativeNames
-      # A released Room schema never changes, and the exported one is committed. Needs the tags.
+        # Read-only: one job per OS writes the cache, so the 10 GB repo limit keeps the build cache.
+        with:
+          cache-read-only: true
+      # verifySchemaFrozen compares against the released schemas, so it needs the tags.
       - run: git fetch --depth=1 origin 'refs/tags/v*:refs/tags/v*'
-      - run: ./gradlew verifySchemaFrozen
-      # #191: no banned HTTP client or telemetry SDK on a shipped classpath (Ktor is for sync/).
-      - run: ./gradlew :composeApp:verifyNoNetworkDependencies :androidApp:verifyNoNetworkDependencies
-      # #191: the merged manifest keeps no telemetry upload backend.
-      - run: ./gradlew :androidApp:verifyNoTelemetryUpload
-      # Bundled fonts reach Android only as merged assets; a missing one draws the system face.
-      - run: ./gradlew :androidApp:verifyBundledResources
-      # #22: a badly formatted file fails here. No git hook runs it, so commit and push stay fast.
-      - run: ./gradlew spotlessCheck
+      # pre-push can be skipped with --no-verify, so the source rules are re-checked here, in one
+      # Gradle call. --continue lists every broken rule, not only the first.
+      # Unqualified task names run in every module that has the task.
+      # - verifySourceRules
+      # - verifyFeatureImports: a feature reads :data through its repositories, never its Room types.
+      # - verifyNoAccountNumbers: NFR-5, no account number reaches the repo inside a slip transcript.
+      # - verifyNativeNames: a comma in a backtick test name compiles here and breaks the iOS target.
+      # - verifySchemaFrozen: a released Room schema never changes, and the exported one is committed.
+      # - verifyNoNetworkDependencies (#191): no banned HTTP client or telemetry SDK on a shipped
+      #   classpath (Ktor is for sync/).
+      # - verifyNoTelemetryUpload (#191): the merged manifest keeps no telemetry upload backend.
+      # - verifyBundledResources: fonts reach Android only as merged assets; a missing one draws
+      #   the system face.
+      # - spotlessCheck (#22): a badly formatted file fails here. No git hook runs it, so commit
+      #   and push stay fast.
+      - run: >-
+          ./gradlew --continue
+          verifySourceRules verifyFeatureImports verifyNoAccountNumbers verifyNativeNames
+          verifySchemaFrozen
+          :composeApp:verifyNoNetworkDependencies :androidApp:verifyNoNetworkDependencies
+          :androidApp:verifyNoTelemetryUpload :androidApp:verifyBundledResources
+          spotlessCheck
       # The release number and notes come from the commit titles; their rules are checked on throwaway repos.
       - run: for test in scripts/release/*.test.sh; do "$test"; done
 
@@ -76,13 +83,13 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      - run: ./gradlew :androidApp:assembleDebug
+      # One Gradle call, so the configuration runs once and the two variants build side by side.
       # R8 runs only in a release build. Without the upload key the APK stays unsigned, so a
-      # missing keep rule fails on the commit that breaks it, not on tag day.
-      - run: ./gradlew :androidApp:assembleRelease
-      # Fails on a new lint error; androidApp/lint-baseline.xml holds the old findings. The KMP
+      # missing keep rule fails on the commit that breaks it, not on tag day. lintDebug compiles
+      # the debug code, so no separate assembleDebug.
+      # Lint fails on a new error; androidApp/lint-baseline.xml holds the old findings. The KMP
       # library modules have no working lint task on AGP 9 yet (KMT-1196), so this is the app only.
-      - run: ./gradlew :androidApp:lintDebug
+      - run: ./gradlew :androidApp:assembleRelease :androidApp:lintDebug
       - name: Keep the lint report
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -109,6 +116,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        # Read-only: one job per OS writes the cache, so the 10 GB repo limit keeps the build cache.
+        with:
+          cache-read-only: true
       # Kotlin/Native keeps its toolchain and compiler caches here, outside Gradle's cache.
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
