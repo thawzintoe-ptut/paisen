@@ -139,7 +139,7 @@ class SettingsViewModel(
     private val showJar: Boolean = false,
     /** #115: the switch shows only in a build that sends counts. */
     private val showUsage: Boolean = false,
-    /** #116: photo folders, background import, kept slips, categories and the import log. */
+    /** #116: photo folders, background import, kept slips and the import log. */
     private val showV2: Boolean = false,
     /** #101: the goals behind the Goal jar row. None where play binds no book. */
     observeGoals: Flow<List<Goal>> = flowOf(emptyList()),
@@ -315,7 +315,7 @@ class SettingsViewModel(
             name = AppText.copy.categories.title,
             value = text.categoryCounts(counts.categories, counts.subCategories),
             icon = "label",
-        ).takeIf { showV2 },
+        ),
         SettingsRowUiModel(
             id = SettingsAction.HomeCurrency,
             name = currencyCopy().homeTitle,

@@ -1,6 +1,7 @@
 package com.ptut.expense.agent
 
 import android.content.Context
+import android.os.Build
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
@@ -66,6 +67,11 @@ class AndroidLanguageModel(context: Context) : LanguageModelPort {
 
     override suspend fun download() {
         if (current.value !is ModelState.NotInstalled && current.value !is ModelState.Failed) return
+        // Play serves an AI pack only to an app it installed; asking from a test APK always fails.
+        if (!installedByPlay()) {
+            current.value = ModelState.NeedsStore(FUNCTION_GEMMA_BYTES)
+            return
+        }
         current.value = ModelState.Downloading(FUNCTION_GEMMA_BYTES, doneBytes = 0)
         val states = packs.fetch(listOf(PACK)).awaitOrNull()
         val pack = states?.packStates()?.get(PACK)
@@ -96,7 +102,19 @@ class AndroidLanguageModel(context: Context) : LanguageModelPort {
         started.getOrNull()?.also { engine = it }
     }
 
-    private fun read(): ModelState = modelFile()?.let { ModelState.Ready(it.length()) } ?: ModelState.NotInstalled(FUNCTION_GEMMA_BYTES)
+    private fun read(): ModelState = modelFile()?.let { ModelState.Ready(it.length()) }
+        ?: if (installedByPlay()) ModelState.NotInstalled(FUNCTION_GEMMA_BYTES) else ModelState.NeedsStore(FUNCTION_GEMMA_BYTES)
+
+    /** True when Google Play installed this copy, the only case its AI packs reach the app. */
+    private fun installedByPlay(): Boolean = runCatching {
+        val installer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            app.packageManager.getInstallSourceInfo(app.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION")
+            app.packageManager.getInstallerPackageName(app.packageName)
+        }
+        installer == PLAY_STORE
+    }.getOrDefault(false)
 
     /** Play's copy first; the pushed file only when the pack is not on the phone. */
     private fun modelFile(): File? {
@@ -145,6 +163,7 @@ class AndroidLanguageModel(context: Context) : LanguageModelPort {
         /** The pack's name in `:assistant_model`; Play addresses it by this. */
         const val PACK = "assistant_model"
         const val MODEL_FILE = "functiongemma.litertlm"
+        const val PLAY_STORE = "com.android.vending"
 
         /** Inside Long's range, so a whole number converts without clamping. */
         const val WHOLE_LIMIT = 9.0e18

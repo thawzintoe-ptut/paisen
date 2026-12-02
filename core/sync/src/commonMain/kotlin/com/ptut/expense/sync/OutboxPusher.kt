@@ -13,14 +13,18 @@ import com.ptut.expense.data.repository.KIND_REPEAT
 import com.ptut.expense.data.repository.KIND_TRIP_END
 import com.ptut.expense.data.repository.KIND_VERSION
 import com.ptut.expense.data.repository.toDomain
+import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.Member
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedRepository
+import com.ptut.expense.domain.shared.formatMinor
 import com.ptut.expense.domain.shared.moneyFormat
 import com.ptut.expense.sync.auth.Account
+import com.ptut.expense.sync.auth.AuthException
 import com.ptut.expense.sync.push.PushNotice
 import com.ptut.expense.sync.push.PushNotices
 import com.ptut.expense.sync.push.PushSender
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -54,7 +58,7 @@ internal class OutboxPusher(
      * enter again; any other change is blank.
      */
     val refused: Flow<Map<String, List<String>>> =
-        dao.observeRefused().map { rows -> rows.groupBy({ it.groupId }, { it.title }) }
+        dao.observeRefused().map { rows -> rows.groupBy({ it.groupId }, { it.label() }) }
 
     /** Every refused change still kept, oldest first, also those whose group has left this phone. */
 
@@ -100,6 +104,14 @@ internal class OutboxPusher(
                     failed.update { it + row.groupId }
                     held += row.groupId
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (noToken: AuthException) {
+                throw noToken
+            } catch (broken: Exception) {
+                // A row this build cannot read waits with its group, so every other group still syncs.
+                failed.update { it + row.groupId }
+                held += row.groupId
             }
         }
         namesChanged.forEach { publishNames(it) }
@@ -283,6 +295,13 @@ internal class OutboxPusher(
     }
 
     private fun now(): Long = clock.now().toEpochMilliseconds()
+}
+
+/** An expense by its name; a payment, whose title stays blank so it is never offered as an expense, by its amount. */
+private fun RefusedChangeEntity.label(): String = title.ifBlank {
+    val minor = amountMinor ?: return@ifBlank ""
+    val code = currency ?: return@ifBlank ""
+    formatMinor(minor, Currencies.of(code))
 }
 
 /** What [row] was, read before it leaves this phone: an expense's name and amount, a payment's amount. */

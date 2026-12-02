@@ -135,7 +135,8 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
     val asksFirst = state.changed && !form.saving
     // #214: back, the iOS swipe and ✕ ask before a changed form is lost.
     AskBeforeLeaving(changed = asksFirst, onAsk = { sheet = SHEET_DISCARD })
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    // As Record payment and Join: the keyboard pushes Save and its hint up instead of covering them.
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
         SkyTopBar(
             title = if (state.isEdit) words.editExpense else words.addExpense,
             onBack = { if (asksFirst) sheet = SHEET_DISCARD else actions.onClose() },

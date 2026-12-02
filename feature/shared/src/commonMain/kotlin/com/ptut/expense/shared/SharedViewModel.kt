@@ -148,7 +148,10 @@ class SharedViewModel(
         // A group still here shows its own refusals on its screen; only the ones left behind show here.
         val here = snapshot.groups.map { it.id }.toSet()
         val lost = refused.filterNot { it.groupId in here }.map { it.lostLine() }
-        if (snapshot.groups.isEmpty()) {
+        // The repository starts on Empty itself until Room answers; "Start a group" then would invite a stray one.
+        if (snapshot === SharedSnapshot.Empty) {
+            SharedUiState.Loading
+        } else if (snapshot.groups.isEmpty()) {
             SharedUiState.Empty(snapshot.people, lost)
         } else {
             getSharedHome(snapshot, query).ready(snapshot, query).copy(syncLine = status.line(), signedOut = status.health == SyncHealth.SignedOut, lost = lost)

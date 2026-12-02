@@ -93,6 +93,11 @@ class EditCategoryViewModel(
     /** True once the category is gone, so the screen can leave rather than render a missing row. */
     val isDeleted: StateFlow<Boolean> = closed.asStateFlow()
 
+    private val stored = MutableStateFlow(false)
+
+    /** True once a Save has written, for a screen opened from the Add sheet to go back to it. */
+    val isSaved: StateFlow<Boolean> = stored.asStateFlow()
+
     /**
      * [movedCount] is a source and not a field read inside the block: the count is one suspend
      * query away and the first emission beats it every time, so a screen that only read it would
@@ -184,6 +189,7 @@ class EditCategoryViewModel(
         chosenDirection.value = null
         chosenColor.value = null
         subEdits.value = SubCategoryEdits()
+        stored.value = true
     }
 
     /** Held until Save, like the name (#116). */

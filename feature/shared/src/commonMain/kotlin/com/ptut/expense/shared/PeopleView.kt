@@ -61,6 +61,16 @@ fun PeopleView(
                 modifier = Modifier.padding(horizontal = Spacing.sm),
             )
         }
+        if (uiState.rows.isEmpty()) {
+            item {
+                Text(
+                    if (uiState.query.isBlank()) text.person.noPeople else text.person.noMatch,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                )
+            }
+        }
         items(uiState.rows, key = { it.key }) { row ->
             PeopleRow(row, onClick = row.personId?.let { id -> { picked = id } }, modifier = skyItem().padding(horizontal = Spacing.sm))
         }

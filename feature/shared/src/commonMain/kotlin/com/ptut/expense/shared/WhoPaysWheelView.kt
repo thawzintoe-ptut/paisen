@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
@@ -81,6 +83,8 @@ fun WhoPaysWheelView(
 ) {
     val state = uiState as? WheelUiState.Loaded
     val palette = wheelColors()
+    // True while the wheel turns: Spin waits, and the result's Add appears only once it stops.
+    var spinning by remember { mutableStateOf(false) }
     SkyListScreen(title = state?.title.orEmpty(), onBack = onBack, modifier = modifier) {
         state ?: return@SkyListScreen
         state.usual?.let { usual ->
@@ -95,14 +99,14 @@ fun WhoPaysWheelView(
                 }
             }
         }
-        item { SpinningWheel(state, palette) }
+        item { SpinningWheel(state, palette, onSpinning = { spinning = it }) }
         state.tooFew?.let { line -> item { Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Spacing.md)) } }
         item { FairRow(state, onFair) }
         tip?.let { slot -> item { slot() } }
         if (state.tooFew == null) {
-            item { SkyButton(state.spinLabel, onClick = onSpin, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)) }
+            item { SkyButton(state.spinLabel, onClick = onSpin, enabled = !spinning, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)) }
         }
-        state.result?.let { result ->
+        state.result?.takeUnless { spinning }?.let { result ->
             item {
                 SkyButton(
                     result.addLabel,
@@ -138,7 +142,7 @@ private fun FairRow(state: WheelUiState.Loaded, onFair: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>) {
+private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSpinning: (Boolean) -> Unit) {
     val motion = MaterialTheme.ptutMotion
     val spinMillis = motion.wheelSpin.orStill()
     val rotation = remember { Animatable(0f) }
@@ -154,8 +158,13 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>) {
             if (rotation.value == 0f) rotation.snapTo(target)
             return@LaunchedEffect
         }
-        if (spinMillis == 0) rotation.snapTo(target) else rotation.animateTo(target, tween(durationMillis = spinMillis, easing = motion.emphasized))
-        settled = result.turn
+        onSpinning(true)
+        try {
+            if (spinMillis == 0) rotation.snapTo(target) else rotation.animateTo(target, tween(durationMillis = spinMillis, easing = motion.emphasized))
+            settled = result.turn
+        } finally {
+            onSpinning(false)
+        }
     }
     val total = state.slices.sumOf { it.weight }.coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -166,7 +175,8 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>) {
             val fill = palette.sliceColor(index, state.slices.size)
             measurer.measure(slice.name, nameStyle.copy(color = if (fill == ink) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface), maxLines = 1)
         }
-        Box(Modifier.size(PlaySizes.wheel), contentAlignment = Alignment.Center) {
+        // The canvas has no text a screen reader can find, so the names are read out here.
+        Box(Modifier.size(PlaySizes.wheel).semantics { contentDescription = state.slices.joinToString { it.name } }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(PlaySizes.wheel).graphicsLayer { rotationZ = rotation.value }) {
                 val ring = PlaySizes.stampRing.toPx()
                 val radius = size.minDimension / 2 - ring

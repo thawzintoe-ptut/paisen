@@ -146,9 +146,10 @@ sealed interface PtutRoute {
      * FR-12, FR-13 and FR-18. [categoryId] is a [String] for the reason every other argument
      * here is a primitive: navigation resolves anything richer to `UNKNOWN` off Android, so a
      * non-primitive compiles here and crashes on iOS. [isNew] opens a draft nothing has stored yet.
+     * [backAfterSave] is set by the Add sheet, which waits underneath for the category just made.
      */
     @Serializable
-    data class EditCategory(val categoryId: String, val isNew: Boolean = false) : PtutRoute
+    data class EditCategory(val categoryId: String, val isNew: Boolean = false, val backAfterSave: Boolean = false) : PtutRoute
 
     /**
      * FR-12's correction, reached from the record a rule filed. [shop] is a [String] like every

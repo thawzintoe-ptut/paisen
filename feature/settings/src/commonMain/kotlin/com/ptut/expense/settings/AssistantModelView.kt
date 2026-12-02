@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.locale.LocalCopy
@@ -39,10 +40,15 @@ fun AssistantModelView(
         }
         uiState.action?.let { action ->
             item {
+                val uri = LocalUriHandler.current
                 SkyButton(
-                    label = if (action == AssistantAction.Download) text.downloadOnWifi else text.removeFromPhone,
-                    onClick = { onAct(action) },
-                    kind = if (action == AssistantAction.Download) SkyButtonKind.Ink else SkyButtonKind.DangerOutline,
+                    label = when (action) {
+                        AssistantAction.Download -> text.downloadOnWifi
+                        AssistantAction.Remove -> text.removeFromPhone
+                        AssistantAction.GetFromStore -> text.getFromPlay
+                    },
+                    onClick = { if (action == AssistantAction.GetFromStore) uri.openUri(PLAY_LISTING) else onAct(action) },
+                    kind = if (action == AssistantAction.Remove) SkyButtonKind.DangerOutline else SkyButtonKind.Ink,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
                 )
             }
@@ -57,3 +63,6 @@ fun AssistantModelView(
         }
     }
 }
+
+/** The store page; Play then installs the copy its AI packs reach. */
+private const val PLAY_LISTING = "https://play.google.com/store/apps/details?id=com.ptut.expense"

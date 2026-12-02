@@ -84,6 +84,7 @@ internal fun GroupHeader(
             GroupTile(
                 icon = state.icon,
                 ink = true,
+                name = state.name,
                 size = SkySizes.groupFab,
                 modifier = Modifier.skyShared(SkySharedKey(state.groupId, SkySharedKey.Part.Circle)),
             )

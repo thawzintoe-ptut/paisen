@@ -92,6 +92,8 @@ sealed interface RepeatExpenseUiState {
         val earliestStart: LocalDate,
         /** #6: something differs from how the screen opened, so leaving asks first. */
         val changed: Boolean = false,
+        /** As Add expense (#216): a dark Save says what it still needs. */
+        val hint: String? = null,
     ) : RepeatExpenseUiState
 }
 
@@ -158,7 +160,7 @@ class RepeatExpenseViewModel(
 
     fun setDescription(text: String) = form.update { it.copy(description = text.take(SharedTextLimits.DESCRIPTION)) }
 
-    fun setAmount(text: String) = form.update { it.copy(amountText = text.filter { c -> c.isDigit() || c == '.' }) }
+    fun setAmount(text: String) = form.update { it.copy(amountText = cleanAmount(text, snapshot.value.group(groupId)?.money)) }
 
     fun setFrequency(frequency: RepeatFrequency) = form.update { it.copy(frequency = frequency) }
 
@@ -275,6 +277,12 @@ class RepeatExpenseViewModel(
             saveLabel = text.repeat.save(form.frequency.word()),
             canSave = form.loaded && !form.saving && amount != null && amount > 0 && form.description.isNotBlank() && form.start != null && members.isNotEmpty(),
             earliestStart = today,
+            hint = when {
+                !form.loaded || form.saving -> null
+                amount == null || amount <= 0 -> AppText.copy.shared.expense.hintAmount
+                form.description.isBlank() -> AppText.copy.shared.expense.hintName
+                else -> null
+            },
         )
     }
 

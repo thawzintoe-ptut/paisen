@@ -12,11 +12,14 @@ internal object FirestoreStatus {
     const val CONFLICT = 409
     const val TOO_MANY_REQUESTS = 429
 
+    /** CANCELLED: the call was dropped on the way, so the same write can pass on the next try. */
+    const val CANCELLED = 499
+
     /**
-     * An expired session, a timeout, a rate limit or an aborted commit can pass later; no other 4xx will.
+     * An expired session, a timeout, a rate limit, an aborted or a cancelled call can pass later; no other 4xx will.
      * A create answers 409 for a document already there before it throws, so a 409 seen here is ABORTED.
      */
-    private val RETRYABLE = setOf(UNAUTHORIZED, TIMEOUT, CONFLICT, TOO_MANY_REQUESTS)
+    private val RETRYABLE = setOf(UNAUTHORIZED, TIMEOUT, CONFLICT, TOO_MANY_REQUESTS, CANCELLED)
 
     fun isPermanent(status: Int): Boolean = status in CLIENT_ERRORS && status !in RETRYABLE
 

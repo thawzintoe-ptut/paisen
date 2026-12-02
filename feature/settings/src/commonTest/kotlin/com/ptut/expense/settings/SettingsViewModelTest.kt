@@ -133,13 +133,14 @@ class SettingsViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `without v2 Advanced drops import control and categories`() = runTest {
-        val hidden = setOf(SettingsAction.SlipSource, SettingsAction.BackgroundImport, SettingsAction.KeepFailedSlips, SettingsAction.Categories, SettingsAction.Activity)
+    fun `without v2 Advanced drops import control but keeps categories`() = runTest {
+        val hidden = setOf(SettingsAction.SlipSource, SettingsAction.BackgroundImport, SettingsAction.KeepFailedSlips, SettingsAction.Activity)
 
         val shown = rowsFor(sinceLastImport = TWO_DAYS, showV2 = false).map { it.id }
 
         assertEquals(emptyList(), shown.filter { it in hidden })
         assertTrue(SettingsAction.ImportLedger in shown)
+        assertTrue(SettingsAction.Categories in shown)
     }
 
     @Test

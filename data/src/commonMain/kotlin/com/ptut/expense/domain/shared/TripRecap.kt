@@ -53,7 +53,8 @@ fun SharedSnapshot.tripRecap(groupId: String, zone: TimeZone = HomeTime): TripRe
         days = days,
         people = people,
         perPersonPerDay = Satang.ofMinorUnits(total.toMinorUnits() / (days.toLong() * people)),
-        byDay = (0 until days).map { offset -> first.plus(offset, DateTimeUnit.DAY).let { day -> day to (byDate[day] ?: Satang.Zero) } },
+        // A peer's expense dated years back would make thousands of bars; the last ones are the trip.
+        byDay = (maxOf(0, days - MAX_RECAP_BARS) until days).map { offset -> first.plus(offset, DateTimeUnit.DAY).let { day -> day to (byDate[day] ?: Satang.Zero) } },
         biggest = expenses.maxByOrNull { it.satang.toMinorUnits() },
         meals = expenses.count { expense -> expense.categoryId == MEALS_CATEGORY && expense.shares.count { it.satang > Satang.Zero } >= 2 },
         // Square with no payment at all (one person, or shares that cancel out) counts as the last day.
@@ -65,6 +66,9 @@ fun SharedSnapshot.tripRecap(groupId: String, zone: TimeZone = HomeTime): TripRe
         },
     )
 }
+
+/** The most day bars a recap draws. */
+const val MAX_RECAP_BARS = 92
 
 /** What a trip like this costs one person, and what to put aside each week for [weeks] weeks to have it. */
 data class NextTrip(val estimate: Satang, val perWeek: Satang, val weeks: Int)

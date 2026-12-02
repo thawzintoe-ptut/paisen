@@ -18,6 +18,7 @@ import com.ptut.expense.domain.shared.ReactionKind
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedPayment
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -112,7 +113,7 @@ class GroupPlayViewModelTest : ViewModelTest() {
     @Test
     fun `a trip recap leads with the cost per person per day and offers a jar for a trip like it`() = runTest {
         val trip = shared.copy(type = GroupType.Trip)
-        val recap = TripRecapViewModel("g1", ObserveSharedSnapshotUseCase(repository(trip)), GetTripRecapUseCase(), shareAmounts = flowOf(false))
+        val recap = TripRecapViewModel("g1", ObserveSharedSnapshotUseCase(repository(trip)), GetTripRecapUseCase(), shareAmounts = flowOf(false), work = Dispatchers.Unconfined)
         backgroundScope.launch { recap.uiState.collect {} }
         runCurrent()
 

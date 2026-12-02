@@ -184,9 +184,9 @@ class AddExpenseViewModel(
         }
     }
 
-    fun setAmount(text: String) = unlocked { it.copy(amountText = text.filter { c -> c.isDigit() || c == '.' }) }
+    fun setAmount(text: String) = unlocked { it.copy(amountText = cleanAmount(text, it.currency)) }
 
-    fun setRate(text: String) = form.update { it.copy(rateText = text.filter { c -> c.isDigit() || c == '.' }) }
+    fun setRate(text: String) = form.update { it.copy(rateText = cleanDecimal(text)) }
 
     /** #181: a new currency keeps the split mode, clears Exact amounts, and pre-fills the last rate used. */
     fun setCurrency(currency: Currency) {
@@ -194,6 +194,8 @@ class AddExpenseViewModel(
         form.update {
             it.copy(
                 currency = currency,
+                // THB 12.50 becomes JPY 12: an amount with more decimals than the money has would not parse.
+                amountText = cleanAmount(it.amountText, currency),
                 rateText = "",
                 weightTexts = if (it.splitMode == SplitMode.Exact) emptyMap() else it.weightTexts,
             )
@@ -249,7 +251,7 @@ class AddExpenseViewModel(
     fun setSplitMode(mode: SplitMode) = form.update { if (it.splitMode == mode) it else it.copy(splitMode = mode, weightTexts = emptyMap(), lastEdited = null) }
 
     fun setWeight(memberId: String, text: String) =
-        form.update { it.copy(weightTexts = it.weightTexts + (memberId to text.filter { c -> c.isDigit() || c == '.' }.take(MAX_WEIGHT_CHARS)), lastEdited = memberId) }
+        form.update { it.copy(weightTexts = it.weightTexts + (memberId to cleanDecimal(text).take(MAX_WEIGHT_CHARS)), lastEdited = memberId) }
 
     /** p29's GIVE TO: whatever is left goes on the field edited last. */
     fun giveLeftToLastEdited() {

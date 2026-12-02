@@ -51,6 +51,8 @@ fun CategoryChipRow(
     modifier: Modifier = Modifier,
     height: Dp = SkySizes.chip,
     icons: Boolean = false,
+    /** Where More's sheet sends "New category" and Edit. Null keeps the sheet a plain picker. */
+    manage: CategoryManage? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     // Frozen on the first tap, so usage arriving after open can still order the row.
@@ -69,13 +71,15 @@ fun CategoryChipRow(
                 icon = if (icons) ptutIcon(category.icon) else null,
             )
         }
-        if (steady.hasMore) MoreChip(count = steady.moreCount, height = height, onClick = { open = true })
+        // With a way to manage, More always shows, so a short list still reaches New category.
+        if (steady.hasMore || manage != null) MoreChip(count = steady.moreCount, height = height, onClick = { open = true })
     }
     if (open) {
         AllCategoriesSheet(
             all = all,
             selectedId = selectedId,
             icons = icons,
+            manage = manage,
             onPick = {
                 order = steady.shown.map { shown -> shown.id }
                 if (sheetPickChanges(it, selectedId)) onPick(it)
@@ -94,7 +98,7 @@ private fun MoreChip(count: Int, height: Dp, onClick: () -> Unit) {
     SkyChipTarget(
         selected = false,
         onClick = onClick,
-        modifier = Modifier.semantics { contentDescription = common.moreCategories(count) },
+        modifier = Modifier.semantics { contentDescription = if (count > 0) common.moreCategories(count) else common.more },
     ) { press ->
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
@@ -114,14 +118,25 @@ private fun MoreChip(count: Int, height: Dp, onClick: () -> Unit) {
 }
 
 @Composable
-private fun AllCategoriesSheet(all: List<Category>, selectedId: String?, icons: Boolean, onPick: (Category) -> Unit, onDismiss: () -> Unit) {
+private fun AllCategoriesSheet(
+    all: List<Category>,
+    selectedId: String?,
+    icons: Boolean,
+    manage: CategoryManage?,
+    onPick: (Category) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val copy = LocalCopy.current
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
-        Text(
-            LocalCopy.current.common.category,
-            style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = Spacing.sm),
-        )
+        Row(modifier = Modifier.padding(top = Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                copy.common.category,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+            )
+            if (manage != null) SkyTextAction(label = copy.common.edit, onClick = { sheet.close(manage.onEdit) }, enabled = true)
+        }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(top = Spacing.sm)) {
             all.forEach { category ->
                 SkyChoiceRow(
@@ -131,6 +146,16 @@ private fun AllCategoriesSheet(all: List<Category>, selectedId: String?, icons: 
                     icon = if (icons) PtutIcon.named(category.icon) else null,
                 )
             }
+            if (manage != null) {
+                SkyDashedAddRow(
+                    label = copy.categories.newCategory,
+                    onClick = { sheet.close(manage.onNew) },
+                    modifier = Modifier.padding(vertical = Spacing.sm),
+                )
+            }
         }
     }
 }
+
+/** A picker's ways out to the Categories screens: Edit opens the list, New opens a blank category. */
+data class CategoryManage(val onNew: () -> Unit, val onEdit: () -> Unit)

@@ -85,6 +85,8 @@ val BurmeseSharedHome = SharedHomeCopy(
 /** People: everyone you split with, archive and bring back. */
 data class SharedPersonCopy(
     val search: String = "Search people",
+    val noMatch: String = "Nobody here by that name",
+    val noPeople: String = "Nobody yet. Add a person to split with them.",
     val bringBackBody: (String) -> String = { name -> "Bring $name back, and you can split new costs with them again." },
     val archiveBody: (String) -> String = { name -> "$name keeps every past split and balance, but can't be added to new ones. You can bring them back." },
     val bringBack: String = "Bring back",
@@ -95,6 +97,8 @@ data class SharedPersonCopy(
 
 val BurmeseSharedPerson = SharedPersonCopy(
     search = "လူ ရှာမယ်",
+    noMatch = "ဒီနာမည်နဲ့ ဘယ်သူမှ မရှိဘူး",
+    noPeople = "ဘယ်သူမှ မရှိသေးဘူး။ ခွဲဖို့ လူ ထည့်ပါ။",
     bringBackBody = { name -> "$name ကို ပြန်ခေါ်ရင် စရိတ်အသစ်တွေ ထပ်ခွဲလို့ ရမယ်။" },
     archiveBody = { name -> "$name ရဲ့ အရင်ခွဲထားတာနဲ့ ကျန်ငွေတွေ အကုန် ကျန်မယ်၊ ဒါပေမဲ့ အသစ်တွေထဲ ထည့်လို့ မရတော့ဘူး။ ပြန်ခေါ်လို့ ရတယ်။" },
     bringBack = "ပြန်ခေါ်မယ်",
@@ -182,6 +186,8 @@ val ThaiSharedHome = SharedHomeCopy(
 
 val ThaiSharedPerson = SharedPersonCopy(
     search = "ค้นหาคน",
+    noMatch = "ไม่มีคนชื่อนี้",
+    noPeople = "ยังไม่มีใคร เพิ่มคนเพื่อหารกับเขา",
     bringBackBody = { name -> "นำ $name กลับมา แล้วคุณจะหารค่าใช้จ่ายใหม่กับเขาได้อีก" },
     archiveBody = { name -> "$name ยังมีการหารและยอดคงค้างที่ผ่านมาครบ แต่จะเพิ่มในรายการใหม่ไม่ได้ คุณนำกลับมาได้" },
     bringBack = "นำกลับมา",

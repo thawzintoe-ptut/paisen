@@ -310,6 +310,7 @@ class AddViewModel(
     private var listening: Job? = null
 
     fun reset() {
+        idsBeforeCategories = null
         state.value = fresh()
         loadRate(state.value.currency)
     }
@@ -580,6 +581,35 @@ class AddViewModel(
     fun choose(category: Category) = state.update {
         val chosen = if (it.category?.id == category.id) null else category
         it.copy(category = chosen, subCategories = subCategories().under(chosen?.id), subCategory = null)
+    }
+
+    /** The category ids the sheet had when it left for Categories, so one made there can be picked on return. */
+    private var idsBeforeCategories: Set<String>? = null
+
+    /** The sheet steps aside for the Categories screens; what was typed stays. */
+    fun leaveForCategories() {
+        idsBeforeCategories = categories(state.value.kind).map { it.id }.toSet()
+    }
+
+    /**
+     * Back from Categories: the list is read again, so names, icons and order are current. A
+     * category made there is picked; a chosen one that was deleted is dropped with its sub-category.
+     */
+    fun backFromCategories() {
+        val before = idsBeforeCategories ?: return
+        idsBeforeCategories = null
+        state.update { current ->
+            val now = categories(current.kind)
+            val made = now.lastOrNull { it.id !in before }
+            val chosen = made ?: current.category?.let { kept -> now.firstOrNull { it.id == kept.id } }
+            val subs = subCategories().under(chosen?.id)
+            current.copy(
+                categories = now,
+                category = chosen,
+                subCategories = subs,
+                subCategory = current.subCategory?.takeIf { sub -> chosen?.id == current.category?.id && subs.any { it.id == sub.id } },
+            )
+        }
     }
 
     /** Optional, so a second tap takes it off again (#111). */

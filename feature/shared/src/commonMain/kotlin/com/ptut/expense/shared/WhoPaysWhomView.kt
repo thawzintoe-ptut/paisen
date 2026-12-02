@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
@@ -197,7 +198,7 @@ private fun PaymentCard(card: PaymentCardUiModel, onClick: () -> Unit, badge: St
         MemberAvatar(label = card.toLabel, isMe = card.toIsMe)
         // Burmese sentences run long ("hgyugtyu က sheilarzune ကို ပေးမယ်"): two lines, never cut.
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.End) {
-            Text(card.sentence, style = MaterialTheme.typography.bodySmall, color = card.tone.ink(), maxLines = 2, textAlign = TextAlign.End)
+            Text(card.sentence, style = MaterialTheme.typography.bodySmall, color = card.tone.ink(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
             // Never split across lines: a wrapped number reads as two amounts.
             Text(card.amount, style = MaterialTheme.typography.titleMedium, color = card.tone.ink(), maxLines = 1, softWrap = false)
             // #93: ruby, because it is money going out (R3).

@@ -130,7 +130,14 @@ class WhoPaysWhomViewModel(
         }
         WhoPaysWhomUiState.Loaded(
             groupName = group.name,
-            headline = if (cards.isEmpty()) text.allSettled else text.payments(cards.size),
+            headline = when {
+                cards.isNotEmpty() -> text.payments(cards.size)
+
+                // Before a pull, a group just joined or long offline has no payments here yet; that is not settled.
+                status.health in UP_TO_DATE -> text.allSettled
+
+                else -> text.settledNotSynced
+            },
             pairwiseCount = settlement.pairwiseCount,
             simplifiedCount = settlement.simplifiedCount,
             simplify = group.simplifyDebts,

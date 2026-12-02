@@ -29,10 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -347,7 +348,7 @@ private fun GroupCard(group: SharedGroupRowUiModel, onClick: () -> Unit, modifie
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GroupTile(icon = group.icon, ink = group.inkTile, modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Circle)))
+        GroupTile(icon = group.icon, ink = group.inkTile, name = group.name, modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Circle)))
         Column(Modifier.weight(1f)) {
             Text(
                 group.name,
@@ -393,7 +394,7 @@ private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit, line: St
         }
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            line?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+            line?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.rowGlyph))
     }
@@ -504,7 +505,8 @@ private fun NewGroupSheet(
     var currency by rememberSaveable { mutableStateOf(Home.money.code) }
     var choosingCurrency by rememberSaveable { mutableStateOf(false) }
     val money = Currencies.of(currency)
-    val chosen = remember { mutableStateListOf<NewMember>() }
+    // Saveable, so the people picked so far survive a rotation.
+    val chosen = rememberSaveable(saver = NewMembersSaver) { mutableStateListOf<NewMember>() }
 
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.newGroup, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
@@ -594,11 +596,18 @@ internal fun PeoplePicker(people: List<Person>, chosen: SnapshotStateList<NewMem
                 chosen += NewMember(typed.trim())
                 onTyped("")
             },
-            enabled = typed.isNotBlank(),
+            // Two "Mali" rows look the same in every split picker, so a name already here is not added again.
+            enabled = typed.isNotBlank() && chosen.none { it.name.equals(typed.trim(), ignoreCase = true) },
             modifier = Modifier.padding(start = Spacing.s12),
         )
     }
 }
+
+/** [NewMember] as name and person id pairs, for [rememberSaveable]. */
+private val NewMembersSaver = listSaver<SnapshotStateList<NewMember>, String?>(
+    save = { list -> list.flatMap { listOf(it.name, it.personId) } },
+    restore = { saved -> saved.chunked(2).map { (name, person) -> NewMember(name.orEmpty(), person) }.toMutableStateList() },
+)
 
 /** What was picked, plus a name still in the field. */
 internal fun List<NewMember>.withTyped(typed: String): List<NewMember> = toList() + listOfNotNull(typed.trim().takeIf { it.isNotEmpty() }?.let { NewMember(it) })

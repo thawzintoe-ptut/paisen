@@ -71,9 +71,16 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
         val text = AppText.copy.shared.expense
         return when {
             amount == null || amount <= 0 -> text.hintAmount
+
             inGroup == null -> text.hintRate(group.currency)
+
             form.categoryId == null -> text.hintCategory
+
             check?.complete != true -> text.hintSplit
+
+            // A group with no "you" name has no default payer, and Save would do nothing.
+            form.payerMemberId == null && group.meMemberId == null -> text.hintPayer
+
             else -> null
         }
     }

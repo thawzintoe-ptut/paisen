@@ -221,6 +221,9 @@ internal fun NavGraphBuilder.settingsRoutes(nav: NavHostController) {
         // delete — the order the record screen already uses.
         LaunchedEffect(deleted) { if (deleted) nav.popBackStack() }
 
+        val saved by edit.isSaved.collectAsStateWithLifecycle()
+        LaunchedEffect(saved) { if (saved && route.backAfterSave) nav.popFrom(entry) }
+
         EditCategoryView(
             uiState = state,
             onBack = { nav.popFrom(entry) },

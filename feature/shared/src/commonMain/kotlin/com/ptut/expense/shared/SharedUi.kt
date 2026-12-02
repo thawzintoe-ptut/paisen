@@ -1,5 +1,11 @@
 package com.ptut.expense.shared
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,18 +16,23 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeMoney
 import com.ptut.expense.domain.Satang
@@ -38,6 +49,7 @@ import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import kotlinx.datetime.LocalDate
+import kotlin.math.sin
 
 /**
  * The parts every v2 screen shares (#136–#141). Direction is always in words as well as colour
@@ -137,7 +149,9 @@ fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, si
  * member's phone, so a glyph this build does not know (an older build's "plane") draws as a group.
  */
 @Composable
-fun GroupTile(icon: String, ink: Boolean, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle) {
+fun GroupTile(icon: String, ink: Boolean, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle, name: String? = null) {
+    // With a name, its words pick the icon and a small motion; with none, the icon the group was given, still.
+    val picked = remember(name) { name?.let(::groupIconFor) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -146,13 +160,50 @@ fun GroupTile(icon: String, ink: Boolean, modifier: Modifier = Modifier, size: D
             .background(if (ink) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
     ) {
         Icon(
-            imageVector = (PtutIcon.find(icon) ?: PtutIcon.Group).image,
+            imageVector = (picked?.icon ?: PtutIcon.find(icon) ?: PtutIcon.Group).image,
             contentDescription = null,
             tint = if (ink) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(SkySizes.rowGlyph),
+            modifier = Modifier.size(SkySizes.rowGlyph).then(if (name != null) Modifier.groupMotion(picked?.motion ?: GroupMotion.Bob) else Modifier),
         )
     }
 }
+
+/**
+ * A slow loop on the icon alone, read in the draw phase so it never recomposes the row. Reduce
+ * motion, or Play's Lively switch off, keeps it still.
+ */
+@Composable
+private fun Modifier.groupMotion(motion: GroupMotion): Modifier {
+    if (ptutReduceMotion) return this
+    val t by rememberInfiniteTransition(label = "group icon").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(GROUP_MOTION_MS, easing = LinearEasing), RepeatMode.Restart),
+        label = "group icon",
+    )
+    return graphicsLayer {
+        val wave = sin(t * TWO_PI)
+        when (motion) {
+            GroupMotion.Bob -> translationY = -wave * GROUP_BOB_DP.dp.toPx()
+
+            GroupMotion.Sway -> rotationZ = wave * GROUP_SWAY_DEG
+
+            GroupMotion.Pulse -> (1f + (wave + 1f) / 2f * GROUP_PULSE).let {
+                scaleX = it
+                scaleY = it
+            }
+
+            GroupMotion.Spin -> rotationZ = t * FULL_TURN
+        }
+    }
+}
+
+private const val GROUP_MOTION_MS = 2_400
+private const val GROUP_BOB_DP = 2
+private const val GROUP_SWAY_DEG = 8f
+private const val GROUP_PULSE = 0.1f
+private const val FULL_TURN = 360f
+private const val TWO_PI = 6.2831855f
 
 /**
  * p26 and p27's big figure: the symbol and the fraction smaller, in the balance's colour. On the

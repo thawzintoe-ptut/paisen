@@ -7,6 +7,7 @@ import com.ptut.expense.domain.SUBSCRIPTION_STOP_MILLIS
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
+import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.GetPaymentBetweenUseCase
 import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.shared.PaymentBetween
@@ -124,7 +125,7 @@ class RecordPaymentViewModel(
         viewModelScope.launch {
             val (group, owed) = between(snapshot.first { it.group(groupId) != null }) ?: return@launch
             val owedText = if (owed > Satang.Zero) plain(owed, group) else ""
-            form.update { it.copy(amountText = prefillAmount?.filter { c -> c.isDigit() || c == '.' } ?: owedText, loaded = true) }
+            form.update { it.copy(amountText = prefillAmount?.let { cleanAmount(it, group.money) } ?: owedText, loaded = true) }
             opened.value = form.value.content
             restoreDraft()
             combine(form, saved) { form, done -> form.content.takeUnless { done || it == opened.value } }.collect(::keepDraft)
@@ -192,7 +193,7 @@ class RecordPaymentViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RecordPaymentUiState.Missing)
 
-    fun setAmount(text: String) = form.update { it.copy(amountText = text.filter { c -> c.isDigit() || c == '.' }) }
+    fun setAmount(text: String) = form.update { it.copy(amountText = cleanAmount(text, currency())) }
 
     fun setMethod(method: PaymentMethod) = form.update { it.copy(method = method) }
 
@@ -244,6 +245,8 @@ class RecordPaymentViewModel(
         val promptPay = between.askPromptPay?.let { "\n" + text.askPromptPay(it) }.orEmpty()
         return AskToPayUiModel(label = text.askToPay(fromName), message = text.askMessage(group.name, fromName, between.owed.format(group.moneyFormat())) + promptPay)
     }
+
+    private fun currency(): Currency? = snapshot.value.group(groupId)?.money
 
     private fun between(snapshot: SharedSnapshot): PaymentBetween? = getPaymentBetween(snapshot, groupId, fromMemberId, toMemberId)
 

@@ -48,6 +48,11 @@ data class SharedInviteCopy(
     val shareLink: String = "Share link",
     val message: (String, String) -> String = { group, link -> "Join $group on PaiSen: $link" },
     val switchOff: String = "Switch this link off",
+    /** Said under Copy after a tap, so the person knows it worked. */
+    val copied: String = "Copied",
+    /** Asked before a new link, since the old one stops working for anyone not in yet. */
+    val newLinkAsk: String = "The old link will stop working. Make a new one?",
+    val switchOffAsk: String = "Nobody new can join until you make a new link. Switch it off?",
 )
 
 val BurmeseSharedInvite = SharedInviteCopy(
@@ -68,6 +73,9 @@ val BurmeseSharedInvite = SharedInviteCopy(
     shareLink = "လင့်ခ် မျှဝေမယ်",
     message = { group, link -> "PaiSen မှာ $group ထဲ ဝင်ပါ: $link" },
     switchOff = "ဒီလင့်ခ် ပိတ်မယ်",
+    copied = "ကူးပြီးပြီ",
+    newLinkAsk = "လင့်ခ်အဟောင်း သုံးလို့ မရတော့ဘူး။ အသစ် လုပ်မလား။",
+    switchOffAsk = "လင့်ခ်အသစ် မလုပ်မချင်း ဘယ်သူမှ အသစ် ဝင်လို့ မရဘူး။ ပိတ်မလား။",
 )
 
 /** Settings' shared groups account card: sign out and delete account. */
@@ -143,6 +151,9 @@ val ThaiSharedInvite = SharedInviteCopy(
     shareLink = "แชร์ลิงก์",
     message = { group, link -> "เข้าร่วม $group บน PaiSeN: $link" },
     switchOff = "ปิดลิงก์นี้",
+    copied = "คัดลอกแล้ว",
+    newLinkAsk = "ลิงก์เดิมจะใช้ไม่ได้อีก สร้างลิงก์ใหม่ไหม",
+    switchOffAsk = "จะไม่มีใครเข้าร่วมได้จนกว่าคุณจะสร้างลิงก์ใหม่ ปิดลิงก์ไหม",
 )
 
 val ThaiSharedAccount = SharedAccountCopy(

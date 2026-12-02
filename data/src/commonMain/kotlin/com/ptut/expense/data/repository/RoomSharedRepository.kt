@@ -406,22 +406,23 @@ class RoomSharedRepository(
     /** Payments removed from a group only on this phone, held so Undo can put the same row back. */
     private val removedHere = mutableMapOf<String, SharedPaymentEntity>()
 
-    override suspend fun removePayment(paymentId: String) {
-        val payment = dao.payment(paymentId) ?: return
+    // The removal row and its outbox entry go in one transaction, so a kill between them cannot leave one alone.
+    override suspend fun removePayment(paymentId: String) = atomically {
+        val payment = dao.payment(paymentId) ?: return@atomically
         if (dao.group(payment.groupId)?.remote != true) {
             removedHere[paymentId] = payment
             dao.deletePayment(paymentId)
-            return
+            return@atomically
         }
         writeRemoval(payment.groupId, paymentId, removed = true)
     }
 
-    override suspend fun putBackPayment(paymentId: String) {
+    override suspend fun putBackPayment(paymentId: String) = atomically {
         removedHere.remove(paymentId)?.let { held ->
             dao.insertPayment(held)
-            return
+            return@atomically
         }
-        val payment = dao.payment(paymentId) ?: return
+        val payment = dao.payment(paymentId) ?: return@atomically
         writeRemoval(payment.groupId, paymentId, removed = false)
     }
 

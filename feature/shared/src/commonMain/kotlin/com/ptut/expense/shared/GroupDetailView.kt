@@ -278,7 +278,7 @@ private fun Loaded(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GroupTile(icon = state.icon, ink = false)
+                GroupTile(icon = state.icon, ink = false, name = state.name)
                 Column(Modifier.weight(1f)) {
                     Text(state.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(text.home.peopleCount(state.members.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

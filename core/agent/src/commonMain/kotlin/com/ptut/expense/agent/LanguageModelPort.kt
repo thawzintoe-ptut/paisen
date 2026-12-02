@@ -35,6 +35,12 @@ sealed interface ModelState {
 
     data class NotInstalled(val sizeBytes: Long) : ModelState
 
+    /**
+     * The app was not installed by Google Play (a test APK), so Play will not hand it the model. The
+     * person gets the app from Play instead; a file pushed onto the phone still reads as [Ready].
+     */
+    data class NeedsStore(val sizeBytes: Long) : ModelState
+
     data class Downloading(val sizeBytes: Long, val doneBytes: Long) : ModelState
 
     data class Ready(val sizeBytes: Long) : ModelState

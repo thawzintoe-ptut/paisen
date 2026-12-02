@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-enum class AssistantAction { Download, Remove }
+enum class AssistantAction { Download, Remove, GetFromStore }
 
 data class AssistantModelUiState(
     val status: String,
@@ -40,7 +40,11 @@ class AssistantModelViewModel(
         viewModelScope.launch {
             when (action) {
                 AssistantAction.Download -> download()
+
                 AssistantAction.Remove -> remove()
+
+                // The screen opens the store itself; nothing to do here.
+                AssistantAction.GetFromStore -> Unit
             }
         }
     }
@@ -51,6 +55,7 @@ fun ModelState.statusLine(): String = AppText.copy.settings.let { text ->
     when (this) {
         ModelState.NotOffered -> text.modelNotOffered
         is ModelState.NotInstalled -> text.modelNotInstalled(megabytes(sizeBytes))
+        is ModelState.NeedsStore -> text.modelNeedsStore(megabytes(sizeBytes))
         is ModelState.Downloading -> text.modelDownloading(megabytes(doneBytes), megabytes(sizeBytes))
         is ModelState.Ready -> text.modelReady(megabytes(sizeBytes))
         is ModelState.Failed -> reason
@@ -62,6 +67,7 @@ private fun uiStateOf(state: ModelState) = AssistantModelUiState(
     action = when (state) {
         is ModelState.NotInstalled, is ModelState.Failed -> AssistantAction.Download
         is ModelState.Ready -> AssistantAction.Remove
+        is ModelState.NeedsStore -> AssistantAction.GetFromStore
         ModelState.NotOffered, is ModelState.Downloading -> null
     },
 )

@@ -12,11 +12,14 @@ import com.ptut.expense.domain.shared.moneyFormat
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.domain.weekdayAndDay
 import com.ptut.expense.locale.AppText
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
@@ -64,6 +67,7 @@ class TripRecapViewModel(
     observeSnapshot: ObserveSharedSnapshotUseCase,
     private val getRecap: GetTripRecapUseCase,
     shareAmounts: Flow<Boolean> = flowOf(false),
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
     val uiState: StateFlow<TripRecapUiState> = combine(observeSnapshot(), shareAmounts) { snapshot, amounts ->
@@ -97,7 +101,7 @@ class TripRecapViewModel(
             headline = text.recapHeadline(recap.perPersonPerDay.format(money)),
             inAll = text.recapInAll(recap.total.format(money), recap.settledAfterDays != null),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), TripRecapUiState.Missing)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), TripRecapUiState.Missing)
 }
 
 /** The day under its column: the short weekday, or the run card's letter where a language has no short form. */

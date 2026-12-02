@@ -90,6 +90,59 @@ class AddViewModelTest : ViewModelTest() {
         assertFalse(gym in viewModel.uiState.value.categories)
     }
 
+    @Test
+    fun `back from Categories the sheet keeps the amount and picks the category made there`() = runTest {
+        var held = Category.seed()
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), categories = { held.forDirection(it) })
+        viewModel.type(AmountEntry("120"))
+        viewModel.choose(Transport)
+
+        viewModel.leaveForCategories()
+        val gym = Category("gym", "Gym", "more_horiz")
+        held = held + gym
+        viewModel.backFromCategories()
+
+        val state = viewModel.uiState.value
+        assertEquals("120", state.entry.typed)
+        assertEquals(gym, state.category)
+        assertTrue(gym in state.categories)
+    }
+
+    @Test
+    fun `back from Categories a chosen category that was deleted is dropped`() = runTest {
+        var held = Category.seed()
+        val viewModel = AddViewModel(
+            ledger = RecordingLedger(),
+            toasts = ToastMessages(),
+            categories = { held.forDirection(it) },
+            subCategories = { listOf(Bts) },
+        )
+        viewModel.choose(Transport)
+        viewModel.chooseSubCategory(Bts)
+
+        viewModel.leaveForCategories()
+        held = held.filterNot { it.id == Transport.id }
+        viewModel.backFromCategories()
+
+        val state = viewModel.uiState.value
+        assertNull(state.category)
+        assertNull(state.subCategory)
+        assertFalse(Transport in state.categories)
+    }
+
+    @Test
+    fun `back from Categories with nothing made keeps the chosen category and sub-category`() = runTest {
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), subCategories = { listOf(Bts) })
+        viewModel.choose(Transport)
+        viewModel.chooseSubCategory(Bts)
+
+        viewModel.leaveForCategories()
+        viewModel.backFromCategories()
+
+        assertEquals(Transport, viewModel.uiState.value.category)
+        assertEquals(Bts, viewModel.uiState.value.subCategory)
+    }
+
     /** Hick's law: three chips, the ones most filed, and the chosen one leads once there is one. */
     @Test
     fun `the chips lead with what is filed most and then with what was chosen`() = runTest {

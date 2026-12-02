@@ -173,6 +173,8 @@ data class SharedSettleCopy(
     val youPay: (String) -> String = { to -> "You pay $to" },
     val pays: (String, String) -> String = { from, to -> "$from pays $to" },
     val allSettled: String = "All settled",
+    /** No payment left, but the group has not synced, so another phone may still owe or be owed. */
+    val settledNotSynced: String = "Settled on this phone · not synced yet",
     val payments: (Int) -> String = { n -> if (n == 1) "1 payment" else "$n payments" },
     /** The "Pay me" card: a picture with a PromptPay QR, sent to whoever owes me. */
     val askToPay: (String) -> String = { name -> "Ask $name to pay" },
@@ -200,6 +202,7 @@ val BurmeseSharedSettle = SharedSettleCopy(
     youPay = { to -> "သင် $to ကို ပေးမယ်" },
     pays = { from, to -> "$from က $to ကို ပေးမယ်" },
     allSettled = "အားလုံး ရှင်းပြီး",
+    settledNotSynced = "ဒီဖုန်းမှာ ရှင်းပြီး · မချိတ်ရသေး",
     payments = { n -> "လွှဲရန် ${n.inMyanmarDigits()} ကြိမ်" },
     askToPay = { name -> "$name ကို ပေးဖို့ ပြောမယ်" },
     payMeFor = { group -> "$group အတွက်" },
@@ -365,6 +368,7 @@ val ThaiSharedSettle = SharedSettleCopy(
     youPay = { to -> "คุณจ่ายให้ $to" },
     pays = { from, to -> "$from จ่ายให้ $to" },
     allSettled = "เคลียร์ครบแล้ว",
+    settledNotSynced = "เคลียร์แล้วในเครื่องนี้ · ยังไม่ซิงก์",
     payments = { n -> "โอน $n ครั้ง" },
     askToPay = { name -> "ขอให้ $name จ่าย" },
     payMeFor = { group -> "สำหรับ $group" },

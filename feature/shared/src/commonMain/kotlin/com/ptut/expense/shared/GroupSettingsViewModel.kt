@@ -21,6 +21,7 @@ import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -104,8 +105,9 @@ class GroupSettingsViewModel(
         }
     }
 
+    /** Closes the error or the waiting question; a leave still running keeps [GroupActionState.working], so a second one cannot start. */
     fun dismissGroupError() {
-        groupAction.value = GroupActionState()
+        groupAction.update { it.copy(error = null, waiting = 0) }
     }
 
     /** Shares the group the first time, then shows its link (#190). The caller has signed in. */

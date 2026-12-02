@@ -72,12 +72,15 @@ import com.ptut.expense.ui.JarFullWords
 import com.ptut.expense.ui.LocalSlipPictures
 import com.ptut.expense.ui.ToastHost
 import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.sky.CategoryManage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.time.Clock
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /**
  * What the app opens on, and the one branch above the navigation graph.
@@ -228,7 +231,10 @@ private fun LedgerShell() {
 
     // The design opens the sheet cleared every time, and this holder outlives it, so the
     // clearing is said out loud rather than left to whoever calls next.
+    // The screen the sheet stepped aside from to visit Categories; back there, it opens again.
+    var addAwayFrom by rememberSaveable { mutableStateOf<String?>(null) }
     val openAddSheet: () -> Unit = {
+        addAwayFrom = null
         addViewModel.reset()
         addOpen = true
     }
@@ -237,6 +243,36 @@ private fun LedgerShell() {
     val currentDestination = currentEntry?.destination
     // Research finding 8: an Undo stays until the reader moves to another screen.
     LaunchedEffect(currentEntry?.id) { app.screenChanged() }
+
+    // More's sheet in Add goes on to Categories. What was typed stays in the view model, and the
+    // sheet comes back with a category made there already picked. Going anywhere else lets it go.
+    val leaveAddFor: (PtutRoute) -> Unit = { route ->
+        addViewModel.leaveForCategories()
+        addAwayFrom = currentEntry?.id
+        addOpen = false
+        navController.navigate(route) { launchSingleTop = true }
+    }
+    val manageCategories = remember(addViewModel, navController) {
+        CategoryManage(
+            onNew = { leaveAddFor(PtutRoute.EditCategory(newCategoryId(), isNew = true, backAfterSave = true)) },
+            onEdit = { leaveAddFor(PtutRoute.Categories) },
+        )
+    }
+    LaunchedEffect(currentEntry?.id) {
+        val away = addAwayFrom ?: return@LaunchedEffect
+        val here = currentEntry ?: return@LaunchedEffect
+        when {
+            here.id == away -> {
+                addAwayFrom = null
+                addViewModel.backFromCategories()
+                addOpen = true
+            }
+
+            here.destination.hasRoute(PtutRoute.Categories::class) || here.destination.hasRoute(PtutRoute.EditCategory::class) -> Unit
+
+            else -> addAwayFrom = null
+        }
+    }
 
     val graphReady = currentEntry != null
     // #190: an invite link can arrive before the graph exists, so it waits in InviteLinks.
@@ -326,7 +362,7 @@ private fun LedgerShell() {
         }
     }
 
-    AddSheetHost(addViewModel = addViewModel, open = addOpen, onClose = { addOpen = false })
+    AddSheetHost(addViewModel = addViewModel, open = addOpen, onClose = { addOpen = false }, manage = manageCategories)
 
     // One phone at a time: a newer sign-in on another phone signed this one out at the last sync.
     val signedOutElsewhere by remember(sharedSync) { sharedSync?.signedOutElsewhere ?: MutableStateFlow(false) }.collectAsStateWithLifecycle()
@@ -334,3 +370,7 @@ private fun LedgerShell() {
         SignedOutElsewhereSheet(onDismiss = { sharedSync?.acknowledgeSignedOutElsewhere() })
     }
 }
+
+/** The id a category made from the Add sheet takes; nothing is stored under it until Save. */
+@OptIn(ExperimentalUuidApi::class)
+private fun newCategoryId(): String = Uuid.random().toString()

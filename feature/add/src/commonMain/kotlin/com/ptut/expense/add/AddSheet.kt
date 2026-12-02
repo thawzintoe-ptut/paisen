@@ -63,6 +63,7 @@ import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.KeyboardAmountField
 import com.ptut.expense.ui.MemoSheet
 import com.ptut.expense.ui.sky.CategoryChipRow
+import com.ptut.expense.ui.sky.CategoryManage
 import com.ptut.expense.ui.sky.SkyAskField
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
@@ -100,6 +101,8 @@ data class AddActions(
     /** #207: a typed sentence fills the sheet. Shown only while [AddUiState.quickAdd] says so. */
     val onQuickAdd: (String) -> Unit = {},
     val onAskText: (String) -> Unit = {},
+    /** More's sheet goes on to Categories through these; null where the shell offers no way there. */
+    val manageCategories: CategoryManage? = null,
 )
 
 /** #212: the mic. Opened with the sheet, and whatever it was hearing is dropped when the sheet closes. */
@@ -216,6 +219,7 @@ fun AddSheet(
                 onPick = actions.onCategory,
                 height = SkySizes.sheetChip,
                 icons = true,
+                manage = actions.manageCategories,
             )
 
             // Only once a parent with sub-categories is chosen, so the common path is unchanged (#111).

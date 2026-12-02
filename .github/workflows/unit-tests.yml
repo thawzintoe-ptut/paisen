@@ -51,12 +51,18 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+  # Linking the 21 test binaries is most of the time and never comes from the build cache, so the
+  # modules are split across two runners. New :feature:* modules join the features half by themselves.
   ios:
-    name: Unit tests (iOS)
+    name: Unit tests (iOS, ${{ matrix.shard }})
     # On a push or pull request the input is empty, so iOS runs; an Android release skips it.
     if: inputs.skip-ios != true
     runs-on: macos-26
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [core, features]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,6 +73,9 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        # The core half is the one macOS cache writer.
+        with:
+          cache-read-only: ${{ matrix.shard != 'core' }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.konan
@@ -74,12 +83,38 @@ jobs:
           restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
       # commonTest runs on the JVM everywhere else. Without this the iOS target can stop
       # compiling and nothing says so — which is how it stayed broken.
-      - run: ./gradlew iosSimulatorArm64Test
+      - name: iosSimulatorArm64Test (${{ matrix.shard }})
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          features=$(sed -nE 's/^include\("(:feature:[^"]+)"\)/\1/p' settings.gradle.kts)
+          args=()
+          if [ "$SHARD" = features ]; then
+            for m in $features; do args+=("$m:iosSimulatorArm64Test"); done
+          else
+            args+=(iosSimulatorArm64Test)
+            for m in $features; do args+=(-x "$m:iosSimulatorArm64Test"); done
+          fi
+          ./gradlew "${args[@]}"
       - name: Keep the test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-reports-${{ github.job }}-${{ github.run_attempt }}
+          name: test-reports-${{ github.job }}-${{ matrix.shard }}-${{ github.run_attempt }}
           path: '**/build/reports/tests/'
           retention-days: 7
           if-no-files-found: ignore
+
+  # The ruleset and the release iOS gate wait for this exact name, so it stays one check.
+  ios-result:
+    name: Unit tests (iOS)
+    needs: ios
+    if: ${{ !cancelled() && inputs.skip-ios != true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          RESULT: ${{ needs.ios.result }}
+        run: |
+          echo "Both iOS halves: $RESULT"
+          [ "$RESULT" = success ]

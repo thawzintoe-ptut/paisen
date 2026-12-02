@@ -59,6 +59,8 @@ fun InviteSheet(
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     var options by rememberSaveable { mutableStateOf(false) }
+    var copied by rememberSaveable { mutableStateOf<String?>(null) }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.invitePeople, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         when {
@@ -137,16 +139,37 @@ fun InviteSheet(
                 )
                 SkyButton(words.shareLink, onClick = { share(words.message(groupName, invite.link)) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
                 Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
-                    SkyTextAction(label = words.copyCode, onClick = { clipboard.setText(AnnotatedString(invite.code)) }, enabled = true)
+                    SkyTextAction(
+                        label = if (copied == COPIED_CODE) words.copied else words.copyCode,
+                        onClick = {
+                            clipboard.setText(AnnotatedString(invite.code))
+                            copied = COPIED_CODE
+                        },
+                        enabled = true,
+                    )
                     SkyTextAction(label = words.linkOptions, onClick = { options = !options }, enabled = true)
                 }
                 if (options) {
                     // The rarer controls, one step down: the link itself, and the creator's renew and switch off.
-                    SkyTextAction(label = words.copyLink, onClick = { clipboard.setText(AnnotatedString(invite.link)) }, enabled = true)
+                    SkyTextAction(
+                        label = if (copied == COPIED_LINK) words.copied else words.copyLink,
+                        onClick = {
+                            clipboard.setText(AnnotatedString(invite.link))
+                            copied = COPIED_LINK
+                        },
+                        enabled = true,
+                    )
                     if (isCreator) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            SkyTextAction(label = words.newLink, onClick = onNewLink, enabled = !action.working)
-                            SkyTextAction(label = words.switchOff, onClick = onSwitchOff, enabled = !action.working)
+                        // Neither can be undone for people still waiting to join, so each is asked once more.
+                        when (asking) {
+                            ASK_NEW_LINK -> InviteAsk(words.newLinkAsk, words.newLink, enabled = !action.working, onYes = onNewLink, onClose = { asking = null })
+
+                            ASK_SWITCH_OFF -> InviteAsk(words.switchOffAsk, words.switchOff, enabled = !action.working, onYes = onSwitchOff, onClose = { asking = null })
+
+                            else -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                SkyTextAction(label = words.newLink, onClick = { asking = ASK_NEW_LINK }, enabled = !action.working)
+                                SkyTextAction(label = words.switchOff, onClick = { asking = ASK_SWITCH_OFF }, enabled = !action.working)
+                            }
                         }
                     }
                 }
@@ -155,5 +178,27 @@ fun InviteSheet(
                 }
             }
         }
+    }
+}
+
+private const val COPIED_CODE = "code"
+private const val COPIED_LINK = "link"
+private const val ASK_NEW_LINK = "newLink"
+private const val ASK_SWITCH_OFF = "switchOff"
+
+/** One question under the link options, with the action to confirm it and Cancel. */
+@Composable
+private fun InviteAsk(question: String, yes: String, enabled: Boolean, onYes: () -> Unit, onClose: () -> Unit) {
+    Text(question, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        SkyTextAction(label = LocalCopy.current.common.cancel, onClick = onClose, enabled = true)
+        SkyTextAction(
+            label = yes,
+            onClick = {
+                onClose()
+                onYes()
+            },
+            enabled = enabled,
+        )
     }
 }
