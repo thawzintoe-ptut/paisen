@@ -6,10 +6,8 @@ import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.AppSettingsStore
 import com.ptut.expense.domain.settings.PlayChoices
-import com.ptut.expense.domain.settings.playOnWhenUnset
 import com.ptut.expense.domain.slip.SlipOwner
 import com.ptut.expense.locale.NoteTone
-import com.ptut.expense.onboarding.SharedPreferencesOnboardingFlag
 import kotlin.time.Duration.Companion.days
 
 private const val CHOICES_FILE = "ptut-import-settings"
@@ -36,7 +34,9 @@ private const val USAGE_SESSION_AT = "usage-session-at"
 private const val ADD_CURRENCY = "add-currency"
 private const val HOME_CURRENCY = "home-currency"
 private const val HOME_ZONE = "home-zone"
-private const val PLAY_ON = "play-on"
+
+// "-2": the first key holds the off every fresh install wrote by itself; Play now starts on.
+private const val PLAY_ON = "play-on-2"
 private const val PLAY_RUN = "play-run"
 private const val PLAY_GUESS = "play-guess"
 private const val PLAY_CHALLENGES = "play-challenges"
@@ -53,10 +53,7 @@ private const val PLAY_WELCOMED_ON = "play-welcomed-on"
  * The stored form is whole days rather than a serialised [kotlin.time.Duration]: the picker only
  * offers whole days, and an integer is the one shape both platforms' stores hold natively.
  */
-class SharedPreferencesAppSettingsStore(
-    context: Context,
-    private val firstRunFinished: () -> Boolean = { SharedPreferencesOnboardingFlag(context).hasFinished() },
-) : AppSettingsStore {
+class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
 
     private val choices = context.applicationContext
         .getSharedPreferences(CHOICES_FILE, Context.MODE_PRIVATE)
@@ -106,12 +103,7 @@ class SharedPreferencesAppSettingsStore(
         )
     }
 
-    private fun readPlayOn(): Boolean {
-        if (choices.contains(PLAY_ON)) return choices.getBoolean(PLAY_ON, true)
-        val on = playOnWhenUnset(firstRunFinished())
-        if (!on) choices.edit().putBoolean(PLAY_ON, false).apply()
-        return on
-    }
+    private fun readPlayOn(): Boolean = choices.getBoolean(PLAY_ON, true)
 
     override fun write(choices: AppChoices) {
         this.choices.edit()

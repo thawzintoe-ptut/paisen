@@ -5,10 +5,8 @@ import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.AppSettingsStore
 import com.ptut.expense.domain.settings.PlayChoices
-import com.ptut.expense.domain.settings.playOnWhenUnset
 import com.ptut.expense.domain.slip.SlipOwner
 import com.ptut.expense.locale.NoteTone
-import com.ptut.expense.onboarding.UserDefaultsOnboardingFlag
 import com.ptut.expense.platform.files.documentsDirectory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -45,7 +43,9 @@ private const val USAGE_SESSION_AT = "ptut-usage-session-at"
 private const val ADD_CURRENCY = "ptut-add-currency"
 private const val HOME_CURRENCY = "ptut-home-currency"
 private const val HOME_ZONE = "ptut-home-zone"
-private const val PLAY_ON = "ptut-play-on"
+
+// "-2": the first key holds the off every fresh install wrote by itself; Play now starts on.
+private const val PLAY_ON = "ptut-play-on-2"
 private const val PLAY_RUN = "ptut-play-run"
 private const val PLAY_GUESS = "ptut-play-guess"
 private const val PLAY_CHALLENGES = "ptut-play-challenges"
@@ -70,7 +70,6 @@ private const val CANDIDATE_FIELD = "candidate"
 class UserDefaultsAppSettingsStore(
     private val defaults: NSUserDefaults = NSUserDefaults.standardUserDefaults,
     private val ownerFile: Path = requireNotNull(documentsDirectory().path) { "iOS documents directory has no path" }.toPath() / OWNER_FILE,
-    private val firstRunFinished: () -> Boolean = { UserDefaultsOnboardingFlag().hasFinished() },
 ) : AppSettingsStore {
 
     private val files = FileSystem.SYSTEM
@@ -129,12 +128,7 @@ class UserDefaultsAppSettingsStore(
     private fun readBool(key: String, shipped: Boolean): Boolean =
         defaults.objectForKey(key)?.let { defaults.boolForKey(key) } ?: shipped
 
-    private fun readPlayOn(): Boolean {
-        if (defaults.objectForKey(PLAY_ON) != null) return defaults.boolForKey(PLAY_ON)
-        val on = playOnWhenUnset(firstRunFinished())
-        if (!on) defaults.setBool(false, PLAY_ON)
-        return on
-    }
+    private fun readPlayOn(): Boolean = if (defaults.objectForKey(PLAY_ON) != null) defaults.boolForKey(PLAY_ON) else true
 
     override fun write(choices: AppChoices) {
         moveOwnerOutOfDefaults()

@@ -16,10 +16,10 @@ enum class Flag(val key: String, val default: Boolean) {
     Tips("tips_on", default = true),
 
     /** #116: the Should column (voice add, import control, more splitting, year view, thanks). */
-    V2("v2_on", default = false),
+    V2("v2_on", default = true),
 
     /** #116: the Nice column, which is every play screen but the goal jar. */
-    Later("later_on", default = false),
+    Later("later_on", default = true),
 
     /** Stamps, guesses and challenges (with the run that earns stamps) on from the beta, ahead of [Later]. */
     PlayBeta("play_beta_on", default = true),

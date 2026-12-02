@@ -86,17 +86,14 @@ class UserDefaultsAppSettingsStoreTest {
     }
 
     @Test
-    fun `a phone that finished first run with no play key keeps play on`() {
-        val upgraded = UserDefaultsAppSettingsStore(defaults, ownerFile, firstRunFinished = { true })
-
-        assertTrue(upgraded.read().play.on)
-        assertNull(defaults.objectForKey("ptut-play-on"))
+    fun `a fresh install starts with play on`() {
+        assertTrue(UserDefaultsAppSettingsStore(defaults, ownerFile).read().play.on)
     }
 
     @Test
-    fun `a fresh install starts with play off and keeps it after first run`() {
-        assertFalse(UserDefaultsAppSettingsStore(defaults, ownerFile, firstRunFinished = { false }).read().play.on)
+    fun `the off an older build wrote by itself is not read`() {
+        defaults.setBool(false, "ptut-play-on")
 
-        assertFalse(UserDefaultsAppSettingsStore(defaults, ownerFile, firstRunFinished = { true }).read().play.on)
+        assertTrue(UserDefaultsAppSettingsStore(defaults, ownerFile).read().play.on)
     }
 }
