@@ -53,6 +53,15 @@ class ObservePlayOnUseCaseTest {
     }
 
     @Test
+    fun `the crew follows the main Play switch and no sub-switch`() = runTest {
+        val release = PlayGate(flagOn = true, debug = false, v2On = false, laterOn = false, betaOn = false)
+
+        assertTrue(on(PlayChoices(run = false, guess = false, challenges = false), release).crew().first())
+        assertFalse(on(PlayChoices(on = false), release).crew().first())
+        assertFalse(on(gate = PlayGate.Off).crew().first())
+    }
+
+    @Test
     fun `a sub-switch turns only its own parts off`() = runTest {
         val use = on(PlayChoices(guess = false))
 

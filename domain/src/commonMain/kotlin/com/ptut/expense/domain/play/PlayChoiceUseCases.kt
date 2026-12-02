@@ -33,6 +33,9 @@ class ObservePlayOnUseCase(
     operator fun invoke(part: PlayPart): Flow<Boolean> =
         choices().map { gate.offers(part) && it.play.allows(part) }.distinctUntilChanged()
 
+    /** The money crew: this build's play switch and the reader's main Play switch, no sub-switch. */
+    fun crew(): Flow<Boolean> = choices().map { gate.flagOn && it.play.on }.distinctUntilChanged()
+
     /** For a screen built once: the answer as it stands. */
     fun now(part: PlayPart): Boolean = gate.offers(part) && choices().value.play.allows(part)
 

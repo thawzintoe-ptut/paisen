@@ -34,7 +34,6 @@ import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.dayPartAt
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
-import com.ptut.expense.domain.play.PlayPart
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.slip.SlipPictures
 import com.ptut.expense.home.TodayLink
@@ -98,7 +97,7 @@ fun PtutApp() {
 
         // The money crew is play: one switch, read here, hides it on every screen.
         val playOn = koinInject<ObservePlayOnUseCase>()
-        val crewOn by remember(playOn) { playOn(PlayPart.Stamps) }.collectAsStateWithLifecycle(initialValue = false)
+        val crewOn by remember(playOn) { playOn.crew() }.collectAsStateWithLifecycle(initialValue = false)
 
         CompositionLocalProvider(LocalSlipPictures provides koinInject<SlipPictures>(), LocalMoneyCrew provides crewOn) {
             if (firstRunAnswered) AppLockGate { LedgerShell() } else FirstRun()
