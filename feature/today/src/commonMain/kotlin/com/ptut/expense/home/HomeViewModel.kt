@@ -210,7 +210,9 @@ sealed interface HomeUiState {
 }
 
 /** The way into the review queue, stated as a count and a reason rather than a bare badge. */
-data class ReviewCardUiModel(val title: String, val detail: String)
+
+/** [slipId] is set when one slip waits: the row opens it straight away, not the list. */
+data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null)
 
 /** The period's income and its signed net; [netBelowZero] is the one case that is money out. */
 data class IncomeLineUiModel(val income: String, val net: String, val netBelowZero: Boolean)
@@ -477,6 +479,7 @@ private fun ReviewCounts.asReviewCard(): ReviewCardUiModel {
     return ReviewCardUiModel(
         title = text.slipsToCheck(total),
         detail = reasons.joinToString(AppText.copy.phrases.listComma).replaceFirstChar { it.uppercase() },
+        slipId = onlySlipId,
     )
 }
 

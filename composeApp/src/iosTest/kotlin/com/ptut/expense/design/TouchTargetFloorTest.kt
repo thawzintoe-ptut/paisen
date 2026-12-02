@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -55,6 +56,7 @@ import com.ptut.expense.importer.FakeSlipSource
 import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
 import com.ptut.expense.importer.SlipImporter
+import com.ptut.expense.nav.LocalBarIdleHideMillis
 import com.ptut.expense.onboarding.FakeOnboardingFlag
 import com.ptut.expense.onboarding.FakePhotoAccessRequest
 import com.ptut.expense.onboarding.FakePhotoSettings
@@ -421,7 +423,7 @@ class TouchTargetFloorTest {
             )
         },
     ) {
-        PtutApp()
+        CompositionLocalProvider(LocalBarIdleHideMillis provides null) { PtutApp() }
     }
 }
 

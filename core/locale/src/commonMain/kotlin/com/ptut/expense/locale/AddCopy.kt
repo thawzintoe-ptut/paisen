@@ -48,6 +48,7 @@ data class AddCopy(
     val send: String = "Send",
     val allowMicrophone: String = "Allow the microphone in Settings to say it. Typing still works.",
     val saved: (amount: String, category: String) -> String = { amount, category -> "Saved $amount · $category" },
+    val addToGroup: (String) -> String = { group -> "Add to $group" },
     /** The saving that filled a goal jar. */
     val jarFull: (jar: String) -> String = { jar -> "Your jar is full: $jar" },
     val spentToday: (amount: String) -> String = { amount -> "Spent $amount today" },
@@ -88,6 +89,7 @@ val BurmeseAdd = AddCopy(
     send = "ပို့မယ်",
     allowMicrophone = "ပြောပြီး ထည့်ဖို့ ဆက်တင်မှာ မိုက်ခရိုဖုန်း ခွင့်ပြုပါ။ ရိုက်ထည့်တာကတော့ ရသေးတယ်။",
     saved = { amount, category -> "$amount သိမ်းပြီးပြီ · $category" },
+    addToGroup = { group -> "$group ထဲ ထည့်မယ်" },
     jarFull = { jar -> "$jar ပုလင်း ပြည့်ပြီ" },
     spentToday = { amount -> "ဒီနေ့ $amount သုံးထားတယ်" },
     spentThisWeek = { amount -> "ဒီအပတ် $amount သုံးထားတယ်" },
@@ -130,6 +132,7 @@ val ThaiAdd = AddCopy(
     send = "ส่ง",
     allowMicrophone = "อนุญาตไมโครโฟนในการตั้งค่าเพื่อพูด ยังพิมพ์ได้ตามปกติ",
     saved = { amount, category -> "บันทึก $amount แล้ว · $category" },
+    addToGroup = { group -> "เพิ่มใน $group" },
     jarFull = { jar -> "โหล $jar เต็มแล้ว" },
     spentToday = { amount -> "วันนี้ใช้ไป $amount" },
     spentThisWeek = { amount -> "สัปดาห์นี้ใช้ไป $amount" },

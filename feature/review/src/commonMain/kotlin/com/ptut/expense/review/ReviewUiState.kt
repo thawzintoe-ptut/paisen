@@ -33,4 +33,6 @@ data class ReviewUiState(
     val filedAutomatically: Int,
     /** V2 C05: the run card under an empty tray, or null with the run switched off. */
     val run: PlayStripUiModel? = null,
+    /** Slips whose shop already has a category, filed together by one button. */
+    val knownCount: Int = 0,
 )

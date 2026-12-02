@@ -2,11 +2,15 @@ package com.ptut.expense.review
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.EvidenceRetention
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.QueuedSlip
+import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.SUBSCRIPTION_STOP_MILLIS
 import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.filedUnder
+import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.isAutomatic
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.LedgerSpan
@@ -16,13 +20,23 @@ import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
 import com.ptut.expense.domain.play.TodayPlay
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.formatMinor
+import com.ptut.expense.domain.slip.ConfirmSlipUseCase
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
+import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.slip.GetSoonestEvidenceExpiryUseCase
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
+import com.ptut.expense.domain.slip.SlipConfirmation
+import com.ptut.expense.domain.slip.isReaderNoise
 import com.ptut.expense.domain.slip.shownShop
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.DisplayAmount
 import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.play.strip
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -55,13 +69,26 @@ class ReviewViewModel(
     private val soonestExpiry: GetSoonestEvidenceExpiryUseCase = GetSoonestEvidenceExpiryUseCase(clock),
     /** V2 C05: the run, for the card under an empty tray. None where nothing binds it. */
     observeTodayPlay: ObserveTodayPlayUseCase? = null,
+    /** The category a shop's rule files it under, or null for a shop with no rule. */
+    private val suggestCategory: (String) -> Category? = { null },
+    private val categories: List<Category> = Category.seed(),
+    private val findDebts: FindSlipDebtsUseCase = FindSlipDebtsUseCase(),
+    private val confirmSlip: ConfirmSlipUseCase? = null,
+    private val toasts: ToastMessages = ToastMessages(),
+    private val usageLog: UsageLog = UsageLog.None,
 ) : ViewModel() {
+
+    private var queued: List<QueuedSlip> = emptyList()
+    private var filing = false
 
     val uiState: StateFlow<ReviewUiState> = combine(
         observeQueuedSlips(),
         observeTransactions(LedgerSpan.Recent),
         observeTodayPlay?.invoke() ?: flowOf(TodayPlay.Off),
-    ) { slips, snapshot, play -> slips.toUiState(snapshot.filedRows()).copy(run = play.run?.strip(play.stampWaiting, slips.size)) }
+    ) { slips, snapshot, play ->
+        queued = slips
+        slips.toUiState(snapshot.filedRows()).copy(run = play.run?.strip(play.stampWaiting, slips.size))
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS),
@@ -77,6 +104,53 @@ class ReviewViewModel(
             discardSlip(id)
             haptics.deleted()
         }
+    }
+
+    /**
+     * One tap for every slip whose shop already has a category: a read amount in home money, no doubt
+     * on any field, and no group debt it might be paying. Each row can still be changed in History.
+     */
+    fun fileKnown() {
+        val confirm = confirmSlip ?: return
+        if (filing) return
+        val known = queued.mapNotNull { slip -> slip.knownCategory()?.let { slip to it } }
+        if (known.isEmpty()) return
+        filing = true
+        viewModelScope.launch {
+            var filed = 0
+            known.forEach { (slip, category) ->
+                val amount = slip.amount ?: return@forEach
+                val done = confirm(
+                    SlipConfirmation(
+                        slip = slip,
+                        categoryId = category.id,
+                        subCategoryId = null,
+                        amount = amount,
+                        foreign = null,
+                        typedShop = "",
+                        shopRead = true,
+                        planned = false,
+                        direction = slip.direction.filedUnder(category),
+                    ),
+                )
+                if (done.isSuccess) {
+                    filed++
+                    usageLog.log(UsageEvent.SlipFiled, mapOf(UsageFlag.Checked to false))
+                }
+            }
+            filing = false
+            if (filed > 0) {
+                haptics.saved()
+                toasts.show(ToastMessage(AppText.copy.slips.filedKnown(filed)))
+            }
+            if (filed < known.size) toasts.show(ToastMessage(AppText.copy.slips.knownNotFiled(known.size - filed), tone = ToastTone.Error))
+        }
+    }
+
+    private fun QueuedSlip.knownCategory(): Category? {
+        if (reason != ReviewReason.NewMerchant || amount == null || currency != Home.money.code || lowConfidence.isNotEmpty()) return null
+        if (merchant.isBlank() || merchant.isReaderNoise() || findDebts(this).isNotEmpty()) return null
+        return suggestCategory(merchant)?.takeIf { it in categories.forDirection(direction) }
     }
 
     /**
@@ -106,6 +180,7 @@ class ReviewViewModel(
         },
         retentionNote = retentionNote(),
         filedAutomatically = transactions.count { it.source.isAutomatic },
+        knownCount = if (confirmSlip == null) 0 else count { it.knownCategory() != null },
     )
 
     /**

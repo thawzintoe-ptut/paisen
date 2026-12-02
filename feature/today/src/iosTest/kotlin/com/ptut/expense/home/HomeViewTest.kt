@@ -156,7 +156,7 @@ class HomeViewTest {
         onOpenLedger: () -> Unit = {},
     ) = HomeView(
         uiState = uiState,
-        onOpenReview = {},
+        onOpenReview = { _ -> },
         onOpenLedger = onOpenLedger,
         onAddByHand = {},
         onFixImport = onFixImport,

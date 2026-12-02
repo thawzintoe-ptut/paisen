@@ -23,6 +23,7 @@ import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
+import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.agent.AnswerQuickAddQuestionUseCase
 import com.ptut.expense.domain.agent.InterpretQuickAddUseCase
 import com.ptut.expense.domain.forDirection
@@ -159,6 +160,115 @@ class AddViewModelTest : ViewModelTest() {
         viewModel.choose(Category.seed().first { it.id == "shopping" })
 
         assertEquals(listOf("shopping", "transport", "bills"), viewModel.uiState.value.chips.shown.map { it.id })
+    }
+
+    @Test
+    fun `an empty sheet opens on the most used category without counting as a change`() = runTest {
+        val viewModel = AddViewModel(
+            ledger = RecordingLedger(),
+            toasts = ToastMessages(),
+            categoryUsage = flowOf(mapOf("transport" to 5, "food" to 1)),
+        )
+        runCurrent()
+
+        assertEquals("transport", viewModel.uiState.value.category?.id)
+        assertFalse(viewModel.uiState.value.changed)
+
+        viewModel.choose(Category.seed().first { it.id == "food" })
+
+        assertEquals("food", viewModel.uiState.value.category?.id)
+        assertTrue(viewModel.uiState.value.changed)
+    }
+
+    @Test
+    fun `a recent spend fills the sheet and saves as it was`() = runTest {
+        val ledger = RecordingLedger()
+        val viewModel = AddViewModel(
+            ledger = ledger,
+            toasts = ToastMessages(),
+            recentAdds = flowOf(listOf(RecentAdd(Satang(6_000), "food", null, "Kopi Bar"))),
+        )
+        runCurrent()
+
+        val recent = viewModel.uiState.value.recents.single()
+        assertEquals("Kopi Bar ฿60", recent.label)
+
+        viewModel.useRecent(recent.add)
+        viewModel.save()
+        runCurrent()
+
+        val draft = ledger.recorded.single()
+        assertEquals(Satang(6_000), draft.amount)
+        assertEquals("food", draft.categoryId)
+        assertEquals("Kopi Bar", draft.memo)
+    }
+
+    @Test
+    fun `recent spends skip slips and repeats and keep the newest first`() {
+        fun row(id: String, at: Long, baht: Long, source: TransactionSource = TransactionSource.Manual) =
+            Transaction(id = id, occurredAtEpochMillis = at, amount = Satang(baht * 100), direction = Direction.Expense, categoryId = "food", counterparty = null, source = source)
+
+        val adds = listOf(row("a", 1, 60), row("b", 3, 60), row("c", 2, 45), row("d", 4, 90, TransactionSource.Scan)).recentAdds()
+
+        assertEquals(listOf(Satang(6_000), Satang(4_500)), adds.map { it.amount })
+    }
+
+    @Test
+    fun `a picked category is named on Save until the reader chooses one`() = runTest {
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), categoryUsage = flowOf(mapOf("food" to 3)))
+        runCurrent()
+        viewModel.type(AmountEntry("60"))
+
+        assertTrue(viewModel.uiState.value.saveLabel.endsWith(" · " + viewModel.uiState.value.category?.name))
+
+        viewModel.choose(Category.seed().first { it.id == "transport" })
+
+        assertEquals("Save ฿60", viewModel.uiState.value.saveLabel)
+    }
+
+    @Test
+    fun `the group chip goes once something other than the amount is given`() = runTest {
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), recentGroup = flowOf(RecentGroup("krabi", "Krabi trip", "THB", Long.MAX_VALUE)))
+        runCurrent()
+        viewModel.type(AmountEntry("60"))
+
+        assertTrue(viewModel.uiState.value.offersGroup)
+
+        viewModel.setMemo("Dinner")
+
+        assertFalse(viewModel.uiState.value.offersGroup)
+    }
+
+    @Test
+    fun `a picked category taken off stays off when the counts change`() = runTest {
+        val usage = MutableStateFlow(mapOf("food" to 3))
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), categoryUsage = usage)
+        runCurrent()
+
+        val picked = viewModel.uiState.value.category!!
+        viewModel.choose(picked)
+        assertEquals(picked, viewModel.uiState.value.category)
+        viewModel.choose(picked)
+        usage.value = mapOf("food" to 4)
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.category)
+    }
+
+    @Test
+    fun `a group last used over a week ago is not offered`() = runTest {
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), recentGroup = flowOf(RecentGroup("krabi", "Krabi trip", "THB", 0L)))
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.recentGroup)
+    }
+
+    @Test
+    fun `with nothing filed yet no category is picked`() = runTest {
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages())
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.category)
     }
 
     /**
@@ -955,11 +1065,15 @@ private fun AddViewModel(
     offersCurrencies: Boolean = false,
     rates: RateBook? = null,
     categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
+    recentAdds: Flow<List<RecentAdd>> = flowOf(emptyList()),
+    recentGroup: Flow<RecentGroup?> = flowOf(null),
 ): AddViewModel = AddViewModel(
     toasts = toasts,
     categories = categories,
     subCategories = subCategories,
     categoryUsage = categoryUsage,
+    recentAdds = recentAdds,
+    recentGroup = recentGroup,
     interpretQuickAdd = agent?.let(::InterpretQuickAddUseCase),
     answerQuestion = AnswerQuickAddQuestionUseCase(reader),
     speech = speech,

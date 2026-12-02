@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * What the sheet draws. It holds [AmountEntry] rather than a formatted string because the numpad
@@ -68,10 +69,18 @@ data class AddUiState(
     val entry: AmountEntry = AmountEntry(),
     val kind: Direction = Direction.Expense,
     val category: Category? = null,
+    /** True while [category] is the most used one, picked for the user rather than by them. */
+    val categorySuggested: Boolean = false,
+    /** True once the reader took the picked category off: no other is picked for them on this sheet. */
+    val pickDeclined: Boolean = false,
     /** The chips for [kind]. A salary has no business being offered Groceries. */
     val categories: List<Category> = Category.seed().forDirection(Direction.Expense),
     /** How often each category was filed, so the three chips drawn are the ones most likely wanted. */
     val categoryUsage: Map<String, Int> = emptyMap(),
+    /** Spends typed by hand before, drawn while the amount is empty so a repeat is a tap and SAVE. */
+    val recents: List<RecentAddUiModel> = emptyList(),
+    /** The group I last added to this week, or null. */
+    val recentGroup: RecentGroup? = null,
     /** The chosen category's own sub-categories. Empty until one with any is chosen (#111). */
     val subCategories: List<SubCategory> = emptyList(),
     val subCategory: SubCategory? = null,
@@ -154,13 +163,25 @@ data class AddUiState(
             null -> null
         }
 
-    /** "Save ฿60" once the row can be written, so the key says what it will write. */
+    /**
+     * "Save ฿60" once the row can be written, so the key says what it will write. A category the app
+     * picked is named on it too ("Save ฿60 · Food"), so a wrong pick is seen where the thumb lands.
+     */
     val saveLabel: String
-        get() = if (missing == null) AppText.copy.add.saveAmount(inHome.formatCompact()) else AppText.copy.common.save
+        get() = when {
+            missing != null -> AppText.copy.common.save
+            categorySuggested && category != null -> AppText.copy.add.saveAmount(inHome.formatCompact()) + " · " + category.name
+            else -> AppText.copy.add.saveAmount(inHome.formatCompact())
+        }
+
+    /** The group chip leaves for the group's form, which takes the amount and nothing else typed here. */
+    val offersGroup: Boolean
+        get() = recentGroup != null && kind == Direction.Expense && memo == null && occurredAtEpochMillis == null &&
+            (category == null || categorySuggested)
 
     /** #214: something typed or picked that closing the sheet would lose, so closing asks first. */
     val changed: Boolean
-        get() = !entry.isEmpty || category != null || memo != null || occurredAtEpochMillis != null || askText.isNotBlank()
+        get() = !entry.isEmpty || (category != null && !categorySuggested) || memo != null || occurredAtEpochMillis != null || askText.isNotBlank()
 }
 
 /**
@@ -234,6 +255,10 @@ class AddViewModel(
     private val subCategories: () -> List<SubCategory> = { emptyList() },
     /** Rows filed per category id, counted once for the app; none offers the categories in their own order. */
     private val categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
+    /** The last spends typed by hand, newest first. */
+    private val recentAdds: Flow<List<RecentAdd>> = flowOf(emptyList()),
+    private val recentGroup: Flow<RecentGroup?> = flowOf(null),
+    private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     /** #114: a haptic on every save and delete, played by the shell. */
     private val haptics: Haptics = Haptics(),
     /** A saving that fills a goal jar is a milestone. Null in a graph with no play book. */
@@ -256,6 +281,43 @@ class AddViewModel(
 ) : ViewModel() {
 
     private var usage: Map<String, Int> = emptyMap()
+    private var recents: List<RecentAdd> = emptyList()
+    private var lastGroup: RecentGroup? = null
+
+    /** Read on each open, so a group last used over a week ago stops showing even when nothing synced since. */
+    private fun freshGroup(): RecentGroup? = lastGroup?.takeIf { now() - it.addedAtEpochMillis <= RECENT_GROUP_MILLIS }
+
+    /** What the group's Add expense opens with: the typed figure, only when it is in the group's own money. */
+    fun groupAmount(): String? = state.value.let { current ->
+        current.entry.typed.takeIf { it.isNotEmpty() && current.recentGroup?.currency == current.currency.code }
+    }
+
+    /** A spend whose category was since deleted is not offered: it could not be saved as it was. */
+    private fun recentChips(): List<RecentAddUiModel> {
+        val spending = categories(Direction.Expense)
+        return recents.mapNotNull { add ->
+            val category = spending.firstOrNull { it.id == add.categoryId } ?: return@mapNotNull null
+            RecentAddUiModel("${add.memo ?: category.name} ${add.amount.formatCompact()}", add)
+        }
+    }
+
+    /** Fills the sheet as that spend was, for now; SAVE still writes it, so a wrong tap costs nothing. */
+    fun useRecent(add: RecentAdd) = state.update { current ->
+        val spending = categories(Direction.Expense)
+        val category = spending.firstOrNull { it.id == add.categoryId } ?: return@update current
+        val subs = subCategories().under(category.id)
+        current.copy(
+            entry = AmountEntry.of(add.amount),
+            kind = Direction.Expense,
+            categories = spending,
+            category = category,
+            categorySuggested = false,
+            subCategories = subs,
+            subCategory = subs.firstOrNull { it.id == add.subCategoryId },
+            memo = add.memo,
+            currency = home(),
+        ).priced()
+    }
 
     private val state = MutableStateFlow(fresh(voice = null))
     val uiState: StateFlow<AddUiState> = state.asStateFlow()
@@ -265,7 +327,19 @@ class AddViewModel(
         viewModelScope.launch {
             categoryUsage.collect { counted ->
                 usage = counted
-                state.update { it.copy(categoryUsage = counted) }
+                state.update { it.copy(categoryUsage = counted).let { next -> if (next.changed) next else next.withUsualCategory() } }
+            }
+        }
+        viewModelScope.launch {
+            recentAdds.collect { adds ->
+                recents = adds
+                state.update { it.copy(recents = recentChips()) }
+            }
+        }
+        viewModelScope.launch {
+            recentGroup.collect { group ->
+                lastGroup = group
+                state.update { it.copy(recentGroup = freshGroup()) }
             }
         }
         viewModelScope.launch { state.collect(::keepDraft) }
@@ -282,6 +356,7 @@ class AddViewModel(
             kind = kind,
             categories = categories(kind),
             category = category,
+            categorySuggested = category != null && savedState.get<Boolean>(DRAFT_SUGGESTED) == true,
             subCategories = subs,
             subCategory = savedState.get<String>(DRAFT_SUB)?.let { id -> subs.firstOrNull { it.id == id } },
             occurredAtEpochMillis = savedState.get<Long>(DRAFT_TIME),
@@ -300,6 +375,7 @@ class AddViewModel(
         savedState[DRAFT_PENDING] = current.entry.pending
         savedState[DRAFT_KIND] = current.kind.name
         savedState[DRAFT_CATEGORY] = current.category?.id
+        savedState[DRAFT_SUGGESTED] = current.categorySuggested
         savedState[DRAFT_SUB] = current.subCategory?.id
         savedState[DRAFT_TIME] = current.occurredAtEpochMillis
         savedState[DRAFT_MEMO] = current.memo
@@ -371,22 +447,32 @@ class AddViewModel(
         it.copy(
             kind = kind,
             category = null,
+            categorySuggested = false,
             categories = categories(kind),
             subCategories = emptyList(),
             subCategory = null,
-        )
+        ).withUsualCategory()
+    }
+
+    /** One tap fewer: an empty sheet opens on the category used most for its kind, shown chosen so a wrong one is one tap to change. */
+    private fun AddUiState.withUsualCategory(): AddUiState {
+        if (category != null || pickDeclined) return this
+        val usual = categories.filter { (categoryUsage[it.id] ?: 0) > 0 }.maxByOrNull { categoryUsage.getValue(it.id) } ?: return this
+        return copy(category = usual, categorySuggested = true, subCategories = subCategories().under(usual.id), subCategory = null)
     }
 
     /** The mic carries over: which languages this phone hears does not change between opens. */
     private fun fresh(voice: QuickAddVoice? = state.value.voice) = AddUiState(
         categories = categories(Direction.Expense),
         categoryUsage = usage,
+        recents = recentChips(),
+        recentGroup = freshGroup(),
         quickAdd = interpretQuickAdd != null,
         voice = voice?.copy(listening = false),
         currency = home(),
         entry = AmountEntry(digits = home().digits),
         offersCurrencies = offersCurrencies,
-    )
+    ).withUsualCategory()
 
     /** Every fresh sheet opens on the home currency; another one is picked per entry. */
     private fun home(): Currency = Currencies.of(Home.money.code)
@@ -412,6 +498,7 @@ class AddViewModel(
             kind = merged.picks.kind,
             categories = merged.categories,
             category = merged.picks.category,
+            categorySuggested = current.categorySuggested && merged.picks.category?.id == current.category?.id,
             subCategories = merged.subCategories,
             subCategory = merged.picks.subCategory,
             occurredAtEpochMillis = merged.picks.occurredAtEpochMillis,
@@ -579,8 +666,9 @@ class AddViewModel(
      * the categories are on each switch, because this holder lives as long as the shell.
      */
     fun choose(category: Category) = state.update {
-        val chosen = if (it.category?.id == category.id) null else category
-        it.copy(category = chosen, subCategories = subCategories().under(chosen?.id), subCategory = null)
+        // A tap on the app's pick keeps it: the reader wanted that one. A second tap takes it off.
+        val chosen = if (it.category?.id == category.id && !it.categorySuggested) null else category
+        it.copy(category = chosen, categorySuggested = false, pickDeclined = it.pickDeclined || chosen == null, subCategories = subCategories().under(chosen?.id), subCategory = null)
     }
 
     /** The category ids the sheet had when it left for Categories, so one made there can be picked on return. */
@@ -606,6 +694,7 @@ class AddViewModel(
             current.copy(
                 categories = now,
                 category = chosen,
+                categorySuggested = current.categorySuggested && chosen?.id == current.category?.id,
                 subCategories = subs,
                 subCategory = current.subCategory?.takeIf { sub -> chosen?.id == current.category?.id && subs.any { it.id == sub.id } },
             )
@@ -692,11 +781,12 @@ class AddViewModel(
         const val DRAFT_PENDING = "add.pending"
         const val DRAFT_KIND = "add.kind"
         const val DRAFT_CATEGORY = "add.category"
+        const val DRAFT_SUGGESTED = "add.suggested"
         const val DRAFT_SUB = "add.sub"
         const val DRAFT_TIME = "add.time"
         const val DRAFT_MEMO = "add.memo"
         const val DRAFT_CURRENCY = "add.currency"
         const val DRAFT_RATE = "add.rate"
-        val DRAFT_KEYS = listOf(DRAFT_AMOUNT, DRAFT_PENDING, DRAFT_KIND, DRAFT_CATEGORY, DRAFT_SUB, DRAFT_TIME, DRAFT_MEMO, DRAFT_CURRENCY, DRAFT_RATE)
+        val DRAFT_KEYS = listOf(DRAFT_AMOUNT, DRAFT_PENDING, DRAFT_KIND, DRAFT_CATEGORY, DRAFT_SUGGESTED, DRAFT_SUB, DRAFT_TIME, DRAFT_MEMO, DRAFT_CURRENCY, DRAFT_RATE)
     }
 }

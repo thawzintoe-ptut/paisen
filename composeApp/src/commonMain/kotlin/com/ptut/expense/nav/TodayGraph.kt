@@ -49,7 +49,8 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
             questionTip = playTip(PlayTip.Question),
             onDeleteRow = { id, name -> viewModel.deleteRow(id, name) { nav.openTransaction(id) } },
             uiState = state,
-            onOpenReview = { nav.navigate(PtutRoute.Review) { launchSingleTop = true } },
+            // One slip waiting opens its check straight away; the list is one more screen for nothing.
+            onOpenReview = { slipId -> nav.navigate(slipId?.let { PtutRoute.ConfirmSlip(it) } ?: PtutRoute.Review) { launchSingleTop = true } },
             // Reports owns the week and the month; the category totals line is Today's door to it.
             onOpenReports = { nav.openTabAt(PtutRoute.Reports) },
             onCategoryLine = viewModel::reportsTapped,

@@ -33,7 +33,12 @@ enum class HomePeriod { Today, Week, Month }
 data class TargetWeek(val categoryId: String, val progress: TargetProgress)
 
 /** The slips waiting in To check, counted by why each one waits. */
-data class ReviewCounts(val total: Int, private val byReason: Map<ReviewReason, Int>) {
+data class ReviewCounts(
+    val total: Int,
+    private val byReason: Map<ReviewReason, Int>,
+    /** The one waiting slip, so Today can open it without the list; null when two or more wait. */
+    val onlySlipId: String? = null,
+) {
     fun of(reason: ReviewReason): Int = byReason[reason] ?: 0
 }
 
@@ -103,7 +108,7 @@ class GetHomeSummaryUseCase {
             weekByDay = if (period == HomePeriod.Today && ledger is LedgerSnapshot.Rows) history.spendPerDay(ReportPeriod.Week.rangeContaining(today)) else null,
             byCategory = transactions.spendByCategory(categories, names.unknown, names.unsorted),
             target = target?.takeIf { period == HomePeriod.Week }?.let { TargetWeek(it.categoryId, history.thisWeek(it, today)) },
-            review = queued.takeIf { it.isNotEmpty() }?.let { slips -> ReviewCounts(slips.size, slips.groupingBy { it.reason }.eachCount()) },
+            review = queued.takeIf { it.isNotEmpty() }?.let { slips -> ReviewCounts(slips.size, slips.groupingBy { it.reason }.eachCount(), slips.singleOrNull()?.id) },
             history = history,
         )
     }

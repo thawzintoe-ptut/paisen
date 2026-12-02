@@ -56,11 +56,13 @@ import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
+import com.ptut.expense.domain.categories.chips
 import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.QuickSplit
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.AskBeforeLeaving
+import com.ptut.expense.ui.sky.CategoryChipRow
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -191,9 +193,20 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             }
             // #186: a locked date still shows; it only stops opening the picker.
             SkyDateTimeRow(epochMillis = form.occurredAtEpochMillis, onPick = actions.onTime, enabled = !form.locked)
-            IconRow(icon = state.categoryIcon?.let { PtutIcon.named(it) } ?: PtutIcon.ReceiptLong, onClick = if (form.categoryLocked) null else ({ sheet = SHEET_CATEGORY })) {
-                Text(state.categoryName ?: words.pickCategory, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                if (!form.categoryLocked) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
+            if (form.categoryLocked) {
+                IconRow(icon = state.categoryIcon?.let { PtutIcon.named(it) } ?: PtutIcon.ReceiptLong) {
+                    Text(state.categoryName ?: words.pickCategory, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                }
+            } else {
+                // Chips in place of a row and its sheet: changing the picked category is one tap, not two.
+                CategoryChipRow(
+                    chips = state.categories.chips(state.categories.firstOrNull { it.id == form.categoryId }, emptyMap()),
+                    all = state.categories,
+                    selectedId = form.categoryId,
+                    onPick = { actions.onCategory(it.id) },
+                    icons = true,
+                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                )
             }
             IconRow(icon = PtutIcon.ListAlt) {
                 SharedTextField(value = form.note, onValueChange = actions.onNote, label = text.common.note, placeholder = words.addNote)
@@ -239,25 +252,6 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
                             skySheet.close {
                                 sheet = null
                                 actions.onCurrency(currency)
-                            }
-                        },
-                    )
-                }
-            }
-        }
-
-        SHEET_CATEGORY -> SkyBottomSheet(onDismissRequest = { sheet = null }) { skySheet ->
-            Text(text.common.category, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                state.categories.forEach { category ->
-                    SkyChoiceRow(
-                        label = category.name,
-                        selected = category.id == form.categoryId,
-                        icon = PtutIcon.named(category.icon),
-                        onClick = {
-                            skySheet.close {
-                                sheet = null
-                                actions.onCategory(category.id)
                             }
                         },
                     )
@@ -653,7 +647,6 @@ private fun CloseOnBack(onBack: () -> Unit) {
 }
 
 private const val SHEET_CURRENCY = "currency"
-private const val SHEET_CATEGORY = "category"
 private const val SHEET_QUICK = "quick"
 private const val SHEET_REMOVE = "remove"
 private const val SHEET_DISCARD = "discard"

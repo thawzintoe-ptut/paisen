@@ -2,6 +2,7 @@ package com.ptut.expense.add
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,6 +57,7 @@ import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.pickerLabel
+import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.CommonCopy
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.currencyCopy
@@ -69,6 +71,7 @@ import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
+import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyChoice
 import com.ptut.expense.ui.sky.SkyChoiceRow
 import com.ptut.expense.ui.sky.SkyChoiceSheet
@@ -103,6 +106,10 @@ data class AddActions(
     val onAskText: (String) -> Unit = {},
     /** More's sheet goes on to Categories through these; null where the shell offers no way there. */
     val manageCategories: CategoryManage? = null,
+    /** A recent spend fills the sheet; SAVE still writes it. */
+    val onRecent: (RecentAdd) -> Unit = {},
+    /** Leaves this sheet for that group's Add expense. */
+    val onGroup: (RecentGroup) -> Unit = {},
 )
 
 /** #212: the mic. Opened with the sheet, and whatever it was hearing is dropped when the sheet closes. */
@@ -206,6 +213,21 @@ fun AddSheet(
                     )
                 }
                 if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
+            }
+
+            // Before anything is typed, the usual spends: one tap fills the sheet, SAVE is the second.
+            if (uiState.kind == Direction.Expense && uiState.entry.isEmpty && uiState.recents.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    uiState.recents.forEach { recent ->
+                        SkyChip(label = recent.label, selected = false, onClick = { actions.onRecent(recent.add) }, height = SkySizes.sheetChip, icon = PtutIcon.History.image)
+                    }
+                }
+            }
+
+            // A spend for the group used this week goes straight to its split, not Shared, the group and its +.
+            // Only while the amount is all that was given: the group's form cannot take a note, time or chosen category.
+            uiState.recentGroup?.takeIf { uiState.offersGroup }?.let { group ->
+                SkyChip(label = AppText.copy.add.addToGroup(group.name), selected = false, onClick = { actions.onGroup(group) }, height = SkySizes.sheetChip, icon = PtutIcon.Group.image)
             }
 
             // Anything but baht counts as baht at a rate: one line says what it comes to, and a tap changes the rate.

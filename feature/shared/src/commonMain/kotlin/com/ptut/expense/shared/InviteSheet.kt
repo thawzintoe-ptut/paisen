@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +62,14 @@ fun InviteSheet(
     var options by rememberSaveable { mutableStateOf(false) }
     var copied by rememberSaveable { mutableStateOf<String?>(null) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    // Make link was tapped to share it, so the share sheet opens once the link exists, without a second tap.
+    var shareWhenReady by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(invite?.link, invite?.active) {
+        if (shareWhenReady && invite != null && invite.active) {
+            shareWhenReady = false
+            share(words.message(groupName, invite.link))
+        }
+    }
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.invitePeople, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         when {
@@ -71,7 +80,10 @@ fun InviteSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = Spacing.xs),
                 )
-                SkyButton(words.makeLink, onClick = onMakeLink, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+                SkyButton(words.makeLink, onClick = {
+                    shareWhenReady = true
+                    onMakeLink()
+                }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
                 SkyTextAction(label = words.notNow, onClick = { sheet.close(onDismiss) }, enabled = true, modifier = Modifier.padding(top = Spacing.xs))
             }
 

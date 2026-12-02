@@ -361,7 +361,17 @@ private fun LedgerShell() {
         }
     }
 
-    AddSheetHost(addViewModel = addViewModel, open = addOpen, onClose = { addOpen = false }, manage = manageCategories)
+    AddSheetHost(
+        addViewModel = addViewModel,
+        open = addOpen,
+        onClose = { addOpen = false },
+        manage = manageCategories,
+        onGroup = { group ->
+            val amount = addViewModel.groupAmount()
+            addOpen = false
+            navController.navigate(PtutRoute.AddSharedExpense(group.id, amount = amount)) { launchSingleTop = true }
+        },
+    )
 
     // One phone at a time: a newer sign-in on another phone signed this one out at the last sync.
     val signedOutElsewhere by remember(sharedSync) { sharedSync?.signedOutElsewhere ?: MutableStateFlow(false) }.collectAsStateWithLifecycle()

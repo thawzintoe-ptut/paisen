@@ -75,6 +75,8 @@ fun ReviewView(
     onTurnStamp: (String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Files every slip from a shop with a category; the card count says how many. */
+    onFileKnown: () -> Unit = {},
 ) {
     val text = LocalCopy.current.slips
     Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -132,6 +134,10 @@ fun ReviewView(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = Spacing.xs),
                     )
+                    // Two or more: one slip is quicker checked on its own screen.
+                    if (state.knownCount >= 2) {
+                        SkyButton(text.fileKnown(state.knownCount), onClick = onFileKnown, modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm))
+                    }
                 }
             }
 

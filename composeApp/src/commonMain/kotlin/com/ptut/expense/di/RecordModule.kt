@@ -1,6 +1,9 @@
 package com.ptut.expense.di
 
 import com.ptut.expense.add.AddViewModel
+import com.ptut.expense.add.RecentAdd
+import com.ptut.expense.add.recentAdds
+import com.ptut.expense.add.recentGroup
 import com.ptut.expense.agent.AgentLoop
 import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.confirm.ConfirmSlipViewModel
@@ -13,6 +16,7 @@ import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.rules.forShop
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
+import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.edit.EditTransactionViewModel
@@ -31,9 +35,11 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
+import kotlin.time.Clock
 
 // Above the module: a top-level val is read in file order, and the module reads this one.
 private val CATEGORY_USAGE = named("categoryUsage")
+private val RECENT_ADDS = named("recentAdds")
 
 /** Every way a row is written or changed: the Add sheet, the slip queue, one record and its edit. */
 val recordModule: Module = module {
@@ -46,12 +52,23 @@ val recordModule: Module = module {
             .stateIn(appScope(), SharingStarted.WhileSubscribed(5_000), emptyMap())
     }
 
+    single(RECENT_ADDS) {
+        get<LedgerRepository>().allTransactions
+            .map { snapshot -> (snapshot as? LedgerSnapshot.Rows)?.transactions.orEmpty().recentAdds() }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .stateIn(appScope(), SharingStarted.WhileSubscribed(5_000), emptyList())
+    }
+
     // "A slip closes the debt", behind its own switch until it has been tried with real groups.
     factory { FindSlipDebtsUseCase(enabled = flagOn(Flag.SlipGroupDebt), shared = getOrNull()) }
 
     // The retention is read when the screen is built, like the categories: a change made
     // while the queue is on top shows the next time it is opened, not under the reader's thumb.
     viewModel {
+        // Resolved here, not inside the lambda: Koin's scope is gone by the time the list calls it.
+        val rules = getOrNull<RuleRepository>()
+        val stored = storedCategories()
         ReviewViewModel(
             observeQueuedSlips = get(),
             observeTransactions = get(),
@@ -60,6 +77,12 @@ val recordModule: Module = module {
             haptics = get(),
             soonestExpiry = get(),
             observeTodayPlay = get(),
+            suggestCategory = { shop -> rules?.rules?.value?.forShop(shop)?.let { rule -> stored.firstOrNull { it.id == rule.categoryId } } },
+            categories = stored,
+            findDebts = get(),
+            confirmSlip = get(),
+            toasts = get(),
+            usageLog = getOrNull() ?: UsageLog.None,
         )
     }
 
@@ -128,6 +151,11 @@ val recordModule: Module = module {
             toasts = get(),
             categories = { scope.storedCategories().forDirection(it) },
             categoryUsage = categoryUsage(),
+            recentAdds = get<StateFlow<List<RecentAdd>>>(RECENT_ADDS),
+            recentGroup = get<ObserveSharedSnapshotUseCase>().invoke()
+                .map { it.recentGroup(Clock.System.now().toEpochMilliseconds()) }
+                .distinctUntilChanged()
+                .flowOn(Dispatchers.Default),
             subCategories = { scope.storedSubCategories() },
             haptics = get(),
             jarFilledBy = getOrNull(),

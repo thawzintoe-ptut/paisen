@@ -47,6 +47,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -59,6 +60,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -80,7 +84,9 @@ import com.ptut.expense.design.rememberGlassBackdrop
 import com.ptut.expense.design.rememberPressScale
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.ui.rememberScreenReader
 import com.ptut.expense.ui.sky.CappedFontScale
+import kotlinx.coroutines.delay
 
 /**
  * The chrome around the nav graph: a floating tab capsule with Add beside it (V2 N01–N05, #106),
@@ -108,8 +114,23 @@ fun PtutShell(
     toast: @Composable () -> Unit,
     frosted: Boolean = false,
     lively: Boolean = true,
+    /** How long the bar stays after the last touch anywhere on screen; null keeps it up. */
+    idleHideMillis: Long? = LocalBarIdleHideMillis.current,
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    // Any touch, on any screen, brings the bar back and restarts the wait.
+    var touches by remember { mutableIntStateOf(0) }
+    var awake by remember { mutableStateOf(true) }
+    // TalkBack and VoiceOver move by swipes the shell cannot count, so with one on the bar never hides.
+    val screenReader = rememberScreenReader()
+    LaunchedEffect(touches, slot, idleHideMillis) {
+        awake = true
+        if (idleHideMillis != null) {
+            delay(idleHideMillis)
+            awake = screenReader.isOn()
+        }
+    }
+
     // The tab the bar last lit, so it keeps lighting it while it slides away.
     var shown by remember { mutableStateOf(slot ?: BarDestination.Today) }
     if (slot != null) shown = slot
@@ -121,7 +142,20 @@ fun PtutShell(
 
     CompositionLocalProvider(LocalGlassOn provides frosted) {
         val backdrop = rememberGlassBackdrop()
-        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                // Watches in the first pass and consumes nothing, so every screen still gets its own touches.
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) touches++
+                        }
+                    }
+                },
+        ) {
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tint))
             Box(Modifier.fillMaxSize().glassSource(backdrop)) {
                 content(WindowInsets.systemBars.asPaddingValues())
@@ -140,7 +174,7 @@ fun PtutShell(
                 // the keyboard when one is up; the bar stays put under it.
                 Box(Modifier.imePadding()) { CompositionLocalProvider(LocalShellBackdrop provides backdrop) { toast() } }
                 AnimatedVisibility(
-                    visible = slot != null,
+                    visible = slot != null && awake,
                     enter = fadeIn(tween(move, easing = motion.standard)) +
                         slideInVertically(tween(move, easing = motion.standard)) { it },
                     exit = fadeOut(tween(move, easing = motion.exit)) +
@@ -472,3 +506,9 @@ private const val PRESS_STIFFNESS = 900f
 private const val QUARTER_TURN = 90f
 private const val TURN_DAMPING = 0.6f
 private const val TURN_STIFFNESS = 400f
+
+/** The shell's wait before the bar hides; tests whose clock jumps ahead provide null to keep it up. */
+val LocalBarIdleHideMillis = staticCompositionLocalOf<Long?> { BAR_IDLE_MILLIS }
+
+/** Five seconds without a touch: long enough to read a screen, short enough to give the bottom back. */
+private const val BAR_IDLE_MILLIS = 5_000L

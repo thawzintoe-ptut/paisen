@@ -803,6 +803,16 @@ class HomeViewModelTest : ViewModelTest() {
             val review = (awaitItem() as HomeUiState.Success).review
             assertEquals("2 slips to check", review?.title)
             assertEquals("One new shop, one unreadable amount", review?.detail)
+            assertNull(review?.slipId)
+        }
+    }
+
+    @Test
+    fun oneWaitingSlipIsOpenedDirectly() = runTest {
+        val viewModel = viewModel(transactions = emptyList(), queued = listOf(slip("q1", "Cafe", ReviewReason.NewMerchant)))
+
+        viewModel.uiState.test {
+            assertEquals("q1", awaitSuccess().review?.slipId)
         }
     }
 

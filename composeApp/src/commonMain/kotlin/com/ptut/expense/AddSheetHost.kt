@@ -13,6 +13,7 @@ import com.ptut.expense.add.AddRateActions
 import com.ptut.expense.add.AddSheet
 import com.ptut.expense.add.AddViewModel
 import com.ptut.expense.add.AddVoiceActions
+import com.ptut.expense.add.RecentGroup
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.CategoryManage
 import com.ptut.expense.ui.sky.SkyBottomSheet
@@ -21,7 +22,13 @@ import com.ptut.expense.ui.sky.SkyDiscardSheet
 /** The Add sheet over whatever is on screen, while [open]; [onClose] is how it shuts itself. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun AddSheetHost(addViewModel: AddViewModel, open: Boolean, onClose: () -> Unit, manage: CategoryManage? = null) {
+internal fun AddSheetHost(
+    addViewModel: AddViewModel,
+    open: Boolean,
+    onClose: () -> Unit,
+    manage: CategoryManage? = null,
+    onGroup: (RecentGroup) -> Unit = {},
+) {
     val addState by addViewModel.uiState.collectAsStateWithLifecycle()
 
     // The sheet closes on the write finishing, not on the tap: a save that failed must leave
@@ -57,6 +64,8 @@ internal fun AddSheetHost(addViewModel: AddViewModel, open: Boolean, onClose: ()
                         onQuickAdd = addViewModel::quickAdd,
                         onAskText = addViewModel::typeAsk,
                         manageCategories = manage,
+                        onRecent = addViewModel::useRecent,
+                        onGroup = onGroup,
                     )
                 },
                 voiceActions = remember(addViewModel) {

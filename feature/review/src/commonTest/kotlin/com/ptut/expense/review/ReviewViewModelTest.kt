@@ -3,6 +3,7 @@ package com.ptut.expense.review
 import app.cash.turbine.test
 import com.ptut.expense.ViewModelTest
 import com.ptut.expense.domain.BangkokTime
+import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.QueuedSlip
@@ -23,6 +24,7 @@ import com.ptut.expense.domain.play.StampKind
 import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.settings.appSettings
+import com.ptut.expense.domain.slip.ConfirmSlipUseCase
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.QueuedSlipEntry
@@ -38,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDate
@@ -210,12 +213,33 @@ class ReviewViewModelTest : ViewModelTest() {
         assertTrue(source.remaining.isEmpty(), "the picture outlived the row that explained it")
     }
 
+    @Test
+    fun `files only the slips whose shop already has a category`() = runTest {
+        val store = InMemoryImportStore()
+        val vm = viewModel(
+            queued = listOf(slip("q1", Satang(6_000), merchant = "Kopi Bar"), slip("q2", Satang(4_500), merchant = "Kopi Bar"), slip("q3", Satang(9_000)), slip("q4", null, merchant = "Kopi Bar")),
+            store = store,
+            knownShops = mapOf("Kopi Bar" to "food"),
+        )
+        backgroundScope.launch { vm.uiState.collect {} }
+        runCurrent()
+
+        assertEquals(2, vm.uiState.value.knownCount)
+
+        vm.fileKnown()
+        runCurrent()
+
+        assertEquals(listOf("q1", "q2"), store.confirmed.map { it.queuedSlipId })
+        assertTrue(store.confirmed.all { it.categoryId == "food" })
+    }
+
     private fun viewModel(
         queued: List<QueuedSlip>,
         source: FakeSlipSource = FakeSlipSource(),
         store: InMemoryImportStore = InMemoryImportStore(),
         filed: List<Transaction> = emptyList(),
         play: FakePlayBook? = null,
+        knownShops: Map<String, String> = emptyMap(),
     ): ReviewViewModel {
         val ledger = FakeLedger(queued, filed)
         val discards = SlipDiscards(SlipImporter(source, FakeSlipTextReader(), store), ToastMessages(), CoroutineScope(Dispatchers.Main)) { Duration.ZERO }
@@ -224,6 +248,8 @@ class ReviewViewModelTest : ViewModelTest() {
             observeTransactions = ObserveTransactionsUseCase(ledger),
             discardSlip = DiscardSlipWithUndoUseCase(discards),
             clock = fixedClock,
+            suggestCategory = { shop -> knownShops[shop]?.let { id -> Category.seed().first { it.id == id } } },
+            confirmSlip = ConfirmSlipUseCase(SlipImporter(source, FakeSlipTextReader(), store), fixedClock),
             observeTodayPlay = play?.let { book ->
                 ObserveTodayPlayUseCase(
                     playOn = ObservePlayOnUseCase(ObserveAppChoicesUseCase(appSettings(AppChoices())), PlayGate(flagOn = true, debug = true)),

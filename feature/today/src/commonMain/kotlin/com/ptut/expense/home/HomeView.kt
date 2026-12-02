@@ -105,7 +105,7 @@ import com.ptut.expense.ui.sky.skyItem
 @Composable
 fun HomeView(
     uiState: HomeUiState,
-    onOpenReview: () -> Unit,
+    onOpenReview: (slipId: String?) -> Unit,
     onOpenLedger: () -> Unit,
     onAddByHand: () -> Unit,
     onFixImport: (ImportFix) -> Unit,
@@ -176,7 +176,7 @@ fun HomeView(
 @Composable
 private fun LoadedHome(
     state: HomeUiState.Success,
-    onOpenReview: () -> Unit,
+    onOpenReview: (slipId: String?) -> Unit,
     onOpenLedger: () -> Unit,
     onAddByHand: () -> Unit,
     onFixImport: (ImportFix) -> Unit,
@@ -397,12 +397,12 @@ private fun LoadedHome(
 
 /** Slips waiting, on the quiet card fill: a to-do is not money going out, so never ruby. The whole card is the door (03). */
 @Composable
-private fun ReviewRow(review: ReviewCardUiModel, onOpenReview: () -> Unit, modifier: Modifier = Modifier) {
+private fun ReviewRow(review: ReviewCardUiModel, onOpenReview: (slipId: String?) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(PtutRadii.r20)
-            .tappable(PtutRadii.r20, Role.Button, onClick = onOpenReview)
+            .tappable(PtutRadii.r20, Role.Button) { onOpenReview(review.slipId) }
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             .padding(Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),

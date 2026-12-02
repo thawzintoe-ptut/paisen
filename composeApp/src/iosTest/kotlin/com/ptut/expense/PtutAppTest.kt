@@ -1,6 +1,7 @@
 package com.ptut.expense
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
@@ -40,6 +41,7 @@ import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
 import com.ptut.expense.importer.SlipImporter
 import com.ptut.expense.nav.BarDestination
+import com.ptut.expense.nav.LocalBarIdleHideMillis
 import com.ptut.expense.onboarding.FakeOnboardingFlag
 import com.ptut.expense.onboarding.FakePhotoAccessRequest
 import com.ptut.expense.onboarding.FakePhotoSettings
@@ -135,7 +137,7 @@ class PtutAppTest {
             )
         },
     ) {
-        PtutApp()
+        CompositionLocalProvider(LocalBarIdleHideMillis provides null) { PtutApp() }
     }
 
     /**
@@ -296,6 +298,9 @@ class PtutAppTest {
 
         onNodeWithContentDescription("Add an expense by hand").performClick()
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performTextInput("485")
+        // The sheet opens on the most used category; two taps on a chip leave none chosen.
+        onNode(hasText("Food & drink") and hasClickAction()).performClick()
+        onNode(hasText("Food & drink") and hasClickAction()).performClick()
         onNodeWithText("Pick a category to save this").assertIsDisplayed()
 
         onNodeWithContentDescription("Save").performClick()
