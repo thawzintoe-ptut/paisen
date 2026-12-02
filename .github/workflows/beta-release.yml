@@ -29,6 +29,7 @@ jobs:
     needs: meta
     permissions:
       checks: read
+      actions: read
     uses: ./.github/workflows/main-checks-gate.yml
     with:
       label: Android checks
@@ -62,6 +63,7 @@ jobs:
     if: vars.IOS_SIDELOAD_ENABLED == 'true' || vars.IOS_ENABLED == 'true'
     permissions:
       checks: read
+      actions: read
     uses: ./.github/workflows/main-checks-gate.yml
 
   # checks and tests are skipped when main's run passed, so the status check reads the gate first.

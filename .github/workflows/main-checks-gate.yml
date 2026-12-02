@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       checks: read
+      actions: read
     outputs:
       passed: ${{ steps.wait.outputs.passed }}
     steps:
@@ -50,6 +51,12 @@ jobs:
               -f check_name="$1" -f filter=latest \
               --jq 'if .total_count == 0 then "missing" else (.check_runs[0].conclusion // "running") end'
           }
+          # main's own push runs still going on this commit. A summary check such as 'Unit tests (iOS)'
+          # only appears once its shards finish. The release runs on the tag, so it is not counted.
+          main_busy() {
+            gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
+              --jq '[.workflow_runs[] | select(.status != "completed")] | length'
+          }
           for attempt in $(seq 80); do
             waiting=0
             while IFS= read -r check; do
@@ -58,9 +65,10 @@ jobs:
               case "$s" in
                 success) ;;
                 running) waiting=1 ;;
-                # main's run shows up within seconds of the push; after 2 minutes there is none.
+                # main's run shows up within seconds of the push; after 2 minutes, and with none of
+                # main's checks still running, there is none.
                 missing)
-                  if [ "$attempt" -le 4 ]; then
+                  if [ "$attempt" -le 4 ] || [ "$(main_busy)" -gt 0 ]; then
                     waiting=1
                   elif [ "$FALLBACK" = true ]; then
                     echo "::notice::main's CI never ran '$check' on $GITHUB_SHA, so the release runs the checks itself."
