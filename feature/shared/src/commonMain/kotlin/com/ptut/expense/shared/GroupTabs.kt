@@ -99,25 +99,26 @@ internal fun GroupHeader(
                     modifier = Modifier.skyShared(SkySharedKey(state.groupId, SkySharedKey.Part.Name)),
                 )
                 Text(state.memberLine, style = MaterialTheme.typography.bodyLarge, color = on)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-                state.headerMembers.forEach { member ->
-                    MemberAvatar(
-                        label = member.label,
-                        isMe = member.isMe,
-                        size = SkySizes.chip,
-                        modifier = Modifier
-                            .semantics { contentDescription = if (member.joined) member.name else text.detail.notJoined(member.name) }
-                            .then(if (member.joined) Modifier else Modifier.alpha(NOT_JOINED_ALPHA)),
-                    )
-                }
-                state.moreMembers?.let { more ->
-                    MemberAvatar(
-                        label = more.label,
-                        isMe = false,
-                        size = SkySizes.chip,
-                        modifier = Modifier.semantics { contentDescription = more.description },
-                    )
+                // Under the name, not beside it: four avatars left a long name a few letters wide.
+                Row(Modifier.padding(top = Spacing.xxs), horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                    state.headerMembers.forEach { member ->
+                        MemberAvatar(
+                            label = member.label,
+                            isMe = member.isMe,
+                            size = SkySizes.chip,
+                            modifier = Modifier
+                                .semantics { contentDescription = if (member.joined) member.name else text.detail.notJoined(member.name) }
+                                .then(if (member.joined) Modifier else Modifier.alpha(NOT_JOINED_ALPHA)),
+                        )
+                    }
+                    state.moreMembers?.let { more ->
+                        MemberAvatar(
+                            label = more.label,
+                            isMe = false,
+                            size = SkySizes.chip,
+                            modifier = Modifier.semantics { contentDescription = more.description },
+                        )
+                    }
                 }
             }
         }

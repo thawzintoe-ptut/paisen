@@ -146,7 +146,8 @@ private fun LoadedLedger(
             state.monthOf(under?.key)
         }
     }
-    val railWidth = with(density) { railWidthPx.toDp() } + Spacing.xxs
+    // The rail, its end padding, and a gap so amounts and times never touch the month labels.
+    val railWidth = with(density) { railWidthPx.toDp() } + Spacing.xxs + Spacing.xs
     val rowEnd = if (state.hasMonthIndex && railWidthPx > 0) maxOf(Spacing.md, railWidth) else Spacing.md
 
     Box(modifier = Modifier.fillMaxSize()) {

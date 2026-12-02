@@ -58,8 +58,9 @@ fun KeyboardAmountField(
     Box(contentAlignment = Alignment.CenterStart, modifier = modifier) {
         if (entry.typed.isEmpty()) Text("0", style = MaterialTheme.ptutType.sheet, color = MaterialTheme.colorScheme.onSurfaceVariant)
         BasicTextField(
-            // Follows the entry if it changed under the field, so the two never disagree.
-            value = if (field.text == entry.typed) field else TextFieldValue(entry.typed, entry.selection()),
+            // Follows the entry if it changed under the field, so the two never disagree. Unfocused,
+            // a figure filled in from elsewhere (a typed phrase) is not left showing a selection.
+            value = if (field.text == entry.typed) field else TextFieldValue(entry.typed, if (focused) entry.selection() else TextRange(entry.typed.length)),
             onValueChange = { next ->
                 val typed = AmountEntry.ofText(next.text, entry.digits) ?: return@BasicTextField
                 field = next.copy(text = typed.typed)
