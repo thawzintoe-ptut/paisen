@@ -26,6 +26,8 @@ data class HistoryCopy(
         "${transactions(n, "newer ")} above, from $months ${if (months == 1) "month" else "months"}"
     },
     val goToMonth: (String) -> String = { month -> "Go to $month" },
+    /** 10b: after the count on the top line. */
+    val spentSoFar: (amount: String) -> String = { amount -> "$amount spent" },
 )
 
 private fun transactions(n: Int, kind: String = ""): String = "$n $kind${if (n == 1) "transaction" else "transactions"}"
@@ -50,6 +52,7 @@ val BurmeseHistory = HistoryCopy(
     clearFilters = "စစ်ထုတ်တာ ဖြုတ်မယ်",
     clearSearch = "ရှာထားတာ ဖျက်မယ်",
     monthsTotal = { n, months -> "${months.inMyanmarDigits()} လအတွင်း ${n.inMyanmarDigits()} ခု" },
+    spentSoFar = { amount -> "$amount သုံးထားတယ်" },
     monthsAbove = { n, months -> "အပေါ်မှာ ပိုသစ်တဲ့ ${n.inMyanmarDigits()} ခု၊ ${months.inMyanmarDigits()} လစာ ရှိတယ်" },
     goToMonth = { month -> "$month ကို သွားမယ်" },
 )
@@ -74,6 +77,7 @@ val ThaiHistory = HistoryCopy(
     clearFilters = "ล้างตัวกรอง",
     clearSearch = "ล้างคำค้นหา",
     monthsTotal = { n, months -> "$n รายการใน $months เดือน" },
+    spentSoFar = { amount -> "ใช้ไป $amount" },
     monthsAbove = { n, months -> "รายการใหม่กว่า $n รายการด้านบน จาก $months เดือน" },
     goToMonth = { month -> "ไปที่ $month" },
 )

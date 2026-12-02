@@ -23,6 +23,7 @@ fun SettingsAction.opensScreen(): Boolean = when (this) {
     SettingsAction.KeepFailedSlips,
     SettingsAction.Activity,
     SettingsAction.Categories,
+    SettingsAction.ShopRules,
     SettingsAction.ExportLedger,
     SettingsAction.ImportLedger,
     SettingsAction.Timezone,

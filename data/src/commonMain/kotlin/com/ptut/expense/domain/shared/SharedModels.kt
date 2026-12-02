@@ -19,7 +19,9 @@ enum class SplitMode { Equally, Exact, Percent, Shares }
 enum class PaymentMethod { BankTransfer, Cash, PromptPay, OtherApp }
 
 /** #95 (D10): the three words a member may leave on a payment. Words only, never an emoji picker. */
-enum class ReactionKind { Thanks, WellPlayed, Cheers }
+
+/** Stored by name; an older phone drops a name it does not know (SharedWire), so new words go at the end. */
+enum class ReactionKind { Thanks, WellPlayed, Cheers, GotIt, QuickAsEver }
 
 /** One member's word on one payment. [authorUid] is the account; its claimed name is who the others see. */
 data class PaymentReaction(val id: String, val groupId: String, val paymentId: String, val authorUid: String, val kind: ReactionKind)

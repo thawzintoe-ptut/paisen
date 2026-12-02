@@ -69,6 +69,7 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
             onOpenReceipt = { nav.navigate(if (switches.v2) PtutRoute.DayReceipt(it) else PtutRoute.LedgerSlice(it, it)) { launchSingleTop = true } },
             onOpenWeek = { nav.navigate(PtutRoute.LedgerSlice(it.from, it.to, it.categoryId)) { launchSingleTop = true } },
             onHideNoteWeek = viewModel::hideNoteWeek,
+            onSkipJarDay = viewModel::skipJarDay,
             onOpenStamps = { nav.navigate(PtutRoute.StampBook) { launchSingleTop = true } },
             onTurnStamp = { nav.navigate(PtutRoute.StampReveal(it)) { launchSingleTop = true } },
             onOpenQuestion = { nav.navigate(PtutRoute.DailyQuestion) { launchSingleTop = true } },

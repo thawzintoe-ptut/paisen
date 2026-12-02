@@ -1,5 +1,6 @@
 package com.ptut.expense.di
 
+import com.ptut.expense.domain.play.ObserveSavingsAccountsUseCase
 import com.ptut.expense.domain.play.PlayGate
 import com.ptut.expense.domain.play.PlayTip
 import com.ptut.expense.domain.play.WatchTrayUseCase
@@ -47,6 +48,8 @@ val playModule: Module = module {
             categories = liveCategories(),
             openPutIn = putIn,
             putBackDeposit = get(),
+            savingsAccounts = get<ObserveSavingsAccountsUseCase>()(),
+            chooseAccount = get(),
             toasts = get(),
             haptics = get(),
             savedState = get(),

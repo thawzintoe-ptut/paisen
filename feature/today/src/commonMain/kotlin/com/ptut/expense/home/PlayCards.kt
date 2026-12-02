@@ -68,6 +68,9 @@ data class JarCardUiModel(
     /** The amount inside [nudge], set bold (J01). */
     val nudgeAmount: String? = null,
     val putIn: String?,
+    /** M02: Not today, beside [putIn]. */
+    val notToday: String? = null,
+    val countsFinal: String? = null,
 )
 
 internal fun TodayPlay.jarCard(): JarCardUiModel? {
@@ -87,8 +90,14 @@ internal fun TodayPlay.jarCard(): JarCardUiModel? {
         label = text.jarLabel(percent),
         plan = when {
             jar.pace.fills(jar.goal.target) -> text.jarFull
+
+            // S04: an empty jar says how it starts, the #113 way.
+            !jar.pace.hasDeposits -> text.jarPlanNone
+
             perWeek == null -> null
+
             reach == null -> text.jarPlanFar(perWeek.formatCompact())
+
             else -> text.jarPlan(perWeek.formatCompact(), reach.month.longName())
         },
         // J05: once money went in this week; J01 has no such line.
@@ -96,6 +105,8 @@ internal fun TodayPlay.jarCard(): JarCardUiModel? {
         nudge = jar.under?.let { text.jarNudge(it.formatCompact(), jar.weekday.longName()) },
         nudgeAmount = jar.under?.formatCompact(),
         putIn = jar.under?.let { text.jarPutInAmount(it.formatCompact()) },
+        notToday = jar.under?.let { text.jarNotToday },
+        countsFinal = jar.under?.let { text.jarCountsFinal },
     )
 }
 

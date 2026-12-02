@@ -324,6 +324,7 @@ private fun DeltaTile(delta: DeltaUiModel, modifier: Modifier = Modifier) {
     TrendTile(modifier.clearAndSetSemantics { contentDescription = delta.text }) {
         Text(delta.label, style = MaterialTheme.typography.labelLarge, color = ink)
         Text(delta.value, style = MaterialTheme.typography.titleLarge, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.s6))
+        delta.gap?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = ink, maxLines = 1, modifier = Modifier.padding(top = Spacing.s2)) }
         // V2 board 14: a decoration that only repeats the direction the words already give.
         Canvas(Modifier.padding(top = Spacing.s12).fillMaxWidth().height(SkySizes.trendLine)) {
             val lean = when (delta.direction) {

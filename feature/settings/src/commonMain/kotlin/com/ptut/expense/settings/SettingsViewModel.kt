@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /** Which row. It is the row's identity as well as the destination it opens. */
-enum class SettingsAction { GoalJar, Advanced, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, MoodByTimeOfDay, WeeklyCheckIn, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
+enum class SettingsAction { GoalJar, Advanced, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
 
 /** Where Send feedback writes to. The same address PRIVACY.md and SECURITY.md give. */
 const val FEEDBACK_ADDRESS = "developer.ptut@gmail.com"
@@ -316,6 +316,13 @@ class SettingsViewModel(
             value = text.categoryCounts(counts.categories, counts.subCategories),
             icon = "label",
         ),
+        // S06: shop rules live under their categories; the row says how many shops file themselves.
+        SettingsRowUiModel(
+            id = SettingsAction.ShopRules,
+            name = text.shopRules,
+            value = text.shopsFiled(counts.shopRules),
+            icon = "store",
+        ).takeIf { counts.shopRules > 0 },
         SettingsRowUiModel(
             id = SettingsAction.HomeCurrency,
             name = currencyCopy().homeTitle,

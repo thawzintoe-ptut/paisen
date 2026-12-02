@@ -1275,7 +1275,8 @@ class HomeViewModelTest : ViewModelTest() {
             assertEquals("You spent ฿80 less than a usual Friday.", card.nudge)
             assertEquals("Put ฿80 in the jar", card.putIn)
             assertEquals("g1", card.goalId)
-            assertNull(card.plan)
+            assertEquals("Put the first money in and PaiSeN works out a weekly pace.", card.plan)
+            assertEquals("Not today", card.notToday)
         }
     }
 

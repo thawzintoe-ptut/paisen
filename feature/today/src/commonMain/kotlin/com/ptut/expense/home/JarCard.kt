@@ -33,6 +33,7 @@ import com.ptut.expense.design.tappable
 import com.ptut.expense.ui.play.PlayMeter
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyRollingNumber
+import com.ptut.expense.ui.sky.SkyTextAction
 
 /** J01: the jar card. Its head opens the jar; on a good day the leftover is one button away. */
 @Composable
@@ -40,6 +41,7 @@ internal fun JarCard(
     jar: JarCardUiModel,
     onOpen: (ShelfItemUiModel) -> Unit,
     onPutIn: (goalId: String) -> Unit,
+    onNotToday: (goalId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -93,6 +95,8 @@ internal fun JarCard(
             }
         }
         jar.putIn?.let { SkyButton(label = it, onClick = { onPutIn(jar.goalId) }, modifier = Modifier.fillMaxWidth()) }
+        jar.notToday?.let { SkyTextAction(label = it, onClick = { onNotToday(jar.goalId) }, enabled = true, modifier = Modifier.align(Alignment.CenterHorizontally)) }
+        jar.countsFinal?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

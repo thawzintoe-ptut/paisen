@@ -48,6 +48,8 @@ data class PeriodReport(
     /** The dashed line, over the bars begun so far; null when nothing was spent. */
     val average: Satang?,
     val categories: List<CategoryComparison>,
+    /** The period before's spending, for the delta tile's "฿1,660 under". */
+    val previousExpense: Satang = Satang.Zero,
 )
 
 /**
@@ -94,18 +96,20 @@ class GetPeriodReportUseCase(
         val inRange = transactions.inside(range)
         val previousRows = transactions.inside(chosen.previousRangeBefore(today))
         val summary = inRange.summarise()
+        val previousExpense = previousRows.summarise().expense
         val buckets = inRange.spendPerBucket(range, chosen.bucketSize)
         return PeriodReport(
             period = chosen,
             range = range,
             summary = summary,
-            trend = trendBetween(previous = previousRows.summarise().expense, current = summary.expense),
+            trend = trendBetween(previous = previousExpense, current = summary.expense),
             hasTransactions = inRange.isNotEmpty(),
             buckets = buckets,
             current = buckets.indexOfFirst { today in it }.coerceAtLeast(0),
             tallest = buckets.maxOfOrNull { it.spent } ?: Satang.Zero,
             average = buckets.averageBy(today)?.takeIf { it > Satang.Zero },
             categories = compareCategorySpend(inRange, previousRows, chosen, categories, subCategories, target, names),
+            previousExpense = previousExpense,
         )
     }
 }

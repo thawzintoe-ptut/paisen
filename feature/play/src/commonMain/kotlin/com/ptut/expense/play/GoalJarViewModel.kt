@@ -15,6 +15,8 @@ import com.ptut.expense.domain.formatCompactParts
 import com.ptut.expense.domain.longName
 import com.ptut.expense.domain.minorPerWhole
 import com.ptut.expense.domain.play.ArchiveGoalUseCase
+import com.ptut.expense.domain.play.CASH_ACCOUNT
+import com.ptut.expense.domain.play.ChooseJarAccountUseCase
 import com.ptut.expense.domain.play.DepositSource
 import com.ptut.expense.domain.play.GoalDeposit
 import com.ptut.expense.domain.play.GoalJarState
@@ -72,7 +74,21 @@ sealed interface JarSheetUiModel {
         val openBank: String?,
         val moved: String,
     ) : JarSheetUiModel
+
+    /** J04: asked once, before the first Put money in; [use] is on once something is picked. */
+    data class WhereSave(
+        val title: String,
+        val body: String,
+        val accounts: List<AccountChoiceUiModel>,
+        val cash: AccountChoiceUiModel,
+        val note: String,
+        val use: String,
+        val canUse: Boolean,
+    ) : JarSheetUiModel
 }
+
+/** A J04 row: an account from the reader's slips, or cash. */
+data class AccountChoiceUiModel(val id: String, val title: String, val sub: String?, val selected: Boolean)
 
 sealed interface GoalJarUiState {
     /** A new jar, or an old one's name and amount being changed. */
@@ -138,6 +154,9 @@ class GoalJarViewModel(
     /** Opened with Put money in showing, from Today's button (J01). */
     openPutIn: Boolean = false,
     private val putBackDeposit: PutBackDepositUseCase? = null,
+    /** J04: accounts the reader's slips saved to. None where nothing binds it, so the sheet is never asked. */
+    savingsAccounts: Flow<List<String>> = flowOf(emptyList()),
+    private val chooseAccount: ChooseJarAccountUseCase? = null,
     private val toasts: ToastMessages? = null,
     private val haptics: Haptics? = null,
     /** The half-typed name and target, kept through Android killing the process. */
@@ -155,6 +174,7 @@ class GoalJarViewModel(
     private val editing = MutableStateFlow(goalId == null || restored != null)
     private val sheet = MutableStateFlow(if (openPutIn) Sheet.PutIn else Sheet.None)
     private val picked = MutableStateFlow<Satang?>(null)
+    private val pickedAccount = MutableStateFlow<String?>(null)
     private var saving = false
     private var putting = false
     private var saved: List<Category> = Category.saving
@@ -163,10 +183,13 @@ class GoalJarViewModel(
         id.flatMapLatest { current -> current?.let { observeJar(it) } ?: flowOf(null) },
         editing,
         form,
-        combine(sheet, picked, ::Pair),
+        combine(sheet, picked, savingsAccounts, pickedAccount, ::SheetInputs),
         categories.map { all -> all.filter { it.direction == Direction.Saving } },
-    ) { jar, editingNow, typed, (open, amount), savingNow ->
+    ) { jar, editingNow, typed, inputs, savingNow ->
+        val (open, amount) = inputs
         saved = savingNow
+        accounts = inputs.accounts
+        accountPick = inputs.account
         when {
             editingNow -> editing(typed, jar != null)
             jar == null -> GoalJarUiState.Missing
@@ -236,6 +259,32 @@ class GoalJarViewModel(
     fun dismissSheet() {
         sheet.value = Sheet.None
         picked.value = null
+        pickedAccount.value = null
+    }
+
+    /** J02's Change beside "Saves to …": J04 again. */
+    fun changeAccount() {
+        pickedAccount.value = current?.goal?.savingsAccount
+        sheet.value = Sheet.WhereSave
+    }
+
+    fun pickAccount(account: String) {
+        pickedAccount.value = account
+    }
+
+    /** J04's Use this account: kept on the jar, then Put money in carries on. */
+    fun useAccount() {
+        val goal = current?.goal ?: return
+        val account = pickedAccount.value ?: return
+        val choose = chooseAccount ?: return
+        viewModelScope.launch {
+            runSuspendCatching { choose(goal, account) }
+                .onSuccess {
+                    pickedAccount.value = null
+                    sheet.value = Sheet.PutIn
+                }
+                .onFailure { failed() }
+        }
     }
 
     fun pick(amount: Satang) {
@@ -318,7 +367,11 @@ class GoalJarViewModel(
         val percent = (fraction * PERCENT).toInt()
         val sheetNow = when (open) {
             Sheet.None -> null
-            Sheet.PutIn -> putInSheet(amount)
+
+            // J04 comes first, once: a jar with no answer yet asks where its money goes.
+            Sheet.PutIn -> if (asksWhere()) whereSheet() else putInSheet(amount)
+
+            Sheet.WhereSave -> whereSheet()
         }
         return GoalJarUiState.Jar(
             title = goal.name,
@@ -330,7 +383,7 @@ class GoalJarViewModel(
             label = text.jarLabel(percent),
             plan = plan(),
             putIn = text.jarPutIn,
-            savesTo = null,
+            savesTo = goal.savingsAccount?.let { if (goal.savesCash) text.savesCash else text.savesTo(it) }?.takeIf { chooseAccount != null },
             change = text.jarChange,
             depositsTitle = text.jarMoneyIn,
             deposits = deposits.map { it.asRow(goal.categoryId) },
@@ -389,9 +442,28 @@ class GoalJarViewModel(
                 }
                 DepositChoiceUiModel(choice, label, selected = choice == chosen)
             },
-            steps = listOf(text.putInStepSaving(category)),
-            openBank = null,
-            moved = text.putInSaveTo(chosen.formatCompact(), category),
+            steps = bankAccount()?.let { listOf(text.putInStepMove(chosen.formatCompact(), it), text.putInStepRead) } ?: listOf(text.putInStepSaving(category)),
+            openBank = bankAccount()?.let { text.putInOpenBank },
+            moved = if (bankAccount() != null) text.putInAlreadyMoved else text.putInSaveTo(chosen.formatCompact(), category),
+        )
+    }
+
+    /** The account J04 picked, or null for cash and for a jar never asked. */
+    private fun GoalJarState.bankAccount(): String? = goal.savingsAccount?.takeUnless { goal.savesCash || chooseAccount == null }
+
+    private fun GoalJarState.asksWhere(): Boolean = chooseAccount != null && goal.savingsAccount == null
+
+    private fun GoalJarState.whereSheet(): JarSheetUiModel.WhereSave {
+        val text = AppText.copy.play.extras
+        val chosen = accountPick
+        return JarSheetUiModel.WhereSave(
+            title = text.whereTitle,
+            body = text.whereBody,
+            accounts = accounts.map { AccountChoiceUiModel(it, it, null, selected = it == chosen) },
+            cash = AccountChoiceUiModel(CASH_ACCOUNT, text.whereCash, text.whereCashSub, selected = chosen == CASH_ACCOUNT),
+            note = text.whereNote,
+            use = text.whereUse,
+            canUse = chosen != null,
         )
     }
 
@@ -399,7 +471,12 @@ class GoalJarViewModel(
     private fun categoryName(id: String?): String =
         saved.firstOrNull { it.id == (id ?: SAVINGS_CATEGORY) }?.name ?: Category.saving.first().name
 
-    private enum class Sheet { None, PutIn }
+    private var accounts: List<String> = emptyList()
+    private var accountPick: String? = null
+
+    private enum class Sheet { None, PutIn, WhereSave }
+
+    private data class SheetInputs(val sheet: Sheet, val amount: Satang?, val accounts: List<String>, val account: String?)
 }
 
 private data class JarForm(val name: String, val target: String, val categoryId: String = SAVINGS_CATEGORY)

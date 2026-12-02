@@ -28,6 +28,7 @@ import com.ptut.expense.play.StampBookView
 import com.ptut.expense.play.StampBookViewModel
 import com.ptut.expense.play.StampRevealView
 import com.ptut.expense.play.StampRevealViewModel
+import com.ptut.expense.shared.rememberBankApps
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -89,6 +90,7 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
         // Koin's parameters do not carry a null, so a missing one travels as "".
         val jar = koinViewModel<GoalJarViewModel> { parametersOf(route.goalId.orEmpty(), route.name.orEmpty(), route.target.orEmpty(), route.putIn) }
         val state by jar.uiState.collectAsStateWithLifecycle()
+        val banks = rememberBankApps()
         GoalJarView(
             tip = playTip(PlayTip.Jar),
             uiState = state,
@@ -104,8 +106,13 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
                 onDismiss = jar::dismissSheet,
                 onPick = jar::pick,
                 onMoved = jar::moved,
+                // J03: K PLUS where this phone can list it; elsewhere the button does nothing and the slip still fills the jar.
+                onOpenBank = { banks.installed().firstOrNull { it.name == K_PLUS }?.let(banks::open) },
+                onPickAccount = jar::pickAccount,
+                onUseAccount = jar::useAccount,
             ),
             onFillFrom = jar::fillFrom,
+            onChangeAccount = jar::changeAccount,
         )
     }
 
@@ -135,3 +142,6 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
         MoneyScoreView(uiState = state, onBack = { nav.popFrom(entry) })
     }
 }
+
+/** The bank app J03 opens, by the name [rememberBankApps] lists it under. */
+private const val K_PLUS = "K PLUS"

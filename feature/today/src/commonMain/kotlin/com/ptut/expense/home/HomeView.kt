@@ -132,6 +132,8 @@ fun HomeView(
     onOpenShelf: (ShelfItemUiModel) -> Unit = {},
     /** J01: Put money in, for the goal named; the jar opens on its sheet. */
     onPutIn: (goalId: String) -> Unit = {},
+    /** M02: Not today on the jar's under-usual nudge. */
+    onSkipJarDay: (goalId: String) -> Unit = {},
     modifier: Modifier = Modifier,
     /** Just-in-time tips above the run card and the day's question; null when none is due. */
     runTip: (@Composable () -> Unit)? = null,
@@ -164,6 +166,7 @@ fun HomeView(
                     onOpenChallenge = onOpenChallenge,
                     onOpenShelf = onOpenShelf,
                     onPutIn = onPutIn,
+                    onSkipJarDay = onSkipJarDay,
                     runTip = runTip,
                     questionTip = questionTip,
                     onDeleteRow = onDeleteRow,
@@ -194,6 +197,7 @@ private fun LoadedHome(
     onOpenChallenge: () -> Unit,
     onOpenShelf: (ShelfItemUiModel) -> Unit,
     onPutIn: (goalId: String) -> Unit,
+    onSkipJarDay: (goalId: String) -> Unit,
     runTip: (@Composable () -> Unit)?,
     questionTip: (@Composable () -> Unit)?,
     onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
@@ -296,7 +300,7 @@ private fun LoadedHome(
             }
 
             is NextStepUiModel.Jar -> item {
-                JarCard(step.jar, onOpen = onOpenShelf, onPutIn = onPutIn, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm))
+                JarCard(step.jar, onOpen = onOpenShelf, onPutIn = onPutIn, onNotToday = onSkipJarDay, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm))
             }
 
             is NextStepUiModel.Play -> {
@@ -380,6 +384,16 @@ private fun LoadedHome(
         }
         if (state.shelf.isNotEmpty()) {
             item { PlayShelf(state.shelf, onOpen = onOpenShelf, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md)) }
+        }
+        state.firstWeekTop?.let { line ->
+            item {
+                Text(
+                    text = line,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.s12),
+                )
+            }
         }
         state.firstWeekLine?.let { line ->
             item {
@@ -533,7 +547,7 @@ private fun ImportStatus(
             PulseDot(live = state.isScanning, size = Spacing.xs)
             Text(
                 // 03b: while a scan runs the line says so, and the Imported line returns when it ends.
-                text = if (state.isScanning) text.readingSlipsNow else text.imported(status.since, state.summary.count, text.spanToday),
+                text = if (state.isScanning) (state.slipsLeft.takeIf { it > 0 }?.let(text.readingSlipsCount) ?: text.readingSlipsNow) else text.imported(status.since, state.summary.count, text.spanToday),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

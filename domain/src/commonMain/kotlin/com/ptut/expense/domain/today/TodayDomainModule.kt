@@ -14,7 +14,7 @@ val todayUseCases: Module = module {
         val photos = getOrNull<PhotoSettings>()
         GetImportHealthUseCase(onlyPickedPhotos = { photos?.onlyPickedPhotos == true })
     }
-    factory { ObserveScanningUseCase(get<SlipImporter>().isScanning) }
+    factory { ObserveScanningUseCase(get<SlipImporter>().isScanning, get<SlipImporter>().slipsLeft) }
     factory { GetMoodRecapUseCase() }
     factory { GetWeeklyCheckInUseCase() }
     factory { HideWeeklyNoteUseCase(settings = getOrNull(), homeToday = get()) }

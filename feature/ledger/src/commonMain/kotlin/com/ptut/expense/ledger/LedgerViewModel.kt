@@ -25,6 +25,7 @@ import com.ptut.expense.domain.longName
 import com.ptut.expense.domain.monthRail
 import com.ptut.expense.domain.rules.ShopNames
 import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.summarise
 import com.ptut.expense.domain.today.FilterLedgerUseCase
 import com.ptut.expense.domain.today.FilteredLedger
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
@@ -259,6 +260,8 @@ private fun List<DayBucket>.monthIndex(): List<LedgerMonthUiModel> {
     // Newest first, so each month's days sit together and keep their order.
     val months = groupBy { it.date.year to it.date.month }.values.toList()
     val total = sumOf { it.transactions.size }
+    // 10b: what the whole ledger spent, beside the count.
+    val spent = flatMap { it.transactions }.summarise().expense
     val text = AppText.copy.history
     var rowsAbove = 0
     return months.mapIndexed { index, days ->
@@ -269,7 +272,7 @@ private fun List<DayBucket>.monthIndex(): List<LedgerMonthUiModel> {
             spoken = text.goToMonth("${date.month.longName()} ${date.yearLabel()}"),
             dayKey = date.dayKey(),
             keys = days.flatMapTo(mutableSetOf()) { day -> listOf(day.date.dayKey()) + day.transactions.map(Transaction::id) },
-            behind = if (index == 0) text.monthsTotal(total, months.size) else text.monthsAbove(rowsAbove, index),
+            behind = if (index == 0) text.monthsTotal(total, months.size) + Separators.DOT + text.spentSoFar(spent.formatCompact()) else text.monthsAbove(rowsAbove, index),
         )
         rowsAbove += days.sumOf { it.transactions.size }
         month

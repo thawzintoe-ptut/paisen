@@ -144,6 +144,11 @@ class SlipImporter(
      */
     val isScanning: StateFlow<Boolean> = running.asStateFlow()
 
+    private val left = MutableStateFlow(0)
+
+    /** 03b: slips this run still has to read, for "Reading 3 new slips…". Zero between runs. */
+    val slipsLeft: StateFlow<Int> = left.asStateFlow()
+
     // Dropped when nobody listens: only a share that is waiting for its own slip reads this.
     private val landed = MutableSharedFlow<SlipLanding>(
         extraBufferCapacity = LANDINGS_BUFFER,
@@ -160,6 +165,7 @@ class SlipImporter(
                 scanAndImport()
             } finally {
                 running.value = false
+                left.value = 0
             }
         }
     }
@@ -202,8 +208,10 @@ class SlipImporter(
         val readPerFolder = mutableMapOf<String, Int>()
         // The folders this run's rows came from, for Activity's line (#170).
         val folderNames = LinkedHashSet<String>()
+        left.value = candidates.size
         for (candidate in candidates) {
             val outcome = importOne(candidate, rules)
+            left.value = (left.value - 1).coerceAtLeast(0)
             tally = tally.plus(outcome)
             if (outcome.isAReading && candidate.folderId != null) {
                 readPerFolder[candidate.folderId] = (readPerFolder[candidate.folderId] ?: 0) + 1

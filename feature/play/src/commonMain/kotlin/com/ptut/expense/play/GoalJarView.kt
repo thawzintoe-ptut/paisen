@@ -71,6 +71,7 @@ import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyChip
+import com.ptut.expense.ui.sky.SkyChoiceRow
 import com.ptut.expense.ui.sky.SkyEditableKeyValueRow
 import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyListScreen
@@ -127,6 +128,8 @@ fun GoalJarView(
     onBack: () -> Unit,
     sheet: JarSheetActions,
     onFillFrom: (String) -> Unit = {},
+    /** J02's Change beside "Saves to …": J04 again. */
+    onChangeAccount: () -> Unit = {},
     /** A just-in-time tip shown above the feature, or null when none is due. */
     tip: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -174,6 +177,12 @@ fun GoalJarView(
                     Column(Modifier.padding(horizontal = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         PlanCard(uiState.plan)
                         SkyButton(uiState.putIn, onClick = onPutIn, modifier = Modifier.fillMaxWidth())
+                        uiState.savesTo?.let { savesTo ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                                Text(savesTo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                SkyTextAction(label = uiState.change, onClick = onChangeAccount, enabled = true)
+                            }
+                        }
                     }
                 }
                 item { Text(uiState.depositsTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm)) }
@@ -220,6 +229,10 @@ data class JarSheetActions(
     val onDismiss: () -> Unit,
     val onPick: (Satang) -> Unit,
     val onMoved: () -> Unit,
+    /** J03: opens the bank app; nothing is recorded until the slip, or "I already moved it". */
+    val onOpenBank: () -> Unit = {},
+    val onPickAccount: (String) -> Unit = {},
+    val onUseAccount: () -> Unit = {},
 )
 
 /** The jar, its percent and "฿7,400 saved of ฿12,000" (J02). */
@@ -313,12 +326,31 @@ private fun JarSheet(sheet: JarSheetUiModel, actions: JarSheetActions) {
                 Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
                     sheet.steps.forEachIndexed { index, step -> StepLine(index + 1, step) }
                 }
+                sheet.openBank?.let { SkyButton(it, onClick = actions.onOpenBank, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) }
                 SkyButton(
                     sheet.moved,
                     onClick = actions.onMoved,
                     kind = if (sheet.openBank == null) SkyButtonKind.Ink else SkyButtonKind.Outline,
                     modifier = Modifier.fillMaxWidth().padding(top = if (sheet.openBank == null) Spacing.md else Spacing.xs),
                 )
+            }
+
+            is JarSheetUiModel.WhereSave -> {
+                Text(sheet.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
+                Text(sheet.body, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+                Column(Modifier.fillMaxWidth().padding(top = Spacing.md)) {
+                    (sheet.accounts + sheet.cash).forEach { choice ->
+                        SkyChoiceRow(
+                            label = choice.title,
+                            selected = choice.selected,
+                            onClick = { actions.onPickAccount(choice.id) },
+                            icon = if (choice.id == sheet.cash.id) null else PtutIcon.AccountBalance,
+                            detail = choice.sub,
+                        )
+                    }
+                }
+                Text(sheet.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
+                SkyButton(sheet.use, onClick = actions.onUseAccount, enabled = sheet.canUse, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
             }
         }
     }

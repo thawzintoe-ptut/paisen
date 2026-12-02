@@ -29,6 +29,8 @@ data class SharedPaymentCopy(
     /** #76: a save that didn't land. */
     val didntSave: (amount: String) -> String = { amount -> "Couldn't record $amount" },
     val keptTyped: String = "Nothing was saved. What you typed is still here, so try again.",
+    /** 44c: the save failed and the balance moved on another phone meanwhile. */
+    val balanceChanged: String = "The balance changed on another phone, so check the amount and try again.",
     val payBy: (String, String) -> String = { to, masked -> "Pay $to by PromptPay $masked" },
     val askToPay: (String) -> String = { name -> "Ask $name to pay" },
     val askMessage: (String, String, String) -> String = { group, name, amount -> "$group: $name, you owe me $amount." },
@@ -67,6 +69,7 @@ val BurmeseSharedPayment = SharedPaymentCopy(
     allSquareIn = { group -> "$group မှာ အကြွေး ကင်းပြီ" },
     didntSave = { amount -> "$amount ကို မမှတ်နိုင်ဘူး" },
     keptTyped = "ဘာမှ မသိမ်းရသေးဘူး။ ရိုက်ထားတာတွေ ဒီမှာ ရှိနေတုန်းပဲ၊ ထပ်ကြိုးစားပါ။",
+    balanceChanged = "တခြားဖုန်းမှာ လက်ကျန် ပြောင်းသွားတယ်၊ ပမာဏကို စစ်ပြီး ထပ်ကြိုးစားပါ။",
     payBy = { to, masked -> "${sharedMyTo(to)} PromptPay $masked နဲ့ ပေးမယ်" },
     askToPay = { name -> "$name ဆီ ငွေတောင်းမယ်" },
     askMessage = { group, name, amount -> "$group: $name၊ မင်းက ငါ့ကို $amount ပေးရမယ်။" },
@@ -105,6 +108,7 @@ val ThaiSharedPayment = SharedPaymentCopy(
     allSquareIn = { group -> "$group เคลียร์ครบแล้ว" },
     didntSave = { amount -> "บันทึก $amount ไม่ได้" },
     keptTyped = "ยังไม่ได้บันทึกอะไร สิ่งที่คุณพิมพ์ยังอยู่ ลองอีกครั้ง",
+    balanceChanged = "ยอดคงเหลือเปลี่ยนในโทรศัพท์อีกเครื่อง ตรวจจำนวนเงินแล้วลองอีกครั้ง",
     payBy = { to, masked -> "จ่ายให้ $to ผ่าน PromptPay $masked" },
     askToPay = { name -> "ขอให้ $name จ่าย" },
     askMessage = { group, name, amount -> "$group: $name คุณต้องจ่ายฉัน $amount" },

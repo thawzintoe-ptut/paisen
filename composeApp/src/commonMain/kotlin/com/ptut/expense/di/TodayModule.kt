@@ -58,6 +58,7 @@ val todayModule: Module = module {
             deleteFromList = get(),
             undoDelete = get(),
             haptics = get(),
+            skipJarDay = get(),
         )
     }
     // #220: Reports passes the slice it opened; Home's History passes nothing and gets the whole table.

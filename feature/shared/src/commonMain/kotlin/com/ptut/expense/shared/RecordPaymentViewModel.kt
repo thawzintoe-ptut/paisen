@@ -121,10 +121,14 @@ class RecordPaymentViewModel(
     /** True once the payment is recorded; the shell leaves on this. */
     val isSaved: StateFlow<Boolean> = saved.asStateFlow()
 
+    /** 44c: what was owed when the screen opened, so a failed save can tell a balance that moved. */
+    private var owedAtOpen: Satang? = null
+
     init {
         viewModelScope.launch {
             val (group, owed) = between(snapshot.first { it.group(groupId) != null }) ?: return@launch
             val owedText = if (owed > Satang.Zero) plain(owed, group) else ""
+            owedAtOpen = owed
             form.update { it.copy(amountText = prefillAmount?.let { cleanAmount(it, group.money) } ?: owedText, loaded = true) }
             opened.value = form.value.content
             restoreDraft()
@@ -189,7 +193,7 @@ class RecordPaymentViewModel(
             askToPay = askToPay(between, fromName),
             changed = opened != null && form.content != opened,
             failedTitle = if (form.failed) text.didntSave((paying ?: Satang.Zero).formatCompact(money)) else null,
-            failedBody = if (form.failed) text.keptTyped else null,
+            failedBody = if (form.failed) (if (owedAtOpen.let { it != null && it != owed }) text.balanceChanged else text.keptTyped) else null,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RecordPaymentUiState.Missing)
 

@@ -170,6 +170,36 @@ class PutMoneyInUseCase(
     }
 }
 
+/**
+ * J04: accounts the reader's own imported savings went to, most used first. Read from the ledger's
+ * Saving rows that came from a slip, so nothing is typed and nothing leaves the phone.
+ */
+class ObserveSavingsAccountsUseCase(private val transactions: ObserveTransactionsUseCase) {
+    operator fun invoke(): Flow<List<String>> = transactions(LedgerSpan.All).map { snapshot ->
+        snapshot.rows()
+            .filter { it.direction == Direction.Saving && it.reference != null && !it.counterparty.isNullOrBlank() }
+            .groupingBy { it.counterparty!!.trim() }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(MAX_SAVINGS_ACCOUNTS)
+            .map { it.key }
+    }.distinctUntilChanged()
+}
+
+/** J04 shows the few accounts a reader really saves to, not every transfer. */
+const val MAX_SAVINGS_ACCOUNTS = 3
+
+/** J04: where this jar's money goes, an account or [CASH_ACCOUNT]. Asked once, changed on J02. */
+class ChooseJarAccountUseCase(private val book: PlayBook) {
+    suspend operator fun invoke(goal: Goal, account: String) = book.saveGoal(goal.copy(savingsAccount = account))
+}
+
+/** M02: Not today. The day is stored unanswered (no usual), so Today's nudge stays away until tomorrow. */
+class SkipJarDayUseCase(private val book: PlayBook, private val homeToday: GetHomeTodayUseCase, private val clock: Clock = Clock.System) {
+    suspend operator fun invoke(goalId: String) = book.answerDay(GoalDay(goalId, homeToday(), usual = null, atEpochMillis = clock.now().toEpochMilliseconds()))
+}
+
 /** J02: a deposit tapped in by mistake comes back out; money a slip proved moved stays. */
 class RemoveSaidDepositUseCase(private val book: PlayBook) {
     suspend operator fun invoke(depositId: String) = book.removeSaidDeposit(depositId)

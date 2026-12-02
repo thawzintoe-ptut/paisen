@@ -49,6 +49,8 @@ data class DeltaUiModel(
     val label: String = "",
     /** The tile's figure: "20% less". */
     val value: String = text,
+    /** V2 board 14: the gap in money under the percent, "฿1,660 under"; null when flat. */
+    val gap: String? = null,
 )
 
 /** One bar of the chart (#164): a day, a week or a month, by period. */
@@ -196,7 +198,7 @@ private fun PeriodReport.toUiState(picked: Int?): ReportsUiState.Success {
         income = summary.income,
         net = summary.net,
         putAside = summary.putAside,
-        delta = delta(chosen = period, trend = trend),
+        delta = delta(chosen = period, trend = trend, gap = summary.expense - previousExpense),
         hasTransactions = hasTransactions,
         bars = bars(buckets, period, current = current, chosenBar = chosenBar, tallest = tallest),
         average = average?.let { AverageUiModel(text = text.average(it.formatCompact()), fraction = it.ratioTo(tallest)) },
@@ -273,7 +275,7 @@ private fun BucketSpend.axis(period: ReportPeriod, index: Int, count: Int): Stri
     ReportPeriod.Year -> AppText.copy.reports.yearAxis[start.month.number - 1]
 }
 
-private fun delta(chosen: ReportPeriod, trend: Trend): DeltaUiModel? {
+private fun delta(chosen: ReportPeriod, trend: Trend, gap: Satang): DeltaUiModel? {
     val text = AppText.copy.reports
     val baseline = when (chosen) {
         ReportPeriod.Week -> text.lastWeek
@@ -293,6 +295,11 @@ private fun delta(chosen: ReportPeriod, trend: Trend): DeltaUiModel? {
             TrendDirection.Flat -> text.noChange
             TrendDirection.Up -> text.percentMore(percent)
             TrendDirection.Down -> text.percentLess(-percent)
+        },
+        gap = when (trend.direction) {
+            TrendDirection.Flat -> null
+            TrendDirection.Up -> text.amountOver(gap.formatCompact())
+            TrendDirection.Down -> text.amountUnder(gap.abs().formatCompact())
         },
     )
 }

@@ -28,13 +28,13 @@ class ObserveSubCategoriesUseCase(private val categories: CategoryRepository) {
 }
 
 /** What the Categories row on Settings counts (#168). */
-data class CategoryCounts(val categories: Int = 0, val subCategories: Int = 0)
+data class CategoryCounts(val categories: Int = 0, val subCategories: Int = 0, val shopRules: Int = 0)
 
 /** #168: how many categories and sub-categories there are; none in a graph with no category table. */
 class ObserveCategoryCountsUseCase(private val categories: CategoryRepository? = null) {
     operator fun invoke(): Flow<CategoryCounts> =
         categories?.let { repository ->
-            repository.categories.combine(repository.subCategories) { all, subs -> CategoryCounts(all.size, subs.size) }
+            repository.categories.combine(repository.subCategories) { all, subs -> CategoryCounts(all.size, subs.size, all.sumOf { repository.shopRuleCount(it.id) }) }
         } ?: flowOf(CategoryCounts())
 }
 

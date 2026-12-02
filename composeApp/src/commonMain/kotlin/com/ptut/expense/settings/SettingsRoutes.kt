@@ -34,7 +34,7 @@ fun SettingsAction.destination(): PtutRoute? = when (this) {
 
     SettingsAction.Activity -> PtutRoute.Activity
 
-    SettingsAction.Categories -> PtutRoute.Categories
+    SettingsAction.Categories, SettingsAction.ShopRules -> PtutRoute.Categories
 
     // Switches with no screen behind them: the row's tap flips it (#121, #123).
     SettingsAction.MoodByTimeOfDay, SettingsAction.WeeklyCheckIn, SettingsAction.Transparency, SettingsAction.AppLock, SettingsAction.ShareUsage, SettingsAction.SlipOwner, SettingsAction.NoteTone -> null

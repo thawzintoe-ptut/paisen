@@ -94,15 +94,19 @@ class ObserveTodayPlayUseCase(
     operator fun invoke(): Flow<TodayPlay> = combine(
         combine(playOn(PlayPart.Run), playOn(PlayPart.Stamps), playOn(PlayPart.Question), playOn(PlayPart.Coach), playOn(PlayPart.Guess), ::Parts),
         combine(playOn(PlayPart.Challenge), playOn(PlayPart.GoalJar), playOn(PlayPart.Story), playOn(PlayPart.CloseMonth), playOn(PlayPart.Score), ::Extras),
-        combine(book.days, book.stamps, book.weeks, book.months, combine(book.goals, book.deposits, ::Pair), ::Facts),
+        combine(book.days, book.stamps, book.weeks, book.months, combine(book.goals, book.deposits, book.goalDays, ::Triple), ::Facts),
         transactions?.invoke(LedgerSpan.All) ?: flowOf(LedgerSnapshot.Rows(emptyList())),
         combine(homeMoments(clock), playOn.welcomedOn(), ::Pair),
     ) { parts, extras, facts, ledger, (_, welcomedOn) ->
         val (days, stamps, weeks, months, jarFacts) = facts
-        val (goals, deposits) = jarFacts
+        val (goals, deposits, goalDays) = jarFacts
         val today = homeToday()
         val rows = (ledger as? LedgerSnapshot.Rows)?.transactions.orEmpty()
-        val jar = goals.lastOrNull { it.archivedAtEpochMillis == null }?.takeIf { extras.jar }?.let { rows.todayJar(it, deposits.withSavings(it, goals, rows), clock.now().toLocalDateTime(HomeTime)) }
+        val jar = goals.lastOrNull { it.archivedAtEpochMillis == null }?.takeIf { extras.jar }?.let { goal ->
+            rows.todayJar(goal, deposits.withSavings(goal, goals, rows), clock.now().toLocalDateTime(HomeTime))
+                // M02: Not today puts the nudge away until tomorrow.
+                .let { jar -> if (goalDays.any { it.goalId == goal.id && it.day == today }) jar.copy(under = null) else jar }
+        }
         val firstWeek = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY) && (parts.any || extras.anyButJar)
         if (firstWeek) {
             val goalId = goals.lastOrNull { it.archivedAtEpochMillis == null }?.id.takeIf { extras.jar }
@@ -148,7 +152,7 @@ class ObserveTodayPlayUseCase(
         val stamps: List<Stamp>,
         val weeks: List<PlayWeek>,
         val months: List<PlayMonth>,
-        val jar: Pair<List<Goal>, List<GoalDeposit>>,
+        val jar: Triple<List<Goal>, List<GoalDeposit>, List<GoalDay>>,
     )
 }
 

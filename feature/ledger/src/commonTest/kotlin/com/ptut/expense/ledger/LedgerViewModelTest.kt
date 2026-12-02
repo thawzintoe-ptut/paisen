@@ -283,13 +283,14 @@ class LedgerViewModelTest : ViewModelTest() {
     @Test
     fun `the top line counts the whole span then what sits above the month in view`() = runTest {
         loaded(threeMonths) { state ->
+            val top = state.months[0].behind
+            assertTrue(top.startsWith("6 transactions over 3 months · ") && top.endsWith(" spent"), top)
             assertEquals(
                 listOf(
-                    "6 transactions over 3 months",
                     "4 newer transactions above, from 1 month",
                     "5 newer transactions above, from 2 months",
                 ),
-                state.months.map { it.behind },
+                state.months.drop(1).map { it.behind },
             )
         }
     }
@@ -333,7 +334,7 @@ class LedgerViewModelTest : ViewModelTest() {
         loaded(threeMonths) { state ->
             assertEquals("၈", state.months[0].label)
             assertEquals("၂၀၂၆", state.months[0].year)
-            assertEquals("၃ လအတွင်း ၆ ခု", state.months[0].behind)
+            assertTrue(state.months[0].behind.startsWith("၃ လအတွင်း ၆ ခု · "), state.months[0].behind)
         }
     }
 

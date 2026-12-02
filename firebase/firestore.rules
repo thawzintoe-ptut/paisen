@@ -208,7 +208,7 @@ service cloud.firestore {
             || !(resource.data.claimedByUid in getAfter(groupPath(gid)).data.memberUids))));
       }
 
-      // #95 (D10): one word on a payment per account, Thanks, Well played or Cheers. Its id is
+      // #95 (D10): one word on a payment per account, Thanks, Well played, Cheers, Got it or Quick as ever (M03). Its id is
       // `<paymentId>_<uid>`, so nobody reacts in someone else's name. Taking it back writes Gone over
       // it, stamped like any change, so every phone's next pull learns it went without listing them all.
       match /reactions/{rid} {
@@ -217,7 +217,7 @@ service cloud.firestore {
           return reaction.keys().hasOnly(['authorUid', 'paymentId', 'kind', 'createdAt', 'syncedAt'])
             && reaction.authorUid == request.auth.uid && shortId(reaction.paymentId)
             && rid == reaction.paymentId + '_' + request.auth.uid
-            && reaction.kind in ['Thanks', 'WellPlayed', 'Cheers', 'Gone']
+            && reaction.kind in ['Thanks', 'WellPlayed', 'Cheers', 'GotIt', 'QuickAsEver', 'Gone']
             && reaction.createdAt is int && reaction.createdAt <= request.time.toMillis() + 86400000
             && reaction.syncedAt == request.time;
         }

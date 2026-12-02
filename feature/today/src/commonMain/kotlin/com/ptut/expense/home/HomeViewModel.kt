@@ -40,6 +40,7 @@ import com.ptut.expense.domain.play.DepositSource
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.play.GoalDeposit
 import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
+import com.ptut.expense.domain.play.SkipJarDayUseCase
 import com.ptut.expense.domain.play.TodayPlay
 import com.ptut.expense.domain.rules.ShopNames
 import com.ptut.expense.domain.runSuspendCatching
@@ -146,6 +147,8 @@ sealed interface HomeUiState {
          * assumes: "a still dot and a scanning dot must not look the same".
          */
         val isScanning: Boolean,
+        /** 03b: slips the scan still has to read; zero when unknown. */
+        val slipsLeft: Int = 0,
         /** #68: blank rows at the top of the list while a scan runs, where its rows will land. */
         val placeholderRows: Int = 0,
         /** Null while the importer is healthy enough that offering an action would overstate it. */
@@ -185,6 +188,8 @@ sealed interface HomeUiState {
         val jar: JarCardUiModel? = null,
         /** #102: "Games and stamps join on day 8" through Today's first week, or null. */
         val firstWeekLine: String? = null,
+        /** S04: one PaiSeN line in the first week, "Food & drink was ฿290 of today". */
+        val firstWeekTop: String? = null,
         /** #103: a slip was just caught, so the total's change is its roll. */
         val caught: Boolean = false,
         /** #103: the stamp press and the rolling total; false with Play off, and the number just changes. */
@@ -282,6 +287,8 @@ class HomeViewModel(
     private val deleteFromList: DeleteFromListUseCase? = null,
     private val undoDelete: UndoDeleteTransactionUseCase? = null,
     private val haptics: Haptics? = null,
+    /** M02: where Not today is kept. None where nothing binds it. */
+    private val skipJarDay: SkipJarDayUseCase? = null,
 ) : ViewModel() {
 
     /**
@@ -379,6 +386,12 @@ class HomeViewModel(
     /** #22: no note for this week; next Monday shows its own. */
     fun hideNoteWeek() = hideWeeklyNote()
 
+    /** M02: the under-usual nudge goes away until tomorrow; nothing moves. */
+    fun skipJarDay(goalId: String) {
+        val skip = skipJarDay ?: return
+        viewModelScope.launch { runSuspendCatching { skip(goalId) } }
+    }
+
     fun refreshClock() {
         clockTicks.value += 1
     }
@@ -389,13 +402,13 @@ class HomeViewModel(
             combine(observeLastImport(), observeImportRuns(), ::Pair),
             observeQueuedSlips(),
             combine(
-                observeScanning(),
+                combine(observeScanning(), observeScanning.left(), ::Pair),
                 observeWatchedFolders(),
                 moodByTimeOfDay,
                 combine(weeklyCheckIn, weeklyTarget, weeklyNote, observeTodayPlay?.invoke() ?: flowOf(TodayPlay.Off), ::Weekly),
                 combine(clockTicks, caughtId, playMotion) { _, caught, motion -> caught to motion },
-            ) { scanning, folders, mood, weekly, (caught, motion) ->
-                Extras(scanning, folders, mood, weekly.on, weekly.target, weekly.note, weekly.play, caught, motion)
+            ) { (scanning, left), folders, mood, weekly, (caught, motion) ->
+                Extras(scanning, folders, mood, weekly.on, weekly.target, weekly.note, weekly.play, caught, motion, left)
             },
             // ShopNames too: naming a shop read as noise retitles its rows here without a restart.
             combine(observeTransactions(LedgerSpan.All), combine(categoryUpdates, subCategoryUpdates, ShopNames.names) { c, s, _ -> c to s }, ::Pair),
@@ -426,6 +439,7 @@ class HomeViewModel(
                 importStatus = health.asImportStatus(),
                 watchLine = extras.folders.watchLine(sinceLastImportMillis, offersFolders),
                 isScanning = extras.scanning,
+                slipsLeft = extras.slipsLeft,
                 // An empty period keeps its empty state, which already shows the scan waiting.
                 placeholderRows = if (extras.scanning && transactions.isNotEmpty()) PLACEHOLDER_ROWS else 0,
                 importFix = health.fix,
@@ -445,6 +459,7 @@ class HomeViewModel(
                 shelf = extras.play.shelfItems(),
                 jar = extras.play.jarCard(),
                 firstWeekLine = AppText.copy.play.extras.firstWeek.takeIf { extras.play.firstWeek },
+                firstWeekTop = home.byCategory.firstOrNull()?.takeIf { extras.play.firstWeek }?.let { AppText.copy.play.extras.firstWeekTop(it.category.name, it.total.formatCompact()) },
                 caught = extras.caughtId != null && transactions.any { it.id == extras.caughtId },
                 playMotion = extras.playMotion,
                 topCategories = home.byCategory
@@ -512,6 +527,7 @@ private data class Extras(
     val play: TodayPlay,
     val caughtId: String?,
     val playMotion: Boolean,
+    val slipsLeft: Int = 0,
 )
 
 private fun List<DaySpend>.asWeekBars(today: LocalDate): WeekBarsUiModel {

@@ -387,7 +387,7 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
 
             // Rows with no switch.
             SettingsAction.SlipSource, SettingsAction.KeepFailedSlips, SettingsAction.SlipOwner,
-            SettingsAction.Activity, SettingsAction.Categories, SettingsAction.NoteTone,
+            SettingsAction.Activity, SettingsAction.Categories, SettingsAction.ShopRules, SettingsAction.NoteTone,
             SettingsAction.Language, SettingsAction.ExportLedger, SettingsAction.ImportLedger,
             SettingsAction.Timezone, SettingsAction.HomeCurrency,
             SettingsAction.Assistant, SettingsAction.Feedback, SettingsAction.RateApp,

@@ -34,7 +34,7 @@ data class PlayGroupCopy(
     val allSquare: String = "All square",
     val allSquareLine: String = "Everyone is settled. A stamp is in your book.",
     val react: String = "React",
-    val reactions: Map<String, String> = mapOf("Thanks" to "Thanks", "WellPlayed" to "Well played", "Cheers" to "Cheers"),
+    val reactions: Map<String, String> = mapOf("Thanks" to "Thanks", "WellPlayed" to "Well played", "Cheers" to "Cheers", "GotIt" to "Got it", "QuickAsEver" to "Quick as ever"),
     val reactedBy: (kind: String, name: String) -> String = { kind, name -> "$kind from $name" },
     val takeBack: String = "Take back",
     // #96, p12
@@ -113,7 +113,7 @@ val BurmesePlayGroup = PlayGroupCopy(
     allSquare = "အကြွေး ကျေပြီ",
     allSquareLine = "အားလုံး ကျေပြီ။ တံဆိပ်တစ်ခု စာအုပ်ထဲ ရောက်ပြီ။",
     react = "တုံ့ပြန်မယ်",
-    reactions = mapOf("Thanks" to "ကျေးဇူး", "WellPlayed" to "တော်တယ်", "Cheers" to "ချီးယားစ်"),
+    reactions = mapOf("Thanks" to "ကျေးဇူး", "WellPlayed" to "တော်တယ်", "Cheers" to "ချီးယားစ်", "GotIt" to "ရပြီ", "QuickAsEver" to "မြန်တုန်းပဲ"),
     reactedBy = { kind, name -> "$name ဆီက $kind" },
     takeBack = "ပြန်ရုပ်မယ်",
     awardsTitle = { month -> "$month ဆုတွေ" },

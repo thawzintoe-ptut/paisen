@@ -55,6 +55,7 @@ import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyStatusPill
 import com.ptut.expense.ui.sky.SkyStatusPillTone
+import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.skyItem
 
@@ -100,6 +101,12 @@ fun ReviewView(
                         modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md),
                     )
                 }
+                SkyTextAction(
+                    label = text.reviewBackToToday,
+                    onClick = onBack,
+                    enabled = true,
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = Spacing.sm),
+                )
                 Box(Modifier.height(SkySizes.pillClearance))
             }
             return@Column

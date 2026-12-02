@@ -121,6 +121,9 @@ data class SettingsCopy(
     val inThisFile: String = "In this file",
     val fileHoldsNoTransactions: String = "No transactions",
     val shopRuleCount: (Int) -> String = { count -> if (count == 1) "1 shop rule" else "$count shop rules" },
+    /** S06: the Advanced row. */
+    val shopRules: String = "Shop rules",
+    val shopsFiled: (Int) -> String = { count -> if (count == 1) "1 shop filed by itself" else "$count shops filed by themselves" },
     /** Backup format 9: said on the preview, since these replace this phone's rather than adding to them. */
     val fileSettings: String = "settings, which replace this phone's",
     val chooseAFile: String = "Choose a file",
@@ -296,6 +299,8 @@ val BurmeseSettings = SettingsCopy(
     inThisFile = "ဒီဖိုင်ထဲမှာ",
     fileHoldsNoTransactions = "ငွေစာရင်း မပါဘူး",
     shopRuleCount = { count -> "ဆိုင်စည်းမျဉ်း ${count.inMyanmarDigits()} ခု" },
+    shopRules = "ဆိုင်စည်းမျဉ်း",
+    shopsFiled = { count -> "ဆိုင် ${count.inMyanmarDigits()} ခု အလိုလို စီထားတယ်" },
     fileSettings = "ဆက်တင်တွေ၊ ဒီဖုန်းက ဆက်တင်ကို အစားထိုးမယ်",
     chooseAFile = "ဖိုင် ရွေးမယ်",
     fileRefused = "ဒီဖိုင်ကို ထည့်လို့ မရဘူး",
@@ -460,6 +465,8 @@ val ThaiSettings = SettingsCopy(
     inThisFile = "ในไฟล์นี้",
     fileHoldsNoTransactions = "ไม่มีรายการ",
     shopRuleCount = { count -> "กฎของร้าน $count ข้อ" },
+    shopRules = "กฎของร้าน",
+    shopsFiled = { count -> "$count ร้านจัดหมวดเอง" },
     fileSettings = "การตั้งค่า ซึ่งจะแทนที่ของเครื่องนี้",
     chooseAFile = "เลือกไฟล์",
     fileRefused = "นำเข้าไฟล์นี้ไม่ได้",

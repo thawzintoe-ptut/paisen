@@ -3,7 +3,9 @@ package com.ptut.expense.locale
 /** Review, Check slip, shop rules, Activity, the importer's journal and slips shared in. */
 data class SlipsCopy(
     val reviewTitle: String = "To check",
-    val reviewEmptyHeadline: String = "Nothing needs you",
+    val reviewEmptyHeadline: String = "All sorted.",
+    /** C05: the way back from a clear tray. */
+    val reviewBackToToday: String = "Back to Today",
     val reviewEmptyBody: String = "Every slip read so far was filed with confidence. Anything unclear will wait here instead of being guessed.",
     val reviewEmptyStatus: (Int) -> String = { filed -> "Last $filed slips filed automatically" },
     val reviewHeadline: (Int) -> String = { count -> "$count ${if (count == 1) "slip" else "slips"} to check" },
@@ -142,7 +144,8 @@ data class SlipsCopy(
 
 val BurmeseSlips = SlipsCopy(
     reviewTitle = "စစ်ဖို့ကျန်",
-    reviewEmptyHeadline = "စစ်စရာ မရှိဘူး",
+    reviewEmptyHeadline = "အားလုံး စီပြီးပြီ။",
+    reviewBackToToday = "ဒီနေ့ကို ပြန်သွားမယ်",
     reviewEmptyBody = "အခုထိ ဖတ်ထားတဲ့ စလစ်တွေ အကုန် သေချာ ခွဲပြီးပြီ။ မရှင်းတာ ရှိရင် ခန့်မှန်းမထည့်ဘဲ ဒီမှာ စောင့်ထားမယ်။",
     reviewEmptyStatus = { filed -> "နောက်ဆုံး စလစ် ${filed.inMyanmarDigits()} ခု အလိုလို ခွဲပြီး" },
     reviewHeadline = { count -> "စစ်ဖို့ စလစ် ${count.inMyanmarDigits()} ခု" },
@@ -264,7 +267,8 @@ val BurmeseSlips = SlipsCopy(
 
 val ThaiSlips = SlipsCopy(
     reviewTitle = "รอตรวจ",
-    reviewEmptyHeadline = "ไม่มีอะไรต้องตรวจ",
+    reviewEmptyHeadline = "เรียบร้อยหมดแล้ว",
+    reviewBackToToday = "กลับไปหน้าวันนี้",
     reviewEmptyBody = "สลิปทุกใบที่อ่านมาบันทึกได้อย่างมั่นใจ ถ้ามีอะไรไม่ชัด จะรอไว้ที่นี่แทนการเดา",
     reviewEmptyStatus = { filed -> "บันทึกอัตโนมัติ $filed ใบล่าสุด" },
     reviewHeadline = { count -> "สลิปที่ต้องตรวจ $count ใบ" },
