@@ -9,6 +9,8 @@ and shown on its GitHub release; this file is no longer a step in releasing.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 The first public version.
 
 ### Added
@@ -61,4 +63,5 @@ The first public version.
 - Push notifications start only after you sign in to share a group. A phone that never
   signs in sends nothing to Firebase.
 
-[Unreleased]: https://github.com/thawzintoe-ptut/PaiSen/commits/main
+[Unreleased]: https://github.com/thawzintoe-ptut/PaiSen/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/thawzintoe-ptut/PaiSen/releases/tag/v1.0.0
