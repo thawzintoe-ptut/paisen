@@ -19,6 +19,9 @@ enum class UsageEvent(val wire: String) {
     ReportsOpened("reports_opened"),
     AppStarted("app_started"),
 
+    /** First run ended, by Start or by a restore. Sent once per install. */
+    OnboardingFinished("onboarding_finished"),
+
     /** One per crash report written since the last launch; the report itself stays on the phone. */
     AppCrashed("app_crashed"),
 }
@@ -36,6 +39,9 @@ enum class UsageFlag(val wire: String) {
 
     /** reports_opened: from Today's category line rather than the Reports tab. */
     FromToday("from_today"),
+
+    /** onboarding_finished: by restoring a backup, so this is not a new reader. */
+    Restored("restored"),
 }
 
 interface UsageLog {

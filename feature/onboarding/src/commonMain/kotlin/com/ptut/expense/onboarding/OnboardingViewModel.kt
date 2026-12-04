@@ -15,6 +15,9 @@ import com.ptut.expense.domain.home.ChooseHomeUseCase
 import com.ptut.expense.domain.play.MarkWelcomedUseCase
 import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
@@ -96,6 +99,7 @@ class OnboardingViewModel(
     private val markWelcomed: MarkWelcomedUseCase? = null,
     /** #116: picking the slip folder is v2. Without it step two shows the K PLUS setting alone. */
     private val offersFolders: Boolean = true,
+    private val usage: UsageLog = UsageLog.None,
     /** The step and the typed goal, kept through Android killing the process. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
@@ -283,6 +287,7 @@ class OnboardingViewModel(
                 goal?.let { save -> runSuspendCatching { save() }.onFailure { toasts?.show(ToastMessage(AppText.copy.settings.didNotWork)) } }
                 markWelcomed?.invoke()
                 onboarding.finish()
+                usage.log(UsageEvent.OnboardingFinished)
             } finally {
                 finishing = false
             }
@@ -324,6 +329,7 @@ class OnboardingViewModel(
             merged.language?.let(AppText::use)
             toasts?.show(ToastMessage(merged.phrase()))
             onboarding.finish(restored = true)
+            usage.log(UsageEvent.OnboardingFinished, mapOf(UsageFlag.Restored to true))
         }
     }
 

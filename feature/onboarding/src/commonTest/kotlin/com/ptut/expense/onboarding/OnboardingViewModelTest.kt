@@ -23,6 +23,9 @@ import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
@@ -59,6 +62,28 @@ class OnboardingViewModelTest : ViewModelTest() {
 
         assertTrue(onboarding.isFinished.value)
         assertEquals(0, photoAccess.asks, "skipping raised the photo dialog anyway")
+    }
+
+    @Test
+    fun `finishing first run is counted once, and a restore says so`() = runTest {
+        val sent = mutableListOf<Pair<UsageEvent, Map<UsageFlag, Boolean>>>()
+        val usage = object : UsageLog {
+            override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) {
+                sent += event to flags
+            }
+        }
+        OnboardingViewModel(onboarding, photoAccess, usage = usage).finish()
+        runCurrent()
+        val restored = OnboardingViewModel(Onboarding(FakeOnboardingFlag()), photoAccess, restoreSteps = RestoreDriver(FakeArchive()), files = FakeFiles(), usage = usage)
+        restored.restore()
+        runCurrent()
+        restored.confirmRestore()
+        runCurrent()
+
+        assertEquals(
+            listOf(UsageEvent.OnboardingFinished to emptyMap(), UsageEvent.OnboardingFinished to mapOf(UsageFlag.Restored to true)),
+            sent,
+        )
     }
 
     // #41

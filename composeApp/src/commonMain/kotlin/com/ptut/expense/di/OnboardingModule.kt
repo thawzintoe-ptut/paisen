@@ -12,6 +12,7 @@ import com.ptut.expense.domain.home.HomeBook
 import com.ptut.expense.domain.play.PlayBook
 import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.shared.Currencies
+import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingViewModel
 import org.koin.core.module.Module
@@ -46,6 +47,7 @@ val onboardingModule: Module = module {
             saveGoal = getOrNull<PlayBook>()?.let { get<SaveGoalUseCase>() },
             markWelcomed = getOrNull(),
             offersFolders = v2On(),
+            usage = getOrNull() ?: UsageLog.None,
             savedState = get(),
         )
     }
