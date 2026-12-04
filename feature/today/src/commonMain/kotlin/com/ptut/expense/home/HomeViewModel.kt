@@ -37,6 +37,7 @@ import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.ledger.UndoDeleteTransactionUseCase
 import com.ptut.expense.domain.play.DepositSource
+import com.ptut.expense.domain.play.FIRST_WEEK_DAYS
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.play.GoalDeposit
 import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
@@ -188,6 +189,8 @@ sealed interface HomeUiState {
         val jar: JarCardUiModel? = null,
         /** #102: "Games and stamps join on day 8" through Today's first week, or null. */
         val firstWeekLine: String? = null,
+        /** "Day 3 of 7" and its share of the wait, while the first week runs. */
+        val firstWeekDay: FirstWeekDay? = null,
         /** S04: one PaiSeN line in the first week, "Food & drink was ฿290 of today". */
         val firstWeekTop: String? = null,
         /** #103: a slip was just caught, so the total's change is its roll. */
@@ -459,6 +462,7 @@ class HomeViewModel(
                 shelf = extras.play.shelfItems(),
                 jar = extras.play.jarCard(),
                 firstWeekLine = AppText.copy.play.extras.firstWeek.takeIf { extras.play.firstWeek },
+                firstWeekDay = extras.play.firstWeekDay.takeIf { it > 0 }?.let { FirstWeekDay(AppText.copy.play.extras.firstWeekDay(it, FIRST_WEEK_DAYS), it.toFloat() / FIRST_WEEK_DAYS) },
                 firstWeekTop = home.byCategory.firstOrNull()?.takeIf { extras.play.firstWeek }?.let { AppText.copy.play.extras.firstWeekTop(it.category.name, it.total.formatCompact()) },
                 caught = extras.caughtId != null && transactions.any { it.id == extras.caughtId },
                 playMotion = extras.playMotion,
@@ -564,3 +568,5 @@ private fun MoodRecap.asMoodCard(): MoodCardUiModel = when (this) {
         receiptDate = day.toString(),
     )
 }
+
+data class FirstWeekDay(val label: String, val fraction: Float)

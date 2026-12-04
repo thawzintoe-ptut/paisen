@@ -145,6 +145,7 @@ private fun FirstRun() {
         onBack = viewModel::back,
         onChooseGoal = viewModel::chooseGoal,
         onGoalAmount = viewModel::setGoalAmount,
+        onGoalName = viewModel::setGoalName,
         onStartJar = viewModel::startJar,
     )
 }
@@ -237,6 +238,9 @@ private fun LedgerShell() {
         addViewModel.reset()
         addOpen = true
     }
+    val onboarding = koinInject<Onboarding>()
+    LaunchedEffect(Unit) { if (onboarding.takeFirstEntryDue()) openAddSheet() }
+    LaunchedEffect(addViewModel) { addViewModel.addAnotherAsked.collect { openAddSheet() } }
 
     val currentEntry by navController.currentBackStackEntryAsState()
     val currentDestination = currentEntry?.destination

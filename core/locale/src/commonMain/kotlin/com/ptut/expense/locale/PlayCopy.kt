@@ -144,6 +144,7 @@ data class PlayStampsCopy(
         "ChallengeMet" to "Challenge met",
         "MonthClosed" to "Month closed",
         "AllSquare" to "All square",
+        "FirstEntry" to "First entry",
     ),
     /** The short word pressed into the ring. */
     val faces: Map<String, String> = mapOf(
@@ -161,6 +162,7 @@ data class PlayStampsCopy(
         "ChallengeMet" to "Met",
         "MonthClosed" to "Sealed",
         "AllSquare" to "Square",
+        "FirstEntry" to "First",
     ),
     val captionTray: String = "Tray clear",
     val captionRare: String = "Rare",
@@ -256,6 +258,7 @@ data class PlayReminderCopy(
     val channel: String = "Weekly play",
     val title: String = "PaiSeN",
     val body: String = "Your week is ready. Guess first?",
+    val storyBody: String = "Last month's story is ready. Open it?",
 )
 
 val BurmesePlaySettings = PlaySettingsCopy(
@@ -315,6 +318,7 @@ val BurmesePlayStamps = PlayStampsCopy(
         "ChallengeMet" to "စိန်ခေါ်မှု အောင်တယ်",
         "MonthClosed" to "လ ပိတ်ပြီ",
         "AllSquare" to "အကြွေး ကျေပြီ",
+        "FirstEntry" to "ပထမဆုံး စာရင်း",
     ),
     faces = mapOf(
         "Monday" to "တနင်္လာ",
@@ -331,6 +335,7 @@ val BurmesePlayStamps = PlayStampsCopy(
         "ChallengeMet" to "အောင်",
         "MonthClosed" to "ပိတ်",
         "AllSquare" to "ကျေ",
+        "FirstEntry" to "ပထမ",
     ),
     captionTray = "စလစ် ရှင်း",
     captionRare = "ရှားပါး",
@@ -422,7 +427,7 @@ val BurmesePlay = PlayCopy(
     question = BurmesePlayQuestion,
     guess = BurmesePlayGuess,
     coach = BurmesePlayCoach,
-    reminder = PlayReminderCopy(channel = "အပတ်စဉ် ကစားစရာ", body = "သင့် အပတ် အဆင်သင့်ဖြစ်ပြီ။ အရင် ခန့်မှန်းကြည့်မလား။"),
+    reminder = PlayReminderCopy(channel = "အပတ်စဉ် ကစားစရာ", body = "သင့် အပတ် အဆင်သင့်ဖြစ်ပြီ။ အရင် ခန့်မှန်းကြည့်မလား။", storyBody = "ပြီးခဲ့တဲ့လရဲ့ ဇာတ်လမ်း အဆင်သင့်ဖြစ်ပြီ။ ဖွင့်ကြည့်မလား။"),
     extras = BurmesePlayExtras,
     group = BurmesePlayGroup,
     tips = BurmesePlayTips,

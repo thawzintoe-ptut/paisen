@@ -371,12 +371,27 @@ class OnboardingViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `a baht home starts the goal at 12000 and another home starts it empty`() = runTest {
+    fun `a home money with a suggested goal starts on it and any other starts empty`() = runTest {
         assertEquals("12000", viewModel().uiState.value.goalAmount)
 
         val kyat = OnboardingViewModel(onboarding = onboarding, photoAccess = photoAccess, firstRunHome = HomeChoice(Currencies.of("MMK").toHomeMoney(), "Asia/Yangon"))
+        val yen = OnboardingViewModel(onboarding = onboarding, photoAccess = photoAccess, firstRunHome = HomeChoice(Currencies.of("JPY").toHomeMoney(), "Asia/Tokyo"))
 
-        assertEquals("", kyat.uiState.value.goalAmount)
+        assertEquals("1000000", kyat.uiState.value.goalAmount)
+        assertEquals("", yen.uiState.value.goalAmount)
+    }
+
+    @Test
+    fun `a typed jar name is what the goal saves under`() = runTest {
+        val viewModel = goalViewModel()
+        viewModel.chooseGoal(GoalPreset.Trip)
+        viewModel.setGoalAmount("200")
+        viewModel.setGoalName("  Bagan  ")
+
+        viewModel.startJar()
+        runCurrent()
+
+        assertEquals("Bagan", book.goals.value.single().name)
     }
 
     @Test

@@ -58,7 +58,7 @@ class StampsTest {
         )
 
         assertEquals(
-            listOf(SetProgress(StampSet.Everyday, 1, 7), SetProgress(StampSet.Night, 1, 3), SetProgress(StampSet.Wins, 0, 4)),
+            listOf(SetProgress(StampSet.Everyday, 1, 7), SetProgress(StampSet.Night, 1, 3), SetProgress(StampSet.Wins, 0, 5)),
             stamps.setProgress(),
         )
     }

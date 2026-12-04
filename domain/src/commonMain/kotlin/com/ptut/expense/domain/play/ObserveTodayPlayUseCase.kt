@@ -25,6 +25,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -50,6 +51,8 @@ data class TodayPlay(
     val shelf: PlayShelf = PlayShelf(),
     /** #102: the first seven days after first run. Games and stamps wait for day 8; a goal's jar does not. */
     val firstWeek: Boolean = false,
+    /** Which of the seven waiting days this is, 1 on the day of first run; 0 outside the first week. */
+    val firstWeekDay: Int = 0,
     /** #104: the open jar and how full it is, or null with no goal or the jar switched off. */
     val jar: TodayJar? = null,
 ) {
@@ -110,7 +113,7 @@ class ObserveTodayPlayUseCase(
         val firstWeek = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY) && (parts.any || extras.anyButJar)
         if (firstWeek) {
             val goalId = goals.lastOrNull { it.archivedAtEpochMillis == null }?.id.takeIf { extras.jar }
-            return@combine TodayPlay(shelf = PlayShelf(jar = goalId != null, goalId = goalId), firstWeek = true, jar = jar)
+            return@combine TodayPlay(shelf = PlayShelf(jar = goalId != null, goalId = goalId), firstWeek = true, firstWeekDay = (welcomedOn.daysUntil(today) + 1).coerceIn(1, FIRST_WEEK_DAYS), jar = jar)
         }
         val thisMonday = mondayOfWeekOf(today)
         val lastMonday = thisMonday.minus(1, DateTimeUnit.WEEK)
@@ -207,7 +210,7 @@ internal fun closeMonth(today: LocalDate, months: List<PlayMonth>): String? {
 }
 
 /** #102: games and stamps join on day 8, so days 1 to 7 count from the day first run ended. */
-private const val FIRST_WEEK_DAYS = 7
+const val FIRST_WEEK_DAYS = 7
 
 /** The first week of a month offers last month's story and close. */
 private const val STORY_DAYS = 7

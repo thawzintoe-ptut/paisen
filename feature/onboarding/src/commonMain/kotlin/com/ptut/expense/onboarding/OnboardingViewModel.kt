@@ -56,6 +56,8 @@ data class OnboardingUiState(
     /** Step three (S03): a trip is picked from the start. Nothing is saved until Start my jar. */
     val goal: GoalPreset = GoalPreset.Trip,
     val goalAmount: String = "",
+    /** The reader's own name for the jar; blank keeps the picked goal's name. */
+    val goalName: String = "",
 ) {
     /** "Step N of 3". */
     val stepNumber: Int get() = step.ordinal + 1
@@ -98,12 +100,13 @@ class OnboardingViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    // S03 fills in a baht amount; another home money starts empty, since 12,000 means nothing there.
+    // S03 fills in an amount for the home money; one with no entry in the table starts empty.
     private val state = MutableStateFlow(
         OnboardingUiState(
             step = savedState.get<String>(STEP_KEY)?.let { saved -> OnboardingStep.entries.firstOrNull { it.name == saved } } ?: OnboardingStep.Promise,
             goalAmount = savedState.get<String>(GOAL_AMOUNT_KEY)
-                ?: if ((firstRunHome?.money ?: Home.money).code == BAHT) SUGGESTED_BAHT_GOAL else "",
+                ?: SUGGESTED_GOAL[(firstRunHome?.money ?: Home.money).code].orEmpty(),
+            goalName = savedState.get<String>(GOAL_NAME_KEY).orEmpty(),
         ),
     )
 
@@ -112,6 +115,7 @@ class OnboardingViewModel(
             state.collect {
                 savedState[STEP_KEY] = it.step.name
                 savedState[GOAL_AMOUNT_KEY] = it.goalAmount
+                savedState[GOAL_NAME_KEY] = it.goalName
             }
         }
     }
@@ -241,13 +245,17 @@ class OnboardingViewModel(
         state.update { it.copy(goalAmount = text.filter { c -> c.isDigit() || c == '.' }) }
     }
 
+    fun setGoalName(text: String) {
+        state.update { it.copy(goalName = text.take(GOAL_NAME_MAX)) }
+    }
+
     /** #102: Start my jar saves the goal, then opens Today. A goal that cannot be read saves nothing. */
     fun startJar() {
         val now = state.value
         val preset = now.goal
         val target = goalTarget(now.goalAmount) ?: return
         val save = saveGoal ?: return finish()
-        whileFinishing { save(goalId = null, name = preset.goalName(), target = target) }
+        whileFinishing { save(goalId = null, name = now.goalName.trim().ifEmpty { preset.goalName() }, target = target) }
     }
 
     /**
@@ -315,7 +323,7 @@ class OnboardingViewModel(
             // Put on without the Settings return a pick in Settings asks for: first run ends on Today.
             merged.language?.let(AppText::use)
             toasts?.show(ToastMessage(merged.phrase()))
-            onboarding.finish()
+            onboarding.finish(restored = true)
         }
     }
 
@@ -353,7 +361,11 @@ class OnboardingViewModel(
 private const val BAHT = "THB"
 private const val STEP_KEY = "onboarding.step"
 private const val GOAL_AMOUNT_KEY = "onboarding.goalAmount"
-private const val SUGGESTED_BAHT_GOAL = "12000"
+private const val GOAL_NAME_KEY = "onboarding.goalName"
+private const val GOAL_NAME_MAX = 40
+
+/** A short trip, in round numbers of each money. */
+private val SUGGESTED_GOAL = mapOf(BAHT to "12000", "MMK" to "1000000", "USD" to "350", "SGD" to "500", "MYR" to "1500")
 
 /** The goal's name as the reader's language says it; the jar keeps it as saved. */
 private fun GoalPreset.goalName(): String = AppText.copy.onboarding.let { text ->

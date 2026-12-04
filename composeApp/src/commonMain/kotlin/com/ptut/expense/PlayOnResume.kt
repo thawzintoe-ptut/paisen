@@ -7,6 +7,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.ptut.expense.domain.play.PlanPlayReminderUseCase
 import com.ptut.expense.domain.play.SetStampsOffUseCase
 import com.ptut.expense.domain.play.SettleChallengeUseCase
+import com.ptut.expense.domain.play.SettleFirstEntryUseCase
 import com.ptut.expense.domain.play.WatchTrayUseCase
 import com.ptut.expense.domain.runSuspendCatching
 import kotlinx.coroutines.launch
@@ -24,12 +25,14 @@ internal fun PlayOnResume() {
     val stampsOff = remember(koin) { koin.getOrNull<SetStampsOffUseCase>() }
     // #91: last week's challenge earns its stamp on the first open after the week.
     val settleChallenge = remember(koin) { koin.getOrNull<SettleChallengeUseCase>() }
-    LifecycleResumeEffect(watchTray, planReminder, stampsOff, settleChallenge) {
+    val settleFirstEntry = remember(koin) { koin.getOrNull<SettleFirstEntryUseCase>() }
+    LifecycleResumeEffect(watchTray, planReminder, stampsOff, settleChallenge, settleFirstEntry) {
         val watching = scope.launch { watchTray?.let { watch -> runSuspendCatching { watch() } } }
         val planning = scope.launch {
             planReminder?.let { plan -> runSuspendCatching { plan() } }
             stampsOff?.let { apply -> runSuspendCatching { apply() } }
             settleChallenge?.let { settle -> runSuspendCatching { settle() } }
+            settleFirstEntry?.let { settle -> runSuspendCatching { settle() } }
         }
         onPauseOrDispose {
             watching.cancel()

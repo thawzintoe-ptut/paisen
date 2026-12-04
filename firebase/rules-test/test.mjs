@@ -685,6 +685,27 @@ await check('19.3 payment to a name that does not exist', 'deny', {}, () => entr
 await check('19.4 payment from a name that does not exist', 'deny', {}, () => entry('groups/g1/entries/p1', 'bob', payment({ fromMemberId: 'mNobody' })));
 await check('19.5 payment to a removed name, settling an old debt', 'allow', { members: { mCara: { archived: true } } }, () => entry('groups/g1/entries/p1', 'bob', payment({ toMemberId: 'mCara' })));
 
+// 20. Signed out, and the documents nobody may delete or hand over
+const out = () => env.unauthenticatedContext().firestore();
+await check('20.1 someone signed out looks an invite up by its code', 'deny', {}, () => getDoc(doc(out(), 'invites/CODE1')));
+await check('20.2 someone signed out lists the names', 'deny', {}, () => getDocs(collection(out(), 'groups/g1/members')));
+await check('20.3 someone signed out lists the entries', 'deny', {}, () => getDocs(collection(out(), 'groups/g1/entries')));
+await check('20.4 someone signed out reads a pay document', 'deny', {}, () => getDoc(doc(out(), 'groups/g1/pay/mBob')));
+await check('20.5 someone signed out writes a join document', 'deny', {}, () => setDoc(doc(out(), 'groups/g1/joins/eve'), { code: 'CODE1', at: 1 }));
+await check('20.6 someone signed out renames the group', 'deny', {}, () => updateDoc(doc(out(), 'groups/g1'), { name: 'New' }));
+await check('20.7 someone signed out makes a group', 'deny', {}, () => setDoc(doc(out(), 'groups/g2'), newGroup()));
+await check('20.8 someone signed out reads a session', 'deny', { session: AUTH_TIME }, () => getDoc(doc(out(), 'sessions/alice')));
+await check('20.9 someone signed out reads a phone\'s device document', 'deny', {}, () => getDoc(doc(out(), 'devices/devA')));
+await check('20.10 someone signed out writes a device document', 'deny', {}, () => setDoc(doc(out(), 'devices/devB'), { uid: 'alice', platform: 'android', language: 'en', updatedAt: 1 }));
+await check('20.11 creator deletes an invite', 'deny', {}, () => deleteDoc(doc(as('alice'), 'invites/CODE1')));
+await check('20.12 creator deletes the group document', 'deny', {}, () => deleteDoc(doc(as('alice'), 'groups/g1')));
+await check('20.13 a member deletes a name', 'deny', {}, () => deleteDoc(doc(as('bob'), 'groups/g1/members/mCara')));
+await check('20.14 a member deletes an entry', 'deny', {}, () => deleteDoc(doc(as('alice'), 'groups/g1/entries/e0')));
+await check('20.15 a member deletes their own join document', 'deny', {}, () => deleteDoc(doc(as('bob'), 'groups/g1/joins/bob')));
+await check('20.16 creator renames the group on the invite', 'deny', {}, () => updateDoc(doc(as('alice'), 'invites/CODE1'), { groupName: 'Free money' }));
+await check('20.17 creator hands the invite to another account', 'deny', {}, () => updateDoc(doc(as('alice'), 'invites/CODE1'), { creatorUid: 'bob' }));
+await check('20.18 creator sets the invite\'s switch to text', 'deny', {}, () => updateDoc(doc(as('alice'), 'invites/CODE1'), { active: 'yes' }));
+
 await env.cleanup();
 for (const [status, expect, name, why] of results) console.log(`${status}  ${expect.padEnd(5)}  ${name}${why ? `  -> ${why}` : ''}`);
 const failed = results.filter(([status]) => status === 'FAIL').length;

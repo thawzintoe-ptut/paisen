@@ -38,7 +38,7 @@ class PlanPlayReminderUseCaseTest {
         override fun allowed(): Boolean = true
     }
 
-    private fun plan(held: Held, play: PlayChoices, book: FakePlayBook = FakePlayBook(), rows: List<Transaction> = earlier) = PlanPlayReminderUseCase(
+    private fun plan(held: Held, play: PlayChoices, book: FakePlayBook = FakePlayBook(), rows: List<Transaction> = earlier, now: Instant = this.now) = PlanPlayReminderUseCase(
         reminders = held,
         playOn = ObservePlayOnUseCase(ObserveAppChoicesUseCase(appSettings(AppChoices(play = play))), PlayGate(flagOn = true, debug = true)),
         transactions = ObserveTransactionsUseCase(FakeLedger(rows)),
@@ -46,6 +46,7 @@ class PlanPlayReminderUseCaseTest {
         words = object : PlayReminderWords {
             override val title = "PaiSeN"
             override val body = "Your week is ready. Guess first?"
+            override val storyBody = "Last month's story is ready. Open it?"
         },
         clock = object : Clock {
             override fun now(): Instant = now
@@ -72,6 +73,30 @@ class PlanPlayReminderUseCaseTest {
         }
 
         listOf(off, thin, played).forEach { assertTrue(it.plans.orEmpty().isEmpty()) }
+    }
+
+    @Test
+    fun `the month's first Monday speaks for last month's unread story`() = runTest {
+        val december = LocalDateTime(2026, 12, 3, 12, 0).toInstant(BangkokTime)
+        val held = Held()
+
+        plan(held, PlayChoices(weeklyReminder = true), now = december)()
+
+        val reminder = held.plans.orEmpty().single()
+        assertEquals("story-2026-11", reminder.id)
+        assertEquals("Last month's story is ready. Open it?", reminder.body)
+        assertEquals(LocalDateTime(2026, 12, 7, 9, 0).toInstant(BangkokTime).toEpochMilliseconds(), reminder.atEpochMillis)
+    }
+
+    @Test
+    fun `a story already read or a month with no spending leaves the Monday to the guess`() = runTest {
+        val december = LocalDateTime(2026, 12, 3, 12, 0).toInstant(BangkokTime)
+        val read = Held().also {
+            plan(it, PlayChoices(weeklyReminder = true), FakePlayBook(months = listOf(PlayMonth("2026-11", storySeenAtEpochMillis = 1))), now = december)()
+        }
+        val empty = Held().also { plan(it, PlayChoices(weeklyReminder = true), rows = emptyList(), now = december)() }
+
+        listOf(read, empty).forEach { held -> assertTrue(held.plans.orEmpty().none { it.id.startsWith("story-") }) }
     }
 
     private fun spend(day: Int) = Transaction(

@@ -48,4 +48,14 @@ class OnboardingTest {
 
         assertEquals(1, flag.writes)
     }
+
+    @Test
+    fun `a first run that ends empty offers the first entry once and a restored one never`() {
+        val fresh = Onboarding(FakeOnboardingFlag()).also { it.finish() }
+        val restored = Onboarding(FakeOnboardingFlag()).also { it.finish(restored = true) }
+
+        assertTrue(fresh.takeFirstEntryDue())
+        assertFalse(fresh.takeFirstEntryDue())
+        assertFalse(restored.takeFirstEntryDue())
+    }
 }

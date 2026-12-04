@@ -60,6 +60,7 @@ class PlaySettingsViewModelTest : ViewModelTest() {
                     words = object : PlayReminderWords {
                         override val title = "PaiSeN"
                         override val body = "Guess first?"
+                        override val storyBody = "Open it?"
                     },
                 )
             },

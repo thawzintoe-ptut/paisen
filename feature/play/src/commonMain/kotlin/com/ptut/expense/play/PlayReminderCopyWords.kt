@@ -7,4 +7,5 @@ import com.ptut.expense.locale.AppText
 object PlayReminderCopyWords : PlayReminderWords {
     override val title: String get() = AppText.copy.play.reminder.title
     override val body: String get() = AppText.copy.play.reminder.body
+    override val storyBody: String get() = AppText.copy.play.reminder.storyBody
 }

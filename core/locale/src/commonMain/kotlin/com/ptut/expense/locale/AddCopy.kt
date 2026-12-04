@@ -48,6 +48,9 @@ data class AddCopy(
     val send: String = "Send",
     val allowMicrophone: String = "Allow the microphone in Settings to say it. Typing still works.",
     val saved: (amount: String, category: String) -> String = { amount, category -> "Saved $amount · $category" },
+    /** The first row this ledger holds. */
+    val firstSaved: (amount: String, category: String) -> String = { amount, category -> "Your first entry is in: $amount · $category" },
+    val addAnother: String = "Add another",
     val addToGroup: (String) -> String = { group -> "Add to $group" },
     /** The saving that filled a goal jar. */
     val jarFull: (jar: String) -> String = { jar -> "Your jar is full: $jar" },
@@ -89,6 +92,8 @@ val BurmeseAdd = AddCopy(
     send = "ပို့မယ်",
     allowMicrophone = "ပြောပြီး ထည့်ဖို့ ဆက်တင်မှာ မိုက်ခရိုဖုန်း ခွင့်ပြုပါ။ ရိုက်ထည့်တာကတော့ ရသေးတယ်။",
     saved = { amount, category -> "$amount သိမ်းပြီးပြီ · $category" },
+    firstSaved = { amount, category -> "ပထမဆုံး စာရင်း ထည့်ပြီးပြီ: $amount · $category" },
+    addAnother = "နောက်တစ်ခု ထည့်မယ်",
     addToGroup = { group -> "$group ထဲ ထည့်မယ်" },
     jarFull = { jar -> "$jar ပုလင်း ပြည့်ပြီ" },
     spentToday = { amount -> "ဒီနေ့ $amount သုံးထားတယ်" },
@@ -132,6 +137,8 @@ val ThaiAdd = AddCopy(
     send = "ส่ง",
     allowMicrophone = "อนุญาตไมโครโฟนในการตั้งค่าเพื่อพูด ยังพิมพ์ได้ตามปกติ",
     saved = { amount, category -> "บันทึก $amount แล้ว · $category" },
+    firstSaved = { amount, category -> "บันทึกรายการแรกแล้ว: $amount · $category" },
+    addAnother = "เพิ่มอีกรายการ",
     addToGroup = { group -> "เพิ่มใน $group" },
     jarFull = { jar -> "โหล $jar เต็มแล้ว" },
     spentToday = { amount -> "วันนี้ใช้ไป $amount" },

@@ -48,6 +48,7 @@ data class OnboardingCopy(
     val goalCushion: String = "A safety cushion",
     val goalCushionSub: String = "For the month nothing goes right",
     val goalAmount: String = "How much?",
+    val goalName: String = "Name it",
     val startJar: String = "Start my jar",
     val notNow: String = "Not now",
 )
@@ -89,6 +90,7 @@ val BurmeseOnboarding = OnboardingCopy(
     goalCushion = "အရေးပေါ် စုငွေ",
     goalCushionSub = "ဘာမှ အဆင်မပြေတဲ့ လအတွက်",
     goalAmount = "ဘယ်လောက်လဲ",
+    goalName = "နာမည်ပေးပါ",
     startJar = "စုဘူး စမယ်",
     settingTitle = "K PLUS မှာ ဆက်တင် တစ်ခု",
     settingText = "စလစ်ဘာသာစကားကို English ထားပါ။ PaiSeN က English စလစ်ပေါ်က ဂဏန်းတွေကို ဖတ်တယ်။ ထိုင်းလိုပဲ ရေးထားတဲ့ စလစ်တွေကို မဖတ်နိုင်သေးဘူး။",
@@ -136,6 +138,7 @@ val ThaiOnboarding = OnboardingCopy(
     goalCushion = "เงินสำรองฉุกเฉิน",
     goalCushionSub = "สำหรับเดือนที่อะไรก็ไม่เป็นใจ",
     goalAmount = "เท่าไร",
+    goalName = "ตั้งชื่อ",
     startJar = "เริ่มโหลของฉัน",
     settingTitle = "ตั้งค่าเดียวใน K PLUS",
     settingText = "ตั้งภาษาสลิปเป็น English PaiSeN อ่านตัวเลขบนสลิปภาษาอังกฤษ สลิปที่เป็นภาษาไทยอย่างเดียวยังอ่านไม่ได้",

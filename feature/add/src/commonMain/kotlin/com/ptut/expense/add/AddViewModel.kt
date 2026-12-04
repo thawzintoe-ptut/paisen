@@ -48,15 +48,18 @@ import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -263,6 +266,8 @@ class AddViewModel(
     private val haptics: Haptics = Haptics(),
     /** A saving that fills a goal jar is a milestone. Null in a graph with no play book. */
     private val jarFilledBy: JarFilledByUseCase? = null,
+    /** True while the ledger holds no row, so the first save can be marked as one. */
+    private val nothingFiledYet: () -> Boolean = { false },
     /** #207: reads a typed sentence. Null in a graph that binds no agent. */
     private val interpretQuickAdd: InterpretQuickAddUseCase? = null,
     /** Answers a question typed into Quick add. */
@@ -279,6 +284,10 @@ class AddViewModel(
     /** #115: a count per row added by hand. */
     private val usageLog: UsageLog = UsageLog.None,
 ) : ViewModel() {
+
+    /** The first-entry toast's Add another: the shell owns the sheet, so the ask waits here for it. */
+    private val addAnother = Channel<Unit>(Channel.CONFLATED)
+    val addAnotherAsked: Flow<Unit> = addAnother.receiveAsFlow()
 
     private var usage: Map<String, Int> = emptyMap()
     private var recents: List<RecentAdd> = emptyList()
@@ -456,8 +465,11 @@ class AddViewModel(
 
     /** One tap fewer: an empty sheet opens on the category used most for its kind, shown chosen so a wrong one is one tap to change. */
     private fun AddUiState.withUsualCategory(): AddUiState {
-        if (category != null || pickDeclined) return this
-        val usual = categories.filter { (categoryUsage[it.id] ?: 0) > 0 }.maxByOrNull { categoryUsage.getValue(it.id) } ?: return this
+        if ((category != null && !categorySuggested) || pickDeclined) return this
+        val usual = categories.filter { (categoryUsage[it.id] ?: 0) > 0 }.maxByOrNull { categoryUsage.getValue(it.id) }
+            // Nothing filed yet: the first sheet still opens on a category, so Save is one field away.
+            ?: categories.firstOrNull { it.id == STARTER_CATEGORY }.takeIf { kind == Direction.Expense }
+            ?: return this
         return copy(category = usual, categorySuggested = true, subCategories = subCategories().under(usual.id), subCategory = null)
     }
 
@@ -750,6 +762,7 @@ class AddViewModel(
             val direction = current.kind.filedUnder(category)
             // Asked before the write: afterwards the jar already reads as full.
             val filled = jarFilledBy?.invoke(direction, category.id, amount)
+            val first = nothingFiledYet()
             recordTransaction(
                 TransactionDraft(
                     amount = amount,
@@ -763,11 +776,18 @@ class AddViewModel(
             )
             // formatCompact, not format: the design's line is `Saved ฿485 · Food & drink`, and
             // `฿485.00` in a sentence reads as a machine reporting rather than a receipt.
-            if (filled != null) haptics.milestone() else haptics.saved()
+            if (filled != null || first) haptics.milestone() else haptics.saved()
             usageLog.log(UsageEvent.ExpenseAdded)
             toasts.show(
                 if (filled != null) {
                     ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(filled.name, filled.target))
+                } else if (first) {
+                    val text = AppText.copy.add
+                    ToastMessage(
+                        text = text.firstSaved(amount.formatCompact(), category.name),
+                        tone = ToastTone.Milestone,
+                        action = ToastAction(text.addAnother) { addAnother.send(Unit) },
+                    )
                 } else {
                     ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name))
                 },
@@ -790,3 +810,5 @@ class AddViewModel(
         val DRAFT_KEYS = listOf(DRAFT_AMOUNT, DRAFT_PENDING, DRAFT_KIND, DRAFT_CATEGORY, DRAFT_SUGGESTED, DRAFT_SUB, DRAFT_TIME, DRAFT_MEMO, DRAFT_CURRENCY, DRAFT_RATE)
     }
 }
+
+private const val STARTER_CATEGORY = "food"

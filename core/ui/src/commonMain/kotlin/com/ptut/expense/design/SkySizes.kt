@@ -174,6 +174,9 @@ object SkySizes {
     val navAddGap = 12.dp
     val navSide = 16.dp
     val navMargin = 8.dp
+
+    /** How far a list scrolls down before the tabs leave, so a small nudge does not move them. */
+    val navHideTravel = 24.dp
     val navShadow = 12.dp
     val navBar = navTab + navInset * 2
 

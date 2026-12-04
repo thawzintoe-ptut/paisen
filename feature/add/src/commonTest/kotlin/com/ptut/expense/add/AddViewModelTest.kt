@@ -37,6 +37,7 @@ import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -44,6 +45,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -264,11 +266,12 @@ class AddViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `with nothing filed yet no category is picked`() = runTest {
+    fun `with nothing filed yet the sheet opens on the starter category as a suggestion`() = runTest {
         val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages())
         runCurrent()
 
-        assertNull(viewModel.uiState.value.category)
+        assertEquals("food", viewModel.uiState.value.category?.id)
+        assertTrue(viewModel.uiState.value.categorySuggested)
     }
 
     /**
@@ -318,6 +321,8 @@ class AddViewModelTest : ViewModelTest() {
         val viewModel = AddViewModel(ledger = ledger, toasts = toasts)
 
         viewModel.type(entryOf("485"))
+        // The starter is taken off the way a reader does it: one tap keeps it, a second clears it.
+        repeat(2) { viewModel.choose(Food) }
         viewModel.save()
         runCurrent()
 
@@ -630,6 +635,28 @@ class AddViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `the first row in an empty ledger is said as a milestone that offers another`() = runTest {
+        val toasts = ToastMessages()
+        val said = collect(toasts)
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = toasts, nothingFiledYet = { true })
+        val asked = mutableListOf<Unit>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.addAnotherAsked.collect { asked += it } }
+
+        viewModel.type(entryOf("485"))
+        viewModel.choose(Food)
+        viewModel.save()
+        runCurrent()
+
+        val toast = said.single()
+        assertEquals("Your first entry is in: ฿485 · Food & drink", toast.text)
+        assertEquals(ToastTone.Milestone, toast.tone)
+        assertEquals("Add another", toast.action?.label)
+        toast.action?.onAction?.invoke()
+        runCurrent()
+        assertEquals(1, asked.size)
+    }
+
+    @Test
     fun incomeIsWrittenAsIncomeRatherThanAsANegativeExpense() = runTest {
         val ledger = RecordingLedger()
         val viewModel = AddViewModel(ledger = ledger, toasts = ToastMessages())
@@ -680,7 +707,8 @@ class AddViewModelTest : ViewModelTest() {
         viewModel.choose(Food)
         viewModel.reset()
 
-        assertEquals(AddUiState(), viewModel.uiState.value)
+        val opened = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages()).uiState.value
+        assertEquals(opened, viewModel.uiState.value)
     }
 
     @Test
@@ -690,6 +718,8 @@ class AddViewModelTest : ViewModelTest() {
         assertEquals("Type an amount to save this", viewModel.uiState.value.missing)
 
         viewModel.type(entryOf("485"))
+        // The starter is taken off the way a reader does it: one tap keeps it, a second clears it.
+        repeat(2) { viewModel.choose(Food) }
         assertEquals("Pick a category to save this", viewModel.uiState.value.missing)
 
         viewModel.choose(Food)
@@ -703,6 +733,8 @@ class AddViewModelTest : ViewModelTest() {
         val viewModel = AddViewModel(ledger = ledger, toasts = ToastMessages())
 
         viewModel.type(entryOf("485"))
+        // The starter is taken off the way a reader does it: one tap keeps it, a second clears it.
+        repeat(2) { viewModel.choose(Food) }
         viewModel.save()
         runCurrent()
 
@@ -716,7 +748,7 @@ class AddViewModelTest : ViewModelTest() {
         val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages())
 
         viewModel.type(entryOf("60"))
-        assertEquals("Save", viewModel.uiState.value.saveLabel)
+        assertEquals("Save ฿60 · Food & drink", viewModel.uiState.value.saveLabel)
 
         viewModel.choose(Food)
         assertEquals("Save ฿60", viewModel.uiState.value.saveLabel)
@@ -1067,8 +1099,10 @@ private fun AddViewModel(
     categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
     recentAdds: Flow<List<RecentAdd>> = flowOf(emptyList()),
     recentGroup: Flow<RecentGroup?> = flowOf(null),
+    nothingFiledYet: () -> Boolean = { false },
 ): AddViewModel = AddViewModel(
     toasts = toasts,
+    nothingFiledYet = nothingFiledYet,
     categories = categories,
     subCategories = subCategories,
     categoryUsage = categoryUsage,

@@ -15,6 +15,7 @@ data class PlayExtrasCopy(
     val shelfScore: String = "Money score",
     /** #102: Today's first seven days. */
     val firstWeek: String = "Games and stamps join on day 8, when there's a week to play with.",
+    val firstWeekDay: (day: Int, of: Int) -> String = { day, of -> "Day $day of $of" },
     /** S04: the day's biggest category, said once. */
     val firstWeekTop: (category: String, amount: String) -> String = { category, amount -> "$category was $amount of today" },
     // #91, p05
@@ -180,6 +181,7 @@ val BurmesePlayExtras = PlayExtrasCopy(
     shelfChallenge = "စိန်ခေါ်မှု",
     shelfJar = "ပန်းတိုင်ဘူး",
     firstWeek = "ဂိမ်းနဲ့ တံဆိပ်တွေက ၈ ရက်မြောက်နေ့မှာ ရောက်လာမယ်",
+    firstWeekDay = { day, of -> "$of ရက်ထဲက $day ရက်မြောက်နေ့" },
     firstWeekTop = { category, amount -> "ဒီနေ့ $category က $amount" },
     shelfStory = "လ ပုံပြင်",
     shelfClose = "လ ပိတ်မယ်",
@@ -358,6 +360,7 @@ val ThaiPlayExtras = PlayExtrasCopy(
     jarFilled = { amount, name -> "$amount เข้าโหล $name แล้ว" },
     jarSee = "ดู",
     jarNotToday = "ไม่ใช่วันนี้",
+    firstWeekDay = { day, of -> "วันที่ $day จาก $of" },
     firstWeekTop = { category, amount -> "วันนี้ $category $amount" },
     putInStepMove = { amount, account -> "โอน $amount ไปที่ $account ใน K PLUS" },
     putInStepRead = "แค่นั้นเอง PaiSeN จะอ่านสลิปแล้วเติมโหลให้",

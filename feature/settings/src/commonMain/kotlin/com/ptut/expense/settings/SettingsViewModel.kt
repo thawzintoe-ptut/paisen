@@ -143,6 +143,8 @@ class SettingsViewModel(
     private val showV2: Boolean = false,
     /** #101: the goals behind the Goal jar row. None where play binds no book. */
     observeGoals: Flow<List<Goal>> = flowOf(emptyList()),
+    /** The day of every row in the ledger, so the Backup row can say how many no file holds. */
+    observeRowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
 ) : ViewModel() {
 
     fun setMoodByTimeOfDay(on: Boolean) = saveMoodByTimeOfDay(on)
@@ -182,19 +184,21 @@ class SettingsViewModel(
         observeCategoryCounts(),
         observeAssistant(),
         ::Inputs,
-    ).combine(observeGoals) { inputs, goals -> state(inputs, goals.firstOrNull { it.archivedAtEpochMillis == null }) }
+    ).combine(observeGoals) { inputs, goals -> inputs to goals.firstOrNull { it.archivedAtEpochMillis == null } }
+        .combine(observeRowDays) { (inputs, goal), days -> state(inputs, goal, days) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS),
             initialValue = state(
                 Inputs(since = null, choices = observeChoices().value, watched = emptyList(), counts = CategoryCounts(), model = ModelState.NotOffered),
                 goal = null,
+                rowDays = emptyList(),
             ),
         )
 
     private data class Inputs(val since: Long?, val choices: AppChoices, val watched: List<WatchedFolder>, val counts: CategoryCounts, val model: ModelState)
 
-    private fun state(inputs: Inputs, goal: Goal?, text: SettingsCopy = AppText.copy.settings): SettingsUiState {
+    private fun state(inputs: Inputs, goal: Goal?, rowDays: List<LocalDate>, text: SettingsCopy = AppText.copy.settings): SettingsUiState {
         val (since, choices, watched, counts, model) = inputs
         val advanced = listOf(
             SettingsGroupUiModel(SettingsGroup.Slips, slipRows(since, choices, watched, text), text.groupSlips),
@@ -212,7 +216,7 @@ class SettingsViewModel(
         val main = listOf(
             SettingsGroupUiModel(SettingsGroup.Saving, savingRows(choices, goal, text), text.groupSaving),
             SettingsGroupUiModel(SettingsGroup.You, youRows(text), text.groupYou),
-            SettingsGroupUiModel(SettingsGroup.Safe, safeRows(choices, text) + advancedRow, text.groupSafe),
+            SettingsGroupUiModel(SettingsGroup.Safe, safeRows(choices, rowDays, text) + advancedRow, text.groupSafe),
             // The account row joins this card in the shell, which is the layer that knows the account.
             SettingsGroupUiModel(
                 SettingsGroup.Account,
@@ -250,12 +254,12 @@ class SettingsViewModel(
         ),
     )
 
-    private fun safeRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
+    private fun safeRows(choices: AppChoices, rowDays: List<LocalDate>, text: SettingsCopy) = listOfNotNull(
         // "Backup file", not "CSV or backup file": export is JSON only in v1 (#147, S7).
         SettingsRowUiModel(
             id = SettingsAction.ExportLedger,
             name = text.backupRow,
-            value = choices.lastExportOn?.let { day -> text.lastCopy(LocalDate.parse(day).dayLabel()) } ?: text.exportValue,
+            value = backupValue(choices.lastExportOn?.let(LocalDate::parse), rowDays, text),
             icon = "download",
         ),
         // #25: turning it on asks for the fingerprint, face or PIN first, so a failed check cannot lock anyone out.
@@ -440,3 +444,18 @@ class SettingsViewModel(
     /** #116: a v2 row still shows while it owns a stopped import's fix, or Today's notice would lead nowhere. */
     private fun offers(since: Long?, row: SettingsAction) = showV2 || ownsTheFix(since, row)
 }
+
+/**
+ * The Backup row says what no file holds once that is worth a copy: every row before the first
+ * export, then the rows dated after the last one. Under the floor it keeps its plain value.
+ */
+internal fun backupValue(lastExport: LocalDate?, rowDays: List<LocalDate>, text: SettingsCopy): String {
+    val unsaved = if (lastExport == null) rowDays.size else rowDays.count { it > lastExport }
+    return when {
+        unsaved < UNSAVED_FLOOR -> lastExport?.let { text.lastCopy(it.dayLabel()) } ?: text.exportValue
+        lastExport == null -> text.onlyOnThisPhone(unsaved)
+        else -> text.sinceLastCopy(unsaved)
+    }
+}
+
+private const val UNSAVED_FLOOR = 10

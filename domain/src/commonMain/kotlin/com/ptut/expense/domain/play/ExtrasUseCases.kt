@@ -72,6 +72,23 @@ class PickChallengeUseCase(
     }
 }
 
+/** The ledger's first row earns a stamp, once, on the first open that finds one. */
+class SettleFirstEntryUseCase(
+    private val book: PlayBook,
+    private val transactions: ObserveTransactionsUseCase,
+    private val homeToday: GetHomeTodayUseCase,
+    private val playOn: ObservePlayOnUseCase,
+) {
+    suspend operator fun invoke() {
+        if (!playOn.now(PlayPart.Stamps)) return
+        if (book.stamps.first().any { it.kind == StampKind.FirstEntry }) return
+        if (transactions.rowsNow().isEmpty()) return
+        book.earn(StampKind.FirstEntry, FIRST_ENTRY_REF, homeToday())
+    }
+}
+
+private const val FIRST_ENTRY_REF = "first"
+
 /**
  * #91: a past week's challenge earns its stamp the first time the app opens after the week, if it was
  * met. Every week gone by is settled, so a week the app slept through still counts.

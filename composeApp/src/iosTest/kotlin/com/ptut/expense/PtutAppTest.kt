@@ -41,7 +41,7 @@ import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
 import com.ptut.expense.importer.SlipImporter
 import com.ptut.expense.nav.BarDestination
-import com.ptut.expense.nav.LocalBarIdleHideMillis
+import com.ptut.expense.nav.LocalBarHidesOnScroll
 import com.ptut.expense.onboarding.FakeOnboardingFlag
 import com.ptut.expense.onboarding.FakePhotoAccessRequest
 import com.ptut.expense.onboarding.FakePhotoSettings
@@ -137,7 +137,7 @@ class PtutAppTest {
             )
         },
     ) {
-        CompositionLocalProvider(LocalBarIdleHideMillis provides null) { PtutApp() }
+        CompositionLocalProvider(LocalBarHidesOnScroll provides false) { PtutApp() }
     }
 
     /**

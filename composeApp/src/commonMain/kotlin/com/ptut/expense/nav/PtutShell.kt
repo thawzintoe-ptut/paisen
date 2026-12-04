@@ -60,9 +60,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -86,7 +87,6 @@ import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.rememberScreenReader
 import com.ptut.expense.ui.sky.CappedFontScale
-import kotlinx.coroutines.delay
 
 /**
  * The chrome around the nav graph: a floating tab capsule with Add beside it (V2 N01–N05, #106),
@@ -114,21 +114,18 @@ fun PtutShell(
     toast: @Composable () -> Unit,
     frosted: Boolean = false,
     lively: Boolean = true,
-    /** How long the bar stays after the last touch anywhere on screen; null keeps it up. */
-    idleHideMillis: Long? = LocalBarIdleHideMillis.current,
+    /** The tabs slide away while a list scrolls down; off keeps them up. Add never hides. */
+    hidesOnScroll: Boolean = LocalBarHidesOnScroll.current,
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    // Any touch, on any screen, brings the bar back and restarts the wait.
-    var touches by remember { mutableIntStateOf(0) }
-    var awake by remember { mutableStateOf(true) }
-    // TalkBack and VoiceOver move by swipes the shell cannot count, so with one on the bar never hides.
+    // A still screen always shows its tabs: they leave only while a list scrolls down, and a new tab starts with them up.
+    var tabsUp by remember { mutableStateOf(true) }
+    LaunchedEffect(slot) { tabsUp = true }
+    // TalkBack and VoiceOver move by swipes that scroll the list, so with one on the tabs never hide.
     val screenReader = rememberScreenReader()
-    LaunchedEffect(touches, slot, idleHideMillis) {
-        awake = true
-        if (idleHideMillis != null) {
-            delay(idleHideMillis)
-            awake = screenReader.isOn()
-        }
+    val travel = with(LocalDensity.current) { SkySizes.navHideTravel.toPx() }
+    val tabsOnScroll = remember(travel, hidesOnScroll, screenReader) {
+        TabsOnScroll(travel) { up -> tabsUp = up || !hidesOnScroll || screenReader.isOn() }
     }
 
     // The tab the bar last lit, so it keeps lighting it while it slides away.
@@ -146,15 +143,8 @@ fun PtutShell(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                // Watches in the first pass and consumes nothing, so every screen still gets its own touches.
-                .pointerInput(Unit) {
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            if (event.type == PointerEventType.Press || event.type == PointerEventType.Scroll) touches++
-                        }
-                    }
-                },
+                // Hears what every list under it scrolled and consumes nothing.
+                .nestedScroll(tabsOnScroll),
         ) {
             Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(tint))
             Box(Modifier.fillMaxSize().glassSource(backdrop)) {
@@ -174,7 +164,7 @@ fun PtutShell(
                 // the keyboard when one is up; the bar stays put under it.
                 Box(Modifier.imePadding()) { CompositionLocalProvider(LocalShellBackdrop provides backdrop) { toast() } }
                 AnimatedVisibility(
-                    visible = slot != null && awake,
+                    visible = slot != null,
                     enter = fadeIn(tween(move, easing = motion.standard)) +
                         slideInVertically(tween(move, easing = motion.standard)) { it },
                     exit = fadeOut(tween(move, easing = motion.exit)) +
@@ -186,6 +176,7 @@ fun PtutShell(
                         onAdd = onAdd,
                         backdrop = backdrop,
                         still = !lively || move == 0,
+                        tabsUp = tabsUp,
                     )
                 }
             }
@@ -205,19 +196,31 @@ private fun NavBar(
     /** What scrolls under the capsule; off draws it solid. */
     backdrop: GlassBackdrop,
     still: Boolean,
+    tabsUp: Boolean = true,
 ) {
+    val motion = MaterialTheme.ptutMotion
+    val move = motion.navIndicator.orStill()
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = SkySizes.navSide),
         horizontalArrangement = Arrangement.spacedBy(SkySizes.navAddGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavCapsule(
-            selected = selected,
-            onSelect = onSelect,
-            backdrop = backdrop,
-            still = still,
-            modifier = Modifier.weight(1f),
-        )
+        // The box keeps the capsule's width while it is away, so Add stays where the thumb left it.
+        Box(Modifier.weight(1f)) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = tabsUp,
+                enter = fadeIn(tween(move, easing = motion.standard)) + slideInVertically(tween(move, easing = motion.standard)) { it },
+                exit = fadeOut(tween(move, easing = motion.exit)) + slideOutVertically(tween(move, easing = motion.exit)) { it },
+            ) {
+                NavCapsule(
+                    selected = selected,
+                    onSelect = onSelect,
+                    backdrop = backdrop,
+                    still = still,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
         AddButton(onAdd = onAdd, still = still)
     }
 }
@@ -507,8 +510,30 @@ private const val QUARTER_TURN = 90f
 private const val TURN_DAMPING = 0.6f
 private const val TURN_STIFFNESS = 400f
 
-/** The shell's wait before the bar hides; tests whose clock jumps ahead provide null to keep it up. */
-val LocalBarIdleHideMillis = staticCompositionLocalOf<Long?> { BAR_IDLE_MILLIS }
+/** Whether the tabs leave while a list scrolls down; a test that needs them up provides false. */
+val LocalBarHidesOnScroll = staticCompositionLocalOf { true }
+
+/**
+ * Tells [onTabs] when the tabs should be up. Scrolling a list down by [travel] sends them away; any
+ * scroll back up, or a pull at the list's end, brings them back. It consumes nothing.
+ */
+internal class TabsOnScroll(private val travel: Float, private val onTabs: (up: Boolean) -> Unit) : NestedScrollConnection {
+    private var down = 0f
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        when {
+            consumed.y > 0f || (consumed.y == 0f && available.y < 0f) -> {
+                down = 0f
+                onTabs(true)
+            }
+
+            consumed.y < 0f -> {
+                down -= consumed.y
+                if (down >= travel) onTabs(false)
+            }
+        }
+        return Offset.Zero
+    }
+}
 
 /** Five seconds without a touch: long enough to read a screen, short enough to give the bottom back. */
-private const val BAR_IDLE_MILLIS = 5_000L

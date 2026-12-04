@@ -3,6 +3,10 @@ package com.ptut.expense.di
 import com.ptut.expense.agent.ModelState
 import com.ptut.expense.categories.CategoriesViewModel
 import com.ptut.expense.categories.EditCategoryViewModel
+import com.ptut.expense.domain.HomeTime
+import com.ptut.expense.domain.ledger.LedgerSnapshot
+import com.ptut.expense.domain.ledger.LedgerSpan
+import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.play.PlayBook
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.settings.ObserveAssistantModelUseCase
@@ -23,9 +27,12 @@ import com.ptut.expense.settings.SlipImportCadence
 import com.ptut.expense.settings.TimezoneViewModel
 import com.ptut.expense.settings.slipImportCadence
 import com.ptut.expense.sync.flags.Flag
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.toLocalDateTime
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import kotlin.time.Instant
 
 /** Settings and every screen a Settings row opens, the photo folders and categories among them. */
 val settingsModule: Module = module {
@@ -61,6 +68,9 @@ val settingsModule: Module = module {
             showStoreRows = get<AppBuild>().storeId != null,
             showV2 = v2On(),
             observeGoals = get<PlayBook>().goals,
+            observeRowDays = get<ObserveTransactionsUseCase>()(LedgerSpan.All).map { snapshot ->
+                (snapshot as? LedgerSnapshot.Rows)?.transactions.orEmpty().map { Instant.fromEpochMilliseconds(it.occurredAtEpochMillis).toLocalDateTime(HomeTime).date }
+            },
         )
     }
 

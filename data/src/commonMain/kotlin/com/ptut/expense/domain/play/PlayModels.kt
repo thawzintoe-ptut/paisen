@@ -65,6 +65,9 @@ enum class StampKind(val set: StampSet, val rare: Boolean) {
     ChallengeMet(StampSet.Wins, false),
     MonthClosed(StampSet.Wins, false),
     AllSquare(StampSet.Wins, false),
+
+    /** The first row in the ledger, so the Wins set never opens empty. */
+    FirstEntry(StampSet.Wins, false),
 }
 
 /** [id] is `<kind>:<ref>`, so earning the same thing twice keeps one row. */

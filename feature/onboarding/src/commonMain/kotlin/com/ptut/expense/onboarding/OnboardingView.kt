@@ -104,6 +104,7 @@ fun OnboardingView(
     onBack: () -> Unit = {},
     onChooseGoal: (GoalPreset) -> Unit = {},
     onGoalAmount: (String) -> Unit = {},
+    onGoalName: (String) -> Unit = {},
     onStartJar: () -> Unit = {},
 ) {
     val text = LocalCopy.current.onboarding
@@ -130,7 +131,7 @@ fun OnboardingView(
                     when (state.step) {
                         OnboardingStep.Promise -> PromiseStep()
                         OnboardingStep.Slips -> SlipsStep(state.access, onChooseFolder)
-                        OnboardingStep.Goal -> GoalStep(state, onChooseGoal, onGoalAmount)
+                        OnboardingStep.Goal -> GoalStep(state, onChooseGoal, onGoalAmount, onGoalName)
                     }
                 }
             }
@@ -389,7 +390,7 @@ private fun SlipsActions(access: SlipAccess, onAllow: () -> Unit, onOpenSettings
 
 /** S03: an optional goal. Nothing saves until Start my jar; Not now and Skip leave no jar. */
 @Composable
-private fun GoalStep(state: OnboardingUiState, onChoose: (GoalPreset) -> Unit, onAmount: (String) -> Unit) {
+private fun GoalStep(state: OnboardingUiState, onChoose: (GoalPreset) -> Unit, onAmount: (String) -> Unit, onName: (String) -> Unit) {
     val text = LocalCopy.current.onboarding
     StepTitle(text.goalTitle)
     StepText(text.goalText)
@@ -397,6 +398,41 @@ private fun GoalStep(state: OnboardingUiState, onChoose: (GoalPreset) -> Unit, o
         GoalPreset.entries.forEach { preset -> GoalOption(preset, picked = preset == state.goal, onPick = { onChoose(preset) }) }
     }
     GoalAmountField(state.goalAmount, onAmount, Modifier.padding(top = Spacing.s20))
+    GoalNameField(state.goalName, placeholder = state.goal.label(), onName = onName, modifier = Modifier.padding(top = Spacing.s12))
+}
+
+/** Optional: the jar's own name. Left blank, the picked goal's name shows and is what saves. */
+@Composable
+private fun GoalNameField(name: String, placeholder: String, onName: (String) -> Unit, modifier: Modifier = Modifier) {
+    val text = LocalCopy.current.onboarding
+    val scheme = MaterialTheme.colorScheme
+    val typed = MaterialTheme.typography.titleMedium.copy(color = scheme.onSurface, textAlign = TextAlign.End)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = SkySizes.fieldRow)
+            .clip(PtutRadii.r16)
+            .background(scheme.surface)
+            .padding(horizontal = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text.goalName, style = MaterialTheme.typography.bodyLarge, color = scheme.onSurfaceVariant)
+        BasicTextField(
+            value = name,
+            onValueChange = onName,
+            singleLine = true,
+            textStyle = typed,
+            cursorBrush = SolidColor(scheme.primary),
+            modifier = Modifier.weight(1f).semantics { contentDescription = text.goalName },
+            decorationBox = { field ->
+                Box(contentAlignment = Alignment.CenterEnd) {
+                    if (name.isEmpty()) Text(placeholder, style = typed, color = scheme.onSurfaceVariant)
+                    field()
+                }
+            },
+        )
+    }
 }
 
 /** `.pl-option`, as the week challenge draws it: a picked row wears an ink ring. */

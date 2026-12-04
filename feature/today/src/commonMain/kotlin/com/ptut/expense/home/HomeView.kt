@@ -75,6 +75,7 @@ import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.noteCopy
 import com.ptut.expense.ui.categoryAnd
 import com.ptut.expense.ui.categoryAndProvenance
+import com.ptut.expense.ui.play.PlayMeter
 import com.ptut.expense.ui.play.PlayRunCard
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHeroCard
@@ -393,6 +394,14 @@ private fun LoadedHome(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.s12),
                 )
+            }
+        }
+        state.firstWeekDay?.let { day ->
+            item {
+                Column(Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.s12), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text(text = day.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    PlayMeter(fraction = day.fraction, label = day.label)
+                }
             }
         }
         state.firstWeekLine?.let { line ->
