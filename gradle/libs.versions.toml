@@ -49,7 +49,7 @@ playAiDelivery = "0.2.0-beta01"
 turbine = "1.2.1"
 
 # Build-time only: the format check never reaches a shipped classpath.
-spotless = "8.11.0"
+spotless = "8.12.0"
 ktlint = "1.8.0"
 
 [libraries]
