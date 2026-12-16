@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.flowOf
 internal class FakeSync(signedIn: Boolean = true) : SharedSyncApi {
     val signedInNow = MutableStateFlow(signedIn)
     var choice: Result<JoinChoice> = Result.success(JoinChoice("g1", "Trip", names = listOf("m2" to "Aye")))
+    var preview: String? = null
     val joins = mutableListOf<String?>()
 
     /** Holds join open, as a slow network would, so a second tap lands while the first runs. */
@@ -43,6 +44,7 @@ internal class FakeSync(signedIn: Boolean = true) : SharedSyncApi {
     override suspend fun share(groupId: String): String = "CODE"
     override suspend fun newInvite(groupId: String): String = "CODE2"
     override suspend fun switchOffInvite(groupId: String) = Unit
+    override suspend fun previewInvite(code: String): String? = preview
     override suspend fun openJoin(code: String): JoinChoice = choice.getOrThrow()
 
     override suspend fun join(choice: JoinChoice, memberId: String?): String {

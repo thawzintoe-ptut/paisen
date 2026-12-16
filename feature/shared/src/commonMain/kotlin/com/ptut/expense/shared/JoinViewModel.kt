@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.ptut.expense.domain.shared.GetSyncAccessUseCase
 import com.ptut.expense.domain.shared.JoinGroupUseCase
 import com.ptut.expense.domain.shared.OpenInviteUseCase
+import com.ptut.expense.domain.shared.PreviewInviteUseCase
 import com.ptut.expense.sync.JoinChoice
 import com.ptut.expense.sync.syncMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class JoinNameUiModel(val memberId: String, val name: String)
@@ -18,7 +20,8 @@ sealed interface JoinUiState {
     /** This build names no Firebase project, so there is nothing to join. */
     data object Unavailable : JoinUiState
 
-    data object NeedsSignIn : JoinUiState
+    /** [groupName] is null until the invite's preview answers, and stays null when it has none. */
+    data class NeedsSignIn(val groupName: String? = null) : JoinUiState
 
     data object Loading : JoinUiState
 
@@ -41,6 +44,7 @@ class JoinViewModel(
     getSyncAccess: GetSyncAccessUseCase,
     private val openInvite: OpenInviteUseCase,
     private val joinGroup: JoinGroupUseCase,
+    private val previewInvite: PreviewInviteUseCase = PreviewInviteUseCase(),
 ) : ViewModel() {
 
     private val state = MutableStateFlow<JoinUiState>(JoinUiState.Loading)
@@ -57,7 +61,11 @@ class JoinViewModel(
             access.signedInNow -> open()
 
             else -> {
-                state.value = JoinUiState.NeedsSignIn
+                state.value = JoinUiState.NeedsSignIn()
+                viewModelScope.launch {
+                    val groupName = previewInvite(code) ?: return@launch
+                    state.update { if (it is JoinUiState.NeedsSignIn) it.copy(groupName = groupName) else it }
+                }
                 viewModelScope.launch {
                     access.signedIn.first { it }
                     open()

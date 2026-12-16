@@ -4,6 +4,7 @@ import com.ptut.expense.ViewModelTest
 import com.ptut.expense.domain.shared.GetSyncAccessUseCase
 import com.ptut.expense.domain.shared.JoinGroupUseCase
 import com.ptut.expense.domain.shared.OpenInviteUseCase
+import com.ptut.expense.domain.shared.PreviewInviteUseCase
 import com.ptut.expense.sync.JoinException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.runCurrent
@@ -61,12 +62,21 @@ class JoinViewModelTest : ViewModelTest() {
         val sync = FakeSync(signedIn = false)
         val viewModel = joinViewModel(sync)
         runCurrent()
-        assertEquals(JoinUiState.NeedsSignIn, viewModel.uiState.value)
+        assertEquals(JoinUiState.NeedsSignIn(), viewModel.uiState.value)
 
         sync.signedInNow.value = true
         runCurrent()
 
         assertIs<JoinUiState.Choose>(viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a signed-out phone sees the group's name when the invite has a preview`() = runTest {
+        val sync = FakeSync(signedIn = false).apply { preview = "Trip" }
+        val viewModel = joinViewModel(sync)
+        runCurrent()
+
+        assertEquals(JoinUiState.NeedsSignIn("Trip"), viewModel.uiState.value)
     }
 
     @Test
@@ -82,5 +92,5 @@ class JoinViewModelTest : ViewModelTest() {
     }
 
     private fun joinViewModel(sync: FakeSync) =
-        JoinViewModel("ABCDEFGHJ", GetSyncAccessUseCase(sync), OpenInviteUseCase(sync), JoinGroupUseCase(sync))
+        JoinViewModel("ABCDEFGHJ", GetSyncAccessUseCase(sync), OpenInviteUseCase(sync), JoinGroupUseCase(sync), PreviewInviteUseCase(sync))
 }

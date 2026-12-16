@@ -19,6 +19,11 @@ class SwitchOffInviteUseCase(private val sync: SharedSyncApi? = null) {
     suspend operator fun invoke(groupId: String): Result<Unit> = runSuspendCatching { sync?.switchOffInvite(groupId) }
 }
 
+/** The group's name behind an invite, before sign-in. Null when there is none to show, whatever the reason. */
+class PreviewInviteUseCase(private val sync: SharedSyncApi? = null) {
+    suspend operator fun invoke(code: String): String? = sync?.previewInvite(code)
+}
+
 /** #190 step one: the group behind an invite and the names nobody has claimed yet. */
 class OpenInviteUseCase(private val sync: SharedSyncApi? = null) {
     suspend operator fun invoke(code: String): Result<JoinChoice> = runSuspendCatching { requireNotNull(sync) { NO_SYNC }.openJoin(code) }

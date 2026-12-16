@@ -58,7 +58,7 @@ val sharedModule: Module = module {
     }
     viewModel { SignInViewModel(signInUseCase = get()) }
     viewModel { AccountViewModel(observeAccount = get(), signOutUseCase = get(), deleteAccountUseCase = get(), syncAllNow = get()) }
-    viewModel { (code: String) -> JoinViewModel(code = code, getSyncAccess = get(), openInvite = get(), joinGroup = get()) }
+    viewModel { (code: String) -> JoinViewModel(code = code, getSyncAccess = get(), openInvite = get(), joinGroup = get(), previewInvite = get()) }
     // One screen per group, like the record screens: a holder that outlived the wrong group would
     // show one group's balance under another's name.
     viewModel { (groupId: String) ->

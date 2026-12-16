@@ -36,6 +36,7 @@ val sharedUseCases: Module = module {
     factory { RenewInviteUseCase(getOrNull()) }
     factory { SwitchOffInviteUseCase(getOrNull()) }
     factory { OpenInviteUseCase(getOrNull()) }
+    factory { PreviewInviteUseCase(getOrNull()) }
     factory { JoinGroupUseCase(getOrNull()) }
 
     factory { ObserveAccountUseCase(getOrNull()) }

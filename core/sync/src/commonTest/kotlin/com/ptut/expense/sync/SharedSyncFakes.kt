@@ -70,6 +70,8 @@ internal class FakeFirestore : Firestore {
 
     override suspend fun get(path: String): FirestoreDoc? = answer("get $path", path) { docs[path] }
 
+    override suspend fun getSignedOut(path: String): FirestoreDoc? = answer("get signed out $path", path) { docs[path] }
+
     override suspend fun list(collection: String): List<FirestoreDoc> = answer("list $collection", collection) { collections[collection].orEmpty() }
 
     override suspend fun whereContains(collection: String, field: String, value: String): List<FirestoreDoc> = answer("query $collection") { memberships }

@@ -7,6 +7,7 @@ import com.ptut.expense.data.repository.KIND_GROUP
 import com.ptut.expense.data.repository.KIND_MEMBER
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.sync.auth.Account
+import com.ptut.expense.sync.auth.AuthException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -293,6 +294,27 @@ class SharedSyncTest {
         val code = sync.newInvite("g1")
 
         assertEquals(Instant.fromEpochMilliseconds(clock.nowMillis + NINETY_DAYS), firestore.created.getValue("invites/$code")["expiresAt"])
+    }
+
+    @Test
+    fun `a new invite leaves the group's name where a signed-out phone can read it`() = runTest {
+        holds("g1")
+        createdHere("g1")
+
+        val code = sync.newInvite("g1")
+
+        assertEquals(mapOf("groupName" to firestore.created.getValue("invites/$code")["groupName"]), firestore.created.getValue("invitePreviews/$code"))
+    }
+
+    @Test
+    fun `a preview shows its name and one missing or hidden by the rules shows none`() = runTest {
+        assertEquals(null, sync.previewInvite("NOPE"))
+
+        firestore.docs["invitePreviews/C1"] = FirestoreDoc("C1", "invitePreviews/C1", mapOf("groupName" to "Trip"))
+        assertEquals("Trip", sync.previewInvite("C1"))
+        firestore.hidden += "invitePreviews/C1"
+
+        assertEquals(null, sync.previewInvite("C1"))
     }
 
     @Test
@@ -592,5 +614,20 @@ class SharedSyncTest {
         sync.deleteAccount()
 
         assertTrue(dao.refusedRows.value.isEmpty())
+    }
+
+    @Test
+    fun `an old sign-in is asked again before any group is left and the new one deletes`() = runTest {
+        clock.nowMillis = (SIGNED_IN_AT + 600) * 1000
+
+        val asked = assertFailsWith<AuthException> { sync.deleteAccount() }
+
+        assertTrue(asked.needsFreshSignIn)
+        assertEquals(auth.signedIn, auth.account.value)
+
+        auth.authTime = SIGNED_IN_AT + 590
+        sync.deleteAccount()
+
+        assertEquals(Account.SignedOut, auth.account.value)
     }
 }

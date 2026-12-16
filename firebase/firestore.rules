@@ -398,5 +398,22 @@ service cloud.firestore {
         || (isMember(resource.data.groupId) && onlyChanged(['names']) && namesOk() && liveInvite());
       allow delete: if false;
     }
+
+    // The one thing a signed-out phone may see of an invite: the group's name. It follows its
+    // invite, so it shows nothing once the invite is off or past its end date.
+    match /invitePreviews/{code} {
+      function invite() { return get(invitePath(code)).data; }
+      function inviteLive() {
+        return exists(invitePath(code)) && invite().active == true
+          && (invite().get('expiresAt', null) == null || request.time < invite().expiresAt)
+          && groupData(invite().groupId).inviteCode == code && groupData(invite().groupId).inviteActive == true;
+      }
+      allow get: if resource == null || inviteLive();
+      allow list: if false;
+      // Only the invite's maker writes it, once, and only with the name the invite already carries.
+      allow create: if signedIn() && exists(invitePath(code)) && invite().creatorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['groupName']) && request.resource.data.groupName == invite().groupName;
+      allow update, delete: if false;
+    }
   }
 }

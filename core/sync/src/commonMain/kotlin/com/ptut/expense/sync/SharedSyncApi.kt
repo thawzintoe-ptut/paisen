@@ -37,6 +37,9 @@ interface SharedSyncApi {
     suspend fun share(groupId: String): String
     suspend fun newInvite(groupId: String): String
     suspend fun switchOffInvite(groupId: String)
+
+    /** The group's name behind [code] for a phone not signed in yet, or null when there is none to show. */
+    suspend fun previewInvite(code: String): String? = null
     suspend fun openJoin(code: String): JoinChoice
     suspend fun join(choice: JoinChoice, memberId: String?): String
 

@@ -706,6 +706,24 @@ await check('20.16 creator renames the group on the invite', 'deny', {}, () => u
 await check('20.17 creator hands the invite to another account', 'deny', {}, () => updateDoc(doc(as('alice'), 'invites/CODE1'), { creatorUid: 'bob' }));
 await check('20.18 creator sets the invite\'s switch to text', 'deny', {}, () => updateDoc(doc(as('alice'), 'invites/CODE1'), { active: 'yes' }));
 
+// 21. The invite's preview: the group's name, for a phone not signed in yet
+const preview = (fields = { groupName: 'Trip' }, code = 'CODE1') => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), `invitePreviews/${code}`), fields));
+const readPreview = (code = 'CODE1') => preview().then(() => getDoc(doc(out(), `invitePreviews/${code}`)));
+await check('21.1 someone signed out reads a live invite\'s preview', 'allow', {}, () => readPreview());
+await check('21.2 someone signed out looks up a code with no preview', 'allow', {}, () => getDoc(doc(out(), 'invitePreviews/NOPE')));
+await check('21.3 someone signed out reads the preview of an invite switched off', 'deny', { invite: { active: false } }, () => readPreview());
+await check('21.4 someone signed out reads the preview of an invite past its end date', 'deny', { invite: { expiresAt: Timestamp.fromMillis(Date.now() - 1000) } }, () => readPreview());
+await check('21.5 someone signed out reads the preview of a code the group no longer uses', 'deny', { group: { inviteCode: 'CODE9' } }, () => readPreview());
+await check('21.6 someone signed out lists the previews', 'deny', {}, () => getDocs(collection(out(), 'invitePreviews')));
+await check('21.7 creator writes the preview with the invite\'s name', 'allow', {}, () => setDoc(doc(as('alice'), 'invitePreviews/CODE1'), { groupName: 'Trip' }));
+await check('21.8 creator writes a preview with another name', 'deny', {}, () => setDoc(doc(as('alice'), 'invitePreviews/CODE1'), { groupName: 'Free money' }));
+await check('21.9 creator adds a field to the preview', 'deny', {}, () => setDoc(doc(as('alice'), 'invitePreviews/CODE1'), { groupName: 'Trip', names: 'x' }));
+await check('21.10 a member who is not the creator writes the preview', 'deny', {}, () => setDoc(doc(as('bob'), 'invitePreviews/CODE1'), { groupName: 'Trip' }));
+await check('21.11 someone signed out writes the preview', 'deny', {}, () => setDoc(doc(out(), 'invitePreviews/CODE1'), { groupName: 'Trip' }));
+await check('21.12 creator writes a preview for a code with no invite', 'deny', {}, () => setDoc(doc(as('alice'), 'invitePreviews/NOPE'), { groupName: 'Trip' }));
+await check('21.13 creator changes the preview', 'deny', {}, () => preview().then(() => updateDoc(doc(as('alice'), 'invitePreviews/CODE1'), { groupName: 'Trip' })));
+await check('21.14 creator deletes the preview', 'deny', {}, () => preview().then(() => deleteDoc(doc(as('alice'), 'invitePreviews/CODE1'))));
+
 await env.cleanup();
 for (const [status, expect, name, why] of results) console.log(`${status}  ${expect.padEnd(5)}  ${name}${why ? `  -> ${why}` : ''}`);
 const failed = results.filter(([status]) => status === 'FAIL').length;

@@ -119,6 +119,9 @@ class SharedSync internal constructor(
     private var sessionCheckedAt: Pair<String, Long>? = null
     private var accountCheckedAt: Pair<String, Long>? = null
 
+    /** The `auth_time` this phone last asked a new sign-in for, before deleting the account. */
+    private var askedFreshSignInFor: Long? = null
+
     private val puller = GroupPuller(firestore, dao, clock, ::publishNames, writes) { (auth.account.value as? Account.SignedIn)?.uid }
     private val pusher = OutboxPusher(firestore, dao, repository, clock, pushes, failed, ::account, ::newInvite, ::publishNames)
 
@@ -337,7 +340,16 @@ class SharedSync internal constructor(
                 pusher.push(quietFor = groupId)
             }
         }
-        return group.inviteCode?.takeIf { group.inviteActive && stillOpen(it) } ?: newInvite(groupId)
+        val creator = dao.group(groupId)?.creatorUid
+        val live = group.inviteCode?.takeIf { group.inviteActive && stillOpen(it) }
+        if (live != null) {
+            // An invite made offline, or before previews existed, gets its preview now; one that has it answers "already there".
+            if (creator == account.uid) runSuspendCatching { firestore.create(INVITE_PREVIEWS, live, mapOf("groupName" to group.name)) }
+            return live
+        }
+        // Only the creator can make a link, so anyone else is told who to ask rather than "not accepted".
+        if (creator != null && creator != account.uid) throw JoinException(AppText.copy.shared.sync.askCreatorForLink)
+        return newInvite(groupId)
     }
 
     /** Whether the invite [code] still lets people in; offline, the code this phone holds is kept. */
@@ -374,8 +386,13 @@ class SharedSync internal constructor(
         )
         firestore.patch("groups/$groupId", mapOf("inviteCode" to code, "inviteActive" to true))
         dao.setInvite(groupId, code, true)
+        // The invite works without it; a phone not signed in then sees no group name.
+        runSuspendCatching { firestore.create(INVITE_PREVIEWS, code, mapOf("groupName" to group.name)) }
         code
     }
+
+    override suspend fun previewInvite(code: String): String? =
+        runSuspendCatching { firestore.getSignedOut("$INVITE_PREVIEWS/$code")?.fields?.string("groupName") }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /** "This invite has expired" from now on, for anyone who still has the link. */
     override suspend fun switchOffInvite(groupId: String) = inviting.withLock {
@@ -566,10 +583,25 @@ class SharedSync internal constructor(
         pusher.push()
         val waiting = waitingToSend()
         if (waiting > 0) throw ChangesWaiting(waiting)
+        requireFreshSignIn()
         leaveAll()
         registrar?.forgetDevice()
         auth.deleteAccount()
         forgetSharedGroups()
+    }
+
+    /**
+     * Firebase deletes an account only after a recent sign-in, so an old one is asked again before
+     * any group is left. A sign-in newer than the last ask passes, whatever this phone's clock says.
+     */
+    private suspend fun requireFreshSignIn() {
+        val signedInAt = authTimeOf(auth.idToken()) ?: return
+        val asked = askedFreshSignInFor
+        askedFreshSignInFor = null
+        if (asked != null && asked != signedInAt) return
+        if (clock.now().epochSeconds - signedInAt <= FRESH_SIGN_IN_SECONDS) return
+        askedFreshSignInFor = signedInAt
+        throw AuthException("The sign-in is too old to delete the account", needsFreshSignIn = true)
     }
 
     /**
@@ -705,8 +737,13 @@ private val EXPIRED: String get() = AppText.copy.shared.sync.inviteExpired
 /** What a sync that never started says: nothing changed, nothing failed. */
 private val QUIET = SyncOutcome(groupsChanged = false, failed = false)
 
+private const val INVITE_PREVIEWS = "invitePreviews"
+
 /** How long a new invite lets people in; old invites, made with no end date, never stop on their own. */
 private val INVITE_LIFETIME = 90.days
+
+/** Firebase's limit is five minutes; a minute is left for the groups to be left first. */
+private const val FRESH_SIGN_IN_SECONDS = 4 * 60L
 
 /** An invite switched off, with its names emptied so an old link shows nobody's (L4). */
 private val OFF: Fields = mapOf("active" to false, INVITE_NAMES to "")

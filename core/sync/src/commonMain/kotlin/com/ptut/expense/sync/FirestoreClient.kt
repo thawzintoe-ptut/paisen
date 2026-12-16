@@ -70,6 +70,9 @@ internal fun urlPath(relative: String): String = relative.split('/').joinToStrin
 internal interface Firestore {
     suspend fun get(path: String): FirestoreDoc?
 
+    /** [get] with no account behind it, for the few documents the rules show to anyone. */
+    suspend fun getSignedOut(path: String): FirestoreDoc?
+
     suspend fun create(collection: String, id: String, fields: Fields): Boolean
 
     suspend fun patch(path: String, fields: Fields)
@@ -119,8 +122,12 @@ internal class FirestoreClient(
     fun pathOf(relative: String): String = "$database/documents/$relative"
 
     /** Null when the document is not there. */
-    override suspend fun get(path: String): FirestoreDoc? {
-        val answer = call(HttpMethod.Get, "$base/${urlPath(path)}")
+    override suspend fun get(path: String): FirestoreDoc? = read(path, signedIn = true)
+
+    override suspend fun getSignedOut(path: String): FirestoreDoc? = read(path, signedIn = false)
+
+    private suspend fun read(path: String, signedIn: Boolean): FirestoreDoc? {
+        val answer = call(HttpMethod.Get, "$base/${urlPath(path)}", signedIn = signedIn)
         if (answer.status == FirestoreStatus.NOT_FOUND) return null
         answer.status.orThrow(answer.body)
         return answer.read { it.toDoc() }
@@ -259,12 +266,12 @@ internal class FirestoreClient(
         )
     }
 
-    private suspend fun call(method: HttpMethod, url: String, json: String? = null): Answer {
-        val token = idToken()
+    private suspend fun call(method: HttpMethod, url: String, json: String? = null, signedIn: Boolean = true): Answer {
+        val token = if (signedIn) idToken() else null
         return try {
             val response = http.request(url) {
                 this.method = method
-                header("Authorization", "Bearer $token")
+                if (token != null) header("Authorization", "Bearer $token")
                 if (json != null) {
                     contentType(ContentType.Application.Json)
                     setBody(json)

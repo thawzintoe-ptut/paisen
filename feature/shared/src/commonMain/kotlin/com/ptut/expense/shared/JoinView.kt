@@ -54,7 +54,7 @@ fun JoinView(
 ) {
     val text = LocalCopy.current
     val words = text.shared.join
-    var signIn by rememberSaveable { mutableStateOf(uiState == JoinUiState.NeedsSignIn) }
+    var signIn by rememberSaveable { mutableStateOf(uiState is JoinUiState.NeedsSignIn) }
     // #218: a name is someone's balances, so a mis-tap asks before it claims one.
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     val ask = rememberNotificationAsk()
@@ -73,7 +73,10 @@ fun JoinView(
             when (uiState) {
                 JoinUiState.Unavailable -> Intro(words.unavailable)
 
-                JoinUiState.NeedsSignIn -> {
+                is JoinUiState.NeedsSignIn -> {
+                    uiState.groupName?.let { group ->
+                        Text(words.invitedTo(group), style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
+                    }
                     Intro(words.signInFirst)
                     SkyButton(text.shared.signIn, onClick = { signIn = true }, modifier = Modifier.fillMaxWidth())
                 }
@@ -111,9 +114,9 @@ fun JoinView(
             }
         }
     }
-    if (signIn && uiState == JoinUiState.NeedsSignIn) {
+    if (signIn && uiState is JoinUiState.NeedsSignIn) {
         SignInSheet(
-            reason = words.signInReason,
+            reason = uiState.groupName?.let(words.signInReasonFor) ?: words.signInReason,
             onSignedIn = { signIn = false },
             onDismiss = { signIn = false },
         )
