@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Test PaiSeN</title>
-<meta name="description" content="Try PaiSeN for 14 days. Your bank slips become your spending record, read on your phone. Join the test on Android or iPhone.">
-<meta property="og:title" content="Test PaiSeN for 14 days">
-<meta property="og:description" content="Bank slips become your spending record, read on your phone. Join the test on Android or iPhone.">
+<title>PaiSeN: Slip Expense Tracker</title>
+<meta name="description" content="Your bank slips become your spending record, read on your phone. Free on Google Play, with no account and no ads.">
+<meta property="og:title" content="PaiSeN: Slip Expense Tracker">
+<meta property="og:description" content="Bank slips become your spending record, read on your phone. Free on Google Play.">
 <meta property="og:image" content="https://paisen-expense.web.app/assets/og.png">
 <meta property="og:url" content="https://paisen-expense.web.app/">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://paisen-expense.web.app/">
 <link rel="icon" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>document.documentElement.classList.add("js");</script>
@@ -56,10 +57,15 @@
   /* Hero: the sky field the app's Home opens on, with a slip turning into a ledger row */
   .hero { background: var(--field); color: var(--on-field); border-radius: 0 0 36px 36px; }
   .hero .wrap { display: grid; gap: 36px; padding-top: 28px; padding-bottom: 44px; }
-  h1 { font-weight: 600; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 18px; max-width: 12ch; }
+  h1 { font-weight: 600; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 18px; max-width: 13ch; text-wrap: balance; }
   html[lang="my"] h1 { font-size: clamp(1.9rem, 6.5vw, 3.1rem); line-height: 1.45; letter-spacing: 0; max-width: 16ch; text-wrap: balance; }
+  .keep { white-space: nowrap; }
   .lead { margin: 0 0 24px; max-width: 34em; font-size: 18px; }
-  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  /* Google's badge file carries its own clear space; the margin lines its edge up with the text. */
+  .play { display: inline-block; margin: -12px 0 -12px -12px; }
+  html:not([lang="my"]) .play .my, html[lang="my"] .play .en { display: none; }
+  .steps .play { margin: 0 0 -12px -12px; }
   .fine { margin: 16px 0 0; font-size: 15px; opacity: 0.8; }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; border: 1.5px solid var(--ink); }
@@ -114,7 +120,7 @@
   .note { color: var(--slate); font-size: 15px; margin: 0 0 22px; }
   .panel > .note:last-child { margin: 4px 0 0; }
 
-  .strip { list-style: none; margin: 0 -16px; padding: 4px 16px 12px; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; }
+  .strip { list-style: none; margin: 0 -16px; padding: 4px 16px 12px; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: thin; }
   .strip li { flex: 0 0 210px; scroll-snap-align: start; }
   .strip img { width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; border-radius: 26px; border: 1px solid var(--line); background: var(--paper); }
   .strip h3 { margin-top: 12px; font-size: 1rem; }
@@ -127,9 +133,7 @@
   .promises p { margin: 0; color: var(--slate); }
   .more { display: inline-block; margin-top: 20px; font-weight: 600; }
 
-  .asks { margin: 0; padding-left: 1.2em; max-width: 640px; }
-  .asks li { margin-bottom: 10px; }
-  .asks li::marker { color: var(--slate); }
+  .note.end { margin: 22px 0 0; }
 
   footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--slate); font-size: 14px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
@@ -141,7 +145,7 @@
     section.block { padding-top: 80px; }
     .promises { grid-template-columns: repeat(3, 1fr); max-width: none; }
     .promises li { grid-template-columns: 1fr; }
-    .strip { margin: 0; padding-left: 0; padding-right: 0; }
+    .strip { margin: 0; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }
     .strip li { flex-basis: 220px; }
   }
 </style>
@@ -159,13 +163,16 @@
 <section class="hero">
   <div class="wrap">
     <div>
-      <h1 data-t="heroTitle">Try PaiSeN for&nbsp;14&nbsp;days</h1>
-      <p class="lead" data-t="heroBody">PaiSeN reads the payment slips in your photos and keeps a record of what you spent. Slips are read on your phone, and nothing is uploaded. Before it goes on Google Play, I need 20 friends to test it.</p>
+      <h1 data-t="heroTitle">Bank slips become your spending record</h1>
+      <p class="lead" data-t="heroBody">PaiSeN reads the payment slips in your photos and keeps a record of what you spent. Slips are read on your phone, and nothing is uploaded.</p>
       <div class="cta">
-        <a class="btn primary" href="#join" data-platform="android" data-t="ctaAndroid">Join on Android</a>
-        <a class="btn ghost" href="#join" data-platform="iphone" data-t="ctaIphone">Install on iPhone</a>
+        <a class="play" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener">
+          <img class="en" src="assets/google-play-en.png" width="194" height="75" alt="Get it on Google Play">
+          <img class="my" src="assets/google-play-my.png" width="194" height="75" alt="Google Play တွင် ရယူပါ">
+        </a>
+        <a class="btn ghost" href="#get" data-platform="iphone" data-t="ctaIphone">Install on iPhone</a>
       </div>
-      <p class="fine" data-t="heroFine">Free. Your own spending needs no account. For now, slip reading works with K PLUS set to English.</p>
+      <p class="fine" data-t="heroFine">Free. Your own spending needs no account. Set your bank slips to English so PaiSeN can read them.</p>
     </div>
 
     <figure class="demo">
@@ -201,9 +208,9 @@
 </section>
 
 <main>
-<section class="wrap block" id="join" aria-labelledby="join-title">
-  <h2 id="join-title" data-t="joinTitle">How to join</h2>
-  <div class="tabs" role="tablist" aria-labelledby="join-title">
+<section class="wrap block" id="get" aria-labelledby="get-title">
+  <h2 id="get-title" data-t="getTitle">How to start</h2>
+  <div class="tabs" role="tablist" aria-labelledby="get-title">
     <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="true">Android</button>
     <button type="button" role="tab" id="tab-iphone" aria-controls="panel-iphone" aria-selected="false" tabindex="-1">iPhone</button>
   </div>
@@ -211,26 +218,26 @@
   <div class="panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android">
     <ol class="steps">
       <li>
-        <h3 data-t="a1t">Join the Google Group</h3>
-        <p data-t="a1b">Use the Google account that's signed in to Play Store on your phone.</p>
-        <a class="btn primary small" href="https://groups.google.com/g/paisen-testers" target="_blank" rel="noopener" data-t="a1c">Join paisen-testers</a>
+        <h3 data-t="a1t">Install from Google Play</h3>
+        <p data-t="a1b">PaiSeN is free and has no ads.</p>
+        <a class="play" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener">
+          <img class="en" src="assets/google-play-en.png" width="194" height="75" alt="Get it on Google Play">
+          <img class="my" src="assets/google-play-my.png" width="194" height="75" alt="Google Play တွင် ရယူပါ">
+        </a>
       </li>
       <li>
-        <h3 data-t="a2t">Become a tester</h3>
-        <p data-t="a2b">Tap <b>Become a tester</b> on the page that opens. If it says the app isn't available, wait a few minutes after joining the group and open it again.</p>
-        <a class="btn primary small" href="https://play.google.com/apps/testing/com.ptut.expense" target="_blank" rel="noopener" data-t="a2c">Open the tester page</a>
+        <h3 data-t="a2t">Set bank slips to English</h3>
+        <p data-t="a2b">PaiSeN reads bank slips in English. If it can't read one, add the expense by hand or with Quick add.</p>
       </li>
       <li>
-        <h3 data-t="a3t">Install from Google Play</h3>
-        <p data-t="a3b">Then keep PaiSeN installed for 14 days and open it now and then.</p>
-        <a class="btn primary small" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener" data-t="a3c">Open in Google Play</a>
+        <h3 data-t="a3t">Allow photos</h3>
+        <p data-t="a3b">Choose <b>Allow all</b>, and new slips arrive by themselves.</p>
       </li>
     </ol>
-    <p class="note" data-t="aNote">Use the same Google account for all three steps.</p>
   </div>
 
   <div class="panel" role="tabpanel" id="panel-iphone" aria-labelledby="tab-iphone" hidden>
-    <p class="note" data-t="iNote">There's no App Store test yet, so on iPhone you install PaiSeN with SideStore and your own Apple ID.</p>
+    <p class="note" data-t="iNote">PaiSeN isn't on the App Store yet, so on iPhone you install PaiSeN with SideStore and your own Apple ID.</p>
     <ol class="steps">
       <li>
         <h3 data-t="i1t">Set up SideStore</h3>
@@ -256,14 +263,15 @@
 </section>
 
 <section class="wrap block" aria-labelledby="screens-title">
-  <h2 id="screens-title" data-t="screensTitle">What you'll test</h2>
+  <h2 id="screens-title" data-t="screensTitle">What you get</h2>
   <ul class="strip">
-    <li><img src="assets/shots/home.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Today screen with this month's spending and recent purchases"><h3 data-t="s1t">Today</h3><p data-t="s1b">What you spent this month and your latest purchases.</p></li>
-    <li><img src="assets/shots/reports.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Reports screen with spending by category"><h3 data-t="s2t">Reports</h3><p data-t="s2b">Spending by week, month, 3 months, 6 months or a year.</p></li>
-    <li><img src="assets/shots/quick-add.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Quick add screen with an amount and categories"><h3 data-t="s3t">Quick add</h3><p data-t="s3b">Type or say “coffee 60” in English, Thai or Burmese.</p></li>
-    <li><img src="assets/shots/shared.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Shared screen with what you are owed and what you owe"><h3 data-t="s4t">Shared</h3><p data-t="s4b">What you're owed and what you owe, across groups.</p></li>
-    <li><img src="assets/shots/group.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="A shared group for a trip with members and balances"><h3 data-t="s5t">A shared group</h3><p data-t="s5b">Split a trip or a bill, and settle up with a PromptPay QR.</p></li>
-    <li><img src="assets/shots/settings.jpg" width="540" height="1200" loading="lazy" decoding="async" alt="Settings screen with photo folders and categories"><h3 data-t="s6t">Settings</h3><p data-t="s6b">Photo folders, background import and your categories.</p></li>
+    <li><img src="assets/shots/history.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="History screen with purchases listed by day"><h3 data-t="s0t">History</h3><p data-t="s0b">Every purchase by day, and you can search them all.</p></li>
+    <li><img src="assets/shots/home.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="Today screen with today's spending and recent purchases"><h3 data-t="s1t">Today</h3><p data-t="s1b">What you spent today, next to a usual day.</p></li>
+    <li><img src="assets/shots/reports.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="Reports screen with spending by category"><h3 data-t="s2t">Reports</h3><p data-t="s2b">Spending by week, month, 3 months, 6 months or a year.</p></li>
+    <li><img src="assets/shots/quick-add.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="Quick add screen with an amount and categories"><h3 data-t="s3t">Quick add</h3><p data-t="s3b">Type or say “coffee 60” in English, Thai or Burmese.</p></li>
+    <li><img src="assets/shots/shared.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="Shared screen with what you are owed and what you owe"><h3 data-t="s4t">Shared</h3><p data-t="s4b">What you're owed and what you owe, across groups.</p></li>
+    <li><img src="assets/shots/group.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="A shared group for a trip with members and balances"><h3 data-t="s5t">A shared group</h3><p data-t="s5b">Split a trip or a bill, and settle up with a PromptPay QR.</p></li>
+    <li><img src="assets/shots/settings.jpg?v=2" width="540" height="1212" loading="lazy" decoding="async" alt="Settings screen with language, backup and app lock"><h3 data-t="s6t">Settings</h3><p data-t="s6b">Language, backup and app lock.</p></li>
   </ul>
 </section>
 
@@ -286,21 +294,21 @@
   <a class="more" href="https://github.com/thawzintoe-ptut/paisen/blob/main/PRIVACY.md" target="_blank" rel="noopener" data-t="privacyLink">Read the privacy policy</a>
 </section>
 
-<section class="wrap block" aria-labelledby="ask-title">
-  <h2 id="ask-title" data-t="askTitle">What testing asks of you</h2>
-  <ul class="asks">
-    <li data-t="askSlips">PaiSeN reads K PLUS slips for now, and K PLUS has to be set to English. With another bank, add expenses by hand or with Quick add, and tell me which bank you use.</li>
-    <li data-t="ask1">Keep PaiSeN installed for 14 days.</li>
-    <li data-t="ask2">Add a few expenses, or let it read your slips.</li>
-    <li data-t="ask3">When something breaks or confuses you, take a screenshot and send it to the friend who shared this page.</li>
-    <li data-t="ask4">Use GitHub? You can also <a href="https://github.com/thawzintoe-ptut/paisen/issues" target="_blank" rel="noopener">open an issue</a>.</li>
-  </ul>
+<section class="wrap block" aria-labelledby="end-title">
+  <h2 id="end-title" data-t="endTitle">Start with your next slip</h2>
+  <div class="cta">
+    <a class="play" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener">
+      <img class="en" src="assets/google-play-en.png" width="194" height="75" alt="Get it on Google Play">
+      <img class="my" src="assets/google-play-my.png" width="194" height="75" alt="Google Play တွင် ရယူပါ">
+    </a>
+  </div>
+  <p class="note end" data-t="endHelp">Something broken or unclear? <a href="https://tally.so/r/1W95VQ?lang=en" target="_blank" rel="noopener">Send feedback</a> or <a href="https://github.com/thawzintoe-ptut/paisen/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p data-t="foot">PaiSeN is free software under GPL-3.0.</p>
+    <p><span data-t="foot">PaiSeN is free software under GPL-3.0.</span> Google Play and the Google Play logo are trademarks of Google LLC.</p>
     <a href="https://github.com/thawzintoe-ptut/paisen" target="_blank" rel="noopener" data-t="footCode">Source code</a>
     <a href="https://github.com/thawzintoe-ptut/paisen/blob/main/PRIVACY.md" target="_blank" rel="noopener" data-t="footPrivacy">Privacy</a>
     <a href="https://tally.so/r/1W95VQ?lang=en" target="_blank" rel="noopener" data-t="footFeedback">Send feedback</a>
@@ -311,30 +319,25 @@
 (function () {
   // Burmese counts use Myanmar digits; amounts (฿) and dates keep 0–9, as the app does.
   var MY = {
-    title: "PaiSeN စမ်းသုံးပါ",
-    heroTitle: "PaiSeN ကို ၁၄&nbsp;ရက် စမ်းသုံးပေးပါ",
-    heroBody: "PaiSeN က ဓာတ်ပုံထဲက ငွေလွှဲစလစ်တွေကို ဖတ်ပြီး သင် ဘာတွေ သုံးခဲ့လဲ မှတ်ပေးတယ်။ စလစ်တွေကို ဖုန်းထဲမှာပဲ ဖတ်တာမို့ ဘယ်ကိုမှ မပို့ပါဘူး။ Google Play ပေါ် မတင်ခင် စမ်းသုံးပေးမယ့် သူငယ်ချင်း ၂၀&nbsp;ယောက် လိုပါတယ်။",
-    ctaAndroid: "Android နဲ့ ဝင်မယ်",
+    title: "PaiSeN: ငွေလွှဲစလစ်ကနေ သုံးငွေစာရင်း",
+    heroTitle: "<span class=\"keep\">ငွေလွှဲစလစ်တွေကနေ</span> <span class=\"keep\">သုံးငွေစာရင်း</span> <span class=\"keep\">အလိုလိုဖြစ်လာမယ်</span>",
+    heroBody: "PaiSeN က ဓာတ်ပုံထဲက ငွေလွှဲစလစ်တွေကို ဖတ်ပြီး သင် ဘာတွေ သုံးခဲ့လဲ မှတ်ပေးတယ်။ စလစ်တွေကို ဖုန်းထဲမှာပဲ ဖတ်တာမို့ ဘယ်ကိုမှ မပို့ပါဘူး။",
     ctaIphone: "iPhone မှာ ထည့်မယ်",
-    heroFine: "အခမဲ့ပါ။ ကိုယ်ပိုင် အသုံးစရိတ်အတွက် အကောင့် မလိုပါဘူး။ စလစ်ဖတ်တာက အခုတော့ English ထားတဲ့ K PLUS နဲ့ပဲ ရသေးတယ်။",
+    heroFine: "အခမဲ့ပါ။ ကိုယ်ပိုင် အသုံးစရိတ်အတွက် အကောင့် မလိုပါဘူး။ PaiSeN ဖတ်နိုင်အောင် ဘဏ်စလစ်ကို English ထားပါ။",
     slipDone: "ငွေလွှဲပြီးပါပြီ",
     slipTo: "လက်ခံသူ",
     slipDate: "ရက်စွဲ",
     slipRef: "Ref",
     rowSub: "အစားအသောက် · စလစ်ကနေ ဖတ်ထားတာ",
     demoCaption: "ဓာတ်ပုံထဲက စလစ်တစ်ခုက PaiSeN ထဲမှာ စာရင်းတစ်ကြောင်း ဖြစ်လာမယ်။",
-    joinTitle: "ဘယ်လို ဝင်ရမလဲ",
-    a1t: "Google Group ထဲ ဝင်ပါ",
-    a1b: "ဖုန်းထဲက Play Store မှာ သုံးနေတဲ့ Google အကောင့်နဲ့ ဝင်ပါ။",
-    a1c: "paisen-testers ထဲ ဝင်မယ်",
-    a2t: "Tester အဖြစ် စာရင်းသွင်းပါ",
-    a2b: "ပွင့်လာတဲ့ စာမျက်နှာမှာ <b>Become a tester</b> ကို နှိပ်ပါ။ app မရသေးဘူးလို့ ပြရင် group ထဲ ဝင်ပြီး မိနစ်အနည်းငယ် စောင့်ပြီး ပြန်ဖွင့်ပါ။",
-    a2c: "Tester စာမျက်နှာ ဖွင့်မယ်",
-    a3t: "Google Play ကနေ ထည့်ပါ",
-    a3b: "ပြီးရင် ၁၄&nbsp;ရက်လုံး မဖျက်ဘဲ ထားပြီး ရံဖန်ရံခါ ဖွင့်သုံးပေးပါ။",
-    a3c: "Google Play မှာ ဖွင့်မယ်",
-    aNote: "အဆင့် ၃&nbsp;ဆင့်လုံးမှာ Google အကောင့် တစ်ခုတည်းကို သုံးပါ။",
-    iNote: "App Store မှာ စမ်းသုံးလို့ မရသေးလို့ iPhone မှာ SideStore နဲ့ ကိုယ့် Apple ID ကို သုံးပြီး ထည့်ရပါမယ်။",
+    getTitle: "ဘယ်လို စသုံးရမလဲ",
+    a1t: "Google Play ကနေ ထည့်ပါ",
+    a1b: "PaiSeN က အခမဲ့ပါ။ ကြော်ငြာ မပါဘူး။",
+    a2t: "ဘဏ်စလစ်ကို English ထားပါ",
+    a2b: "PaiSeN က English ထားတဲ့ ဘဏ်စလစ်တွေကို ဖတ်တယ်။ မဖတ်နိုင်တဲ့ စလစ်ဆိုရင် အသုံးစရိတ်ကို ကိုယ်တိုင် ဒါမှမဟုတ် Quick add နဲ့ ထည့်ပါ။",
+    a3t: "ဓာတ်ပုံ ခွင့်ပြုပါ",
+    a3b: "<b>Allow all</b> ကို ရွေးပါ။ ဒါဆို စလစ်အသစ်တွေ အလိုလို ရောက်လာမယ်။",
+    iNote: "App Store ပေါ်မှာ မရှိသေးလို့ iPhone မှာ SideStore နဲ့ ကိုယ့် Apple ID ကို သုံးပြီး ထည့်ရပါမယ်။",
     i1t: "SideStore ထည့်ပါ",
     i1b: "SideStore ရဲ့ လမ်းညွှန်အတိုင်း လုပ်ပါ။ ကွန်ပျူတာ တစ်ခါ လိုပါမယ်။",
     i1c: "SideStore လမ်းညွှန် ဖွင့်မယ်",
@@ -346,13 +349,14 @@
     i4t: "တစ်ပတ် တစ်ခါ Refresh လုပ်ပါ",
     i4b: "SideStore ကို ဖွင့်ပြီး <b>Refresh All</b> ကို နှိပ်ပါ။ တစ်ပတ်တစ်ခါ refresh ပြန်လုပ်မယ်။",
     iLimits: "iPhone မှာ Sign in with Apple နဲ့ notification တွေ မရသေးပါဘူး။ Shared group အတွက် Google နဲ့ ဝင်ပါ။",
-    screensTitle: "ဘာတွေ စမ်းရမလဲ",
-    s1t: "ဒီနေ့", s1b: "ဒီလ သုံးငွေနဲ့ နောက်ဆုံး ဝယ်ထားတာတွေ။",
+    screensTitle: "ဘာတွေ ပါလဲ",
+    s0t: "မှတ်တမ်း", s0b: "ဝယ်ထားသမျှကို ရက်အလိုက် ကြည့်လို့ရ၊ ရှာလို့ရတယ်။",
+    s1t: "ဒီနေ့", s1b: "ဒီနေ့ သုံးငွေကို ပုံမှန်နေ့နဲ့ ယှဉ်ပြတယ်။",
     s2t: "အစီရင်ခံစာ", s2b: "အပတ်၊ လ၊ ၃&nbsp;လ၊ ၆&nbsp;လ ဒါမှမဟုတ် တစ်နှစ်စာ သုံးငွေ။",
     s3t: "အမြန်ထည့်", s3b: "“ကော်ဖီ 60” လို့ အင်္ဂလိပ်၊ ထိုင်း ဒါမှမဟုတ် မြန်မာလို ရိုက်လည်းရ၊ ပြောလည်းရတယ်။",
     s4t: "မျှသုံး", s4b: "Shared group တွေထဲမှာ သင်က ရမယ့်ငွေနဲ့ ပေးရမယ့်ငွေ။",
     s5t: "Shared group", s5b: "ခရီးစရိတ်၊ ထမင်းဖိုး ခွဲပြီး PromptPay QR နဲ့ ရှင်းလို့ရတယ်။",
-    s6t: "ဆက်တင်", s6b: "ဓာတ်ပုံ folder၊ နောက်ကွယ်က import နဲ့ ကိုယ့် အမျိုးအစားတွေ။",
+    s6t: "ဆက်တင်", s6b: "ဘာသာစကား၊ backup နဲ့ app lock။",
     promTitle: "ဖုန်းထဲမှာပဲ ရှိနေမယ့်အရာတွေ",
     p1t: "စလစ်တွေကို ဖုန်းထဲမှာပဲ ဖတ်တယ်",
     p1b: "Android မှာ ML Kit၊ iPhone မှာ Apple Vision က ဖတ်ပေးတယ်။ ဘယ်ကိုမှ မပို့ပါဘူး။",
@@ -361,12 +365,8 @@
     p3t: "Shared group ကို သင်ဝေမျှမှသာသုံးလို့ရမယ်",
     p3b: "မျှသုံးတဲ့ group ကိုပဲ ပို့ပြီး sign in ဝင်ပြီးမှ ပို့တာပါ။",
     privacyLink: "Privacy policy ဖတ်မယ်",
-    askTitle: "စမ်းသုံးသူတွေဆီက လိုချင်တာ",
-    askSlips: "အခုတော့ PaiSeN က K PLUS စလစ်တွေကိုပဲ ဖတ်နိုင်တယ်၊ K PLUS ကိုလည်း English ထားပေးရမယ်။ တခြားဘဏ် သုံးရင် အသုံးစရိတ်ကို ကိုယ်တိုင် ဒါမှမဟုတ် Quick add နဲ့ ထည့်ပြီး ဘယ်ဘဏ် သုံးလဲ ပြောပြပါ။",
-    ask1: "PaiSeN ကို ၁၄&nbsp;ရက် မဖျက်ဘဲ ထားပါ။",
-    ask2: "အသုံးစရိတ် နည်းနည်း ထည့်ကြည့်ပါ၊ ဒါမှမဟုတ် စလစ်တွေကို ဖတ်ခိုင်းကြည့်ပါ။",
-    ask3: "တစ်ခုခု မှားနေရင် ဒါမှမဟုတ် နားမလည်ရင် screenshot ရိုက်ပြီး ဒီ link ပို့ပေးတဲ့ သူငယ်ချင်းဆီ ပို့ပေးပါ။",
-    ask4: "GitHub သုံးရင် <a href=\"https://github.com/thawzintoe-ptut/paisen/issues\" target=\"_blank\" rel=\"noopener\">issue ဖွင့်ပေးလို့</a>လည်း ရပါတယ်။",
+    endTitle: "နောက်စလစ်ကနေ စလိုက်ပါ",
+    endHelp: "တစ်ခုခု မှားနေရင် ဒါမှမဟုတ် နားမလည်ရင် <a href=\"https://tally.so/r/1W95VQ?lang=en\" target=\"_blank\" rel=\"noopener\">အကြံပြုချက် ပို့ပါ</a>။ GitHub သုံးရင် <a href=\"https://github.com/thawzintoe-ptut/paisen/issues\" target=\"_blank\" rel=\"noopener\">issue ဖွင့်ပေးလို့</a>လည်း ရပါတယ်။",
     foot: "PaiSeN က GPL-3.0 အောက်က free software ပါ။",
     footCode: "Source code",
     footPrivacy: "Privacy",
