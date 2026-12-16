@@ -24,6 +24,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
@@ -174,7 +176,7 @@ fun SettingsRow(
             .then(if (marked) Modifier.semantics { stateDescription = needsAttention } else Modifier)
             .then(
                 if (wholeRowSwitches) {
-                    Modifier.tappable(PtutRadii.r12, Role.Switch) { onSwitch(switchedOn != true) }
+                    Modifier.semantics { toggleableState = ToggleableState(switchedOn == true) }.tappable(PtutRadii.r12, Role.Switch) { onSwitch(switchedOn != true) }
                 } else {
                     Modifier.tappable(PtutRadii.r12, Role.Button, onClick = onClick)
                 },

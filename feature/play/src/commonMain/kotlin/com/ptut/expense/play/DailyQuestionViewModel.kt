@@ -13,6 +13,9 @@ import com.ptut.expense.domain.play.MAX_FREEZES
 import com.ptut.expense.domain.play.QuestionSide
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +75,7 @@ class DailyQuestionViewModel(
     getDailyQuestion: GetDailyQuestionUseCase,
     private val answer: AnswerDailyQuestionUseCase,
     categories: Flow<List<Category>>,
+    private val toasts: ToastMessages? = null,
 ) : ViewModel() {
 
     private var answering = false
@@ -87,6 +91,7 @@ class DailyQuestionViewModel(
         viewModelScope.launch {
             try {
                 runSuspendCatching { answer(asking.day, asking.key, right = first == asking.aCostMore, pickedFirst = first) }
+                    .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
             } finally {
                 answering = false
             }

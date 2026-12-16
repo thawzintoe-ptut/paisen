@@ -154,10 +154,13 @@ private fun LedgerFilePickers() {
         store.picks.collect { pick ->
             when (pick) {
                 is SafLedgerFileStore.Pick.Save -> save.launch(pick.suggestedName)
-                SafLedgerFileStore.Pick.Open -> open.launch(arrayOf(JSON))
+                SafLedgerFileStore.Pick.Open -> open.launch(BACKUP_TYPES)
             }
         }
     }
 }
 
 private const val JSON = "application/json"
+
+/** A backup sent through a chat app or a cloud drive often loses its JSON type; a wrong file is refused on reading. */
+private val BACKUP_TYPES = arrayOf(JSON, "application/octet-stream", "text/plain")

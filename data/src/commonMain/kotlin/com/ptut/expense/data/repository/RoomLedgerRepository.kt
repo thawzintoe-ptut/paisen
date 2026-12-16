@@ -26,13 +26,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
@@ -48,9 +51,8 @@ import kotlin.uuid.Uuid
  * of the query, because `localtime` reads the device zone and would re-bucket the ledger the
  * moment the user travels.
  *
- * Known limit: the day window is fixed when this is built, so an app left open across midnight
- * keeps yesterday's "today" until it is rebuilt. Slice 4 owns that, where a lifecycle-aware
- * holder can notice the date change. A new home (#41) is noticed: its zone re-cuts the window.
+ * The day window is cut again by [refreshDay] and by each new row, so an app left open across
+ * midnight shows the new day. A new home (#41) is noticed too: its zone re-cuts the window.
  */
 @OptIn(ExperimentalUuidApi::class)
 class RoomLedgerRepository(
@@ -69,11 +71,20 @@ class RoomLedgerRepository(
 
     /** Built here, as every other window is, so a database that cannot answer fails the constructor. */
     private val launchHome: HomeChoice = Home.choice.value
-    private val launchDay: Flow<List<TransactionEntity>> = dayIn(launchHome)
+    private val launchDate: LocalDate = dateIn(launchHome)
+    private val launchDay: Flow<List<TransactionEntity>> = dayIn(launchHome, launchDate)
+
+    /** Bumped to ask what day it is again; the value itself means nothing. */
+    private val dayChecks = MutableStateFlow(0)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     override val todaysTransactions: StateFlow<LedgerSnapshot> =
-        Home.choice.flatMapLatest { home -> if (home == launchHome) launchDay else dayIn(home) }.asTransactions(scope)
+        combine(Home.choice, dayChecks) { home, _ -> home to dateIn(home) }
+            .distinctUntilChanged()
+            .flatMapLatest { (home, date) -> if (home == launchHome && date == launchDate) launchDay else dayIn(home, date) }
+            .asTransactions(scope)
+
+    override fun refreshDay() = dayChecks.update { it + 1 }
 
     override val recentTransactions: StateFlow<LedgerSnapshot> =
         transactionDao.observeSince(startOfPreviousMonth()).asTransactions(scope)
@@ -124,6 +135,12 @@ class RoomLedgerRepository(
 
     override suspend fun setDirection(transactionId: String, direction: Direction) = transactionDao.setDirection(transactionId, direction.name)
 
+    override suspend fun applyEdit(transactionId: String, edit: TransactionEdit, direction: Direction) =
+        transactionDao.together {
+            applyEdit(transactionId, edit)
+            setDirection(transactionId, direction)
+        }
+
     /**
      * The edit stamp comes from this repository's clock, the same one the day window was built
      * from — so a correction made at 23:59 cannot claim a day the screen is not showing.
@@ -150,16 +167,17 @@ class RoomLedgerRepository(
         val now = clock.now().toEpochMilliseconds()
         val row = draft.toEntity(id = newId(), occurredAtEpochMillis = draft.occurredAtEpochMillis ?: now, filedAt = now)
         transactionDao.insert(transactionDao.withCheckedSubCategory(row))
+        refreshDay()
     }
 
-    /** The day it is now in [home]'s zone, as a window the DAO can answer. */
-    private fun dayIn(home: HomeChoice): Flow<List<TransactionEntity>> {
-        val day = clock.now().toLocalDateTime(home.zone).date
-        return transactionDao.observeBetween(
+    private fun dateIn(home: HomeChoice): LocalDate = clock.now().toLocalDateTime(home.zone).date
+
+    /** [day] in [home]'s zone, as a window the DAO can answer. */
+    private fun dayIn(home: HomeChoice, day: LocalDate): Flow<List<TransactionEntity>> =
+        transactionDao.observeBetween(
             fromEpochMillis = day.startOfDayEpochMillis(home.zone),
             untilEpochMillis = day.plus(1, DateTimeUnit.DAY).startOfDayEpochMillis(home.zone),
         )
-    }
 
     /**
      * The reports measure a period against the one before it, and the longest of those is a

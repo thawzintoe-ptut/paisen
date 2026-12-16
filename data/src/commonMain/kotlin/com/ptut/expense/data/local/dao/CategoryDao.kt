@@ -64,6 +64,19 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM rule WHERE categoryId = :id")
     suspend fun ruleCount(id: String): Int
 
+    /** A jar saves into its category by id; one that is no saving category sends the jar back to its default. */
+    @Query(
+        """
+        UPDATE play_goal
+        SET categoryId = CASE WHEN (SELECT direction FROM category WHERE id = :to) = 'Saving' THEN :to END
+        WHERE categoryId = :from
+        """,
+    )
+    suspend fun reassignJars(from: String, to: String)
+
+    @Query("UPDATE play_week SET challengeCategoryId = :to WHERE challengeCategoryId = :from")
+    suspend fun reassignChallenges(from: String, to: String)
+
     /** #219: the seed skips an id listed here, so a deleted built-in stays deleted. */
     @Query("INSERT OR IGNORE INTO deleted_built_in (id) VALUES (:id)")
     suspend fun rememberDeletedBuiltIn(id: String)
@@ -73,6 +86,8 @@ interface CategoryDao {
     suspend fun reassignAndDelete(from: String, to: String) {
         reassign(from = from, to = to)
         reassignRules(from = from, to = to)
+        reassignJars(from = from, to = to)
+        reassignChallenges(from = from, to = to)
         if (Category.seed().any { it.id == from }) rememberDeletedBuiltIn(from)
         delete(from)
     }

@@ -107,6 +107,7 @@ val RetentionChoices: List<Duration> = listOf(3.days, EvidenceRetention, 14.days
 class AppSettings(private val store: AppSettingsStore) {
 
     private val current = MutableStateFlow(store.read())
+    private val writing = MutableStateFlow(false)
 
     val choices: StateFlow<AppChoices> = current.asStateFlow()
 
@@ -172,9 +173,15 @@ class AppSettings(private val store: AppSettingsStore) {
      * the sweep never got told about is not.
      */
     private fun update(change: (AppChoices) -> AppChoices) {
-        val next = change(current.value)
-        if (next == current.value) return
-        store.write(next)
-        current.value = next
+        // The importer writes from a background thread, so one write waits for the other to finish.
+        while (!writing.compareAndSet(expect = false, update = true)) Unit
+        try {
+            val next = change(current.value)
+            if (next == current.value) return
+            store.write(next)
+            current.value = next
+        } finally {
+            writing.value = false
+        }
     }
 }

@@ -33,6 +33,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 private const val ONE_DAY_MILLIS = 24L * 60 * 60 * 1000
@@ -54,6 +56,26 @@ class RoomLedgerRepositoryTest : LedgerRepositoryContract() {
      * The independent check on FR-19: Bangkok is UTC+7, so a Bangkok day starts at 17:00 UTC the
      * day before. A window built from the device zone, or from UTC, lands somewhere else.
      */
+    @Test
+    fun theDayWindowMovesOnWhenTheDayIsAskedAgainAfterMidnight() = runTest {
+        var at = now
+        val transactions = FakeTransactionDao(transactionRows())
+        val repository = repository(
+            transactions = transactions,
+            clock = object : Clock {
+                override fun now(): Instant = at
+            },
+        )
+        runCurrent()
+        val first = assertNotNull(transactions.lastWindow)
+
+        at = now + 1.days
+        repository.refreshDay()
+        runCurrent()
+
+        assertEquals(first.first + ONE_DAY_MILLIS, transactions.lastWindow?.first)
+    }
+
     @Test
     fun theDayWindowIsABangkokDayNotAUtcOne() = runTest {
         val transactions = FakeTransactionDao(transactionRows())
@@ -200,6 +222,7 @@ class RoomLedgerRepositoryTest : LedgerRepositoryContract() {
     private fun TestScope.repository(
         transactions: FakeTransactionDao = FakeTransactionDao(transactionRows()),
         lastSuccessfulImportAt: Long? = now.toEpochMilliseconds() - TWO_MINUTES_MILLIS,
+        clock: Clock = this@RoomLedgerRepositoryTest.clock,
     ): LedgerRepository = RoomLedgerRepository(
         transactionDao = transactions,
         queuedSlipDao = FakeQueuedSlipDao(queuedSlipRows()),

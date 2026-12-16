@@ -12,6 +12,7 @@ import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.money
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Instant
 
 /** How much of a sentence [CommandGrammar] understood. The eval report counts these three (#205). */
@@ -42,7 +43,7 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
         now: Instant,
         subCategories: List<SubCategory> = emptyList(),
     ): GrammarReading {
-        val amount = amountIn(text)
+        val amount = amountIn(text, year = now.toLocalDateTime(HomeTime).year)
         if (amount == null && words.howMuch.any { text.has(it) }) {
             return GrammarReading.Full(ReadCall.SpendSummary(windowIn(text) ?: SpendWindow.Today))
         }
@@ -131,12 +132,16 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
 
     /**
      * When a sentence holds two numbers the larger is the amount: "2 coffees 120" is ฿120, not ฿2.
-     * Digits inside a shop's name, 7-11, are not a number.
+     * Digits inside a shop's name, 7-11, are not a number. Nor is this [year] beside another
+     * number, in either calendar: "500 on 12 Dec 2026" is 500.
      */
-    private fun amountIn(text: String, digits: Int = Home.money.digits): Found? {
+    private fun amountIn(text: String, digits: Int = Home.money.digits, year: Int? = null): Found? {
         var searched = text
         words.numberedNames.forEach { name -> searched = searched.replace(name, " ".repeat(name.length), ignoreCase = true) }
-        return NUMBER.findAll(searched)
+        val years = year?.let { setOf(it.toString(), (it + BUDDHIST_ERA).toString()) }.orEmpty()
+        val numbers = NUMBER.findAll(searched).toList()
+        val amounts = numbers.filter { it.value !in years }.ifEmpty { numbers }
+        return amounts
             .mapNotNull { match -> minorOf(match.value, digits)?.let { Found(it, match.range) } }
             .filter { it.value > Satang.Zero }
             .maxByOrNull { it.value }
@@ -222,6 +227,9 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
 
     private companion object {
         val NUMBER = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?""")
+
+        /** The Thai calendar's year is this many ahead. */
+        const val BUDDHIST_ERA = 543
 
         /** Ten digits of money is more than anyone types, and keeps the minor units inside a Long. */
         const val MAX_WHOLE_DIGITS = 10

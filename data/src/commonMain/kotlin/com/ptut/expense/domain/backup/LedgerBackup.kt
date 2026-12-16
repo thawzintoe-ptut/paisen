@@ -284,4 +284,7 @@ data class BackupTransaction(
     val originalMinor: Long? = null,
     val rateUnscaled: Long? = null,
     val rateScale: Int? = null,
+    /** Optional like the rest: what the slip read before a correction, and when the row was filed. */
+    val slipAmountMinor: Long? = null,
+    val filedAt: Long? = null,
 )

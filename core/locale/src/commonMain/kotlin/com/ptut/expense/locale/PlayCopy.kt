@@ -259,6 +259,8 @@ data class PlayReminderCopy(
     val title: String = "PaiSeN",
     val body: String = "Your week is ready. Guess first?",
     val storyBody: String = "Last month's story is ready. Open it?",
+    /** Said when the switch is tapped on while the phone refuses notifications. */
+    val needsNotifications: String = "The reminder stays off: notifications are off for PaiSeN in system settings.",
 )
 
 val BurmesePlaySettings = PlaySettingsCopy(
@@ -427,7 +429,7 @@ val BurmesePlay = PlayCopy(
     question = BurmesePlayQuestion,
     guess = BurmesePlayGuess,
     coach = BurmesePlayCoach,
-    reminder = PlayReminderCopy(channel = "အပတ်စဉ် ကစားစရာ", body = "သင့် အပတ် အဆင်သင့်ဖြစ်ပြီ။ အရင် ခန့်မှန်းကြည့်မလား။", storyBody = "ပြီးခဲ့တဲ့လရဲ့ ဇာတ်လမ်း အဆင်သင့်ဖြစ်ပြီ။ ဖွင့်ကြည့်မလား။"),
+    reminder = PlayReminderCopy(channel = "အပတ်စဉ် ကစားစရာ", body = "သင့် အပတ် အဆင်သင့်ဖြစ်ပြီ။ အရင် ခန့်မှန်းကြည့်မလား။", storyBody = "ပြီးခဲ့တဲ့လရဲ့ ဇာတ်လမ်း အဆင်သင့်ဖြစ်ပြီ။ ဖွင့်ကြည့်မလား။", needsNotifications = "သတိပေးချက် ပိတ်ထားဆဲပဲ: ဖုန်းဆက်တင်မှာ PaiSeN အတွက် အသိပေးချက်တွေ ပိတ်ထားတယ်။"),
     extras = BurmesePlayExtras,
     group = BurmesePlayGroup,
     tips = BurmesePlayTips,

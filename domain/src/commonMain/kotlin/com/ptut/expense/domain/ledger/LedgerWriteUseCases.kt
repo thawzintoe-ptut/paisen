@@ -42,9 +42,8 @@ class EditTransactionUseCase(
 ) {
     /** [categories] in the table's language, so a shared copy named after its old category takes the new one's name. */
     suspend operator fun invoke(record: Transaction, edit: TransactionEdit, categories: List<Category>) {
-        ledger.applyEdit(record.id, edit)
         val filed = record.direction.filedUnder(categories.firstOrNull { it.id == edit.categoryId })
-        if (filed != record.direction) ledger.setDirection(record.id, filed)
+        if (filed != record.direction) ledger.applyEdit(record.id, edit, filed) else ledger.applyEdit(record.id, edit)
         runSuspendCatching { shared?.followTransaction(record.id, before = record.asEdit(), titleChange = titleChange(record.categoryId, edit.categoryId, categories)) }
     }
 

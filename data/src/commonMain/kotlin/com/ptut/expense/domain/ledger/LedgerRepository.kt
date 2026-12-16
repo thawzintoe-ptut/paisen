@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.map
 interface LedgerRepository {
     val todaysTransactions: StateFlow<LedgerSnapshot>
 
+    /** Asks what day it is again, so [todaysTransactions] moves on after midnight. A test double needs nothing. */
+    fun refreshDay() = Unit
+
     /** Enough history for the reports to compare a period against the one before it. */
     val recentTransactions: StateFlow<LedgerSnapshot>
 
@@ -109,4 +112,10 @@ interface LedgerRepository {
 
     /** A row moved into or out of a saving category becomes Saving or money out again. */
     suspend fun setDirection(transactionId: String, direction: Direction) = Unit
+
+    /** An edit that also moves the row to [direction]. Room writes both together, so a crash leaves neither half. */
+    suspend fun applyEdit(transactionId: String, edit: TransactionEdit, direction: Direction) {
+        applyEdit(transactionId, edit)
+        setDirection(transactionId, direction)
+    }
 }

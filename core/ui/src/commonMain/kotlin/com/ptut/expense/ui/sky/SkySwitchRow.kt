@@ -12,6 +12,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
@@ -24,6 +27,7 @@ fun SkySwitchRow(label: String, hint: String, checked: Boolean, onCheckedChange:
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SkySizes.transactionRow)
+            .semantics { toggleableState = ToggleableState(checked) }
             .tappable(PtutRadii.r12, Role.Switch) { onCheckedChange(!checked) }
             .padding(vertical = Spacing.s12),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s14),

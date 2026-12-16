@@ -22,9 +22,9 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
         setContent { PtutAndroidApp() }
-        receiveSharedSlip(intent)
         // A restored Activity holds the same intent; its back stack already holds the join screen.
         if (savedInstanceState == null) {
+            receiveSharedSlip(intent)
             receiveInviteLink(intent)
             receiveAgentShortcut(intent)
             receivePushTap(intent)

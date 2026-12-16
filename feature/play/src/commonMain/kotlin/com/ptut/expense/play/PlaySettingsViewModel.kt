@@ -69,6 +69,11 @@ class PlaySettingsViewModel(
         if (setting in REMINDER_SETTINGS) planReminder?.let { plan -> follow(setting, on) { plan() } }
     }
 
+    /** The phone refused notifications, so the reminder switch stays off and says why. */
+    fun reminderRefused() {
+        viewModelScope.launch { toasts?.show(ToastMessage(AppText.copy.play.reminder.needsNotifications, tone = ToastTone.Error)) }
+    }
+
     /** A switch whose follow-up failed goes back, so it never shows a state the groups or reminder lack. */
     private fun follow(setting: PlaySetting, on: Boolean, work: suspend () -> Unit) {
         viewModelScope.launch {

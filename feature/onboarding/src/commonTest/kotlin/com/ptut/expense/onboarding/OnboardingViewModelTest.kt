@@ -65,7 +65,7 @@ class OnboardingViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `finishing first run is counted once, and a restore says so`() = runTest {
+    fun `finishing first run is counted once and a restore says so`() = runTest {
         val sent = mutableListOf<Pair<UsageEvent, Map<UsageFlag, Boolean>>>()
         val usage = object : UsageLog {
             override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) {

@@ -72,7 +72,12 @@ fun PlayStamp(
         landed = true
     }
     val empty = tone == StampTone.Empty
-    val ink = if (empty) scheme.onSurfaceVariant else scheme.primary
+    // The sky fill is the same pale blue in both themes, so its ink never follows the theme.
+    val ink = when (tone) {
+        StampTone.Empty -> scheme.onSurfaceVariant
+        StampTone.Sky -> MaterialTheme.ptut.accentOn
+        StampTone.Ink -> scheme.primary
+    }
     val fill = when (tone) {
         StampTone.Ink -> scheme.tertiaryContainer
         StampTone.Sky -> MaterialTheme.ptut.accent

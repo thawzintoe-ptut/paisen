@@ -18,6 +18,7 @@ import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.metaLine
 import com.ptut.expense.domain.play.ObserveTodayPlayUseCase
 import com.ptut.expense.domain.play.TodayPlay
+import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.formatMinor
 import com.ptut.expense.domain.slip.ConfirmSlipUseCase
@@ -101,8 +102,9 @@ class ReviewViewModel(
      */
     fun discard(id: String) {
         viewModelScope.launch {
-            discardSlip(id)
-            haptics.deleted()
+            runSuspendCatching { discardSlip(id) }
+                .onSuccess { haptics.deleted() }
+                .onFailure { toasts.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
         }
     }
 

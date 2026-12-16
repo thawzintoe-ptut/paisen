@@ -494,7 +494,7 @@ private fun CaughtTick(pressed: Boolean, modifier: Modifier = Modifier) {
             .background(MaterialTheme.ptut.accent)
             .clearAndSetSemantics {},
     ) {
-        Icon(PtutIcon.Check.image, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(tick * TICK_GLYPH))
+        Icon(PtutIcon.Check.image, contentDescription = null, tint = MaterialTheme.ptut.accentOn, modifier = Modifier.size(tick * TICK_GLYPH))
     }
 }
 

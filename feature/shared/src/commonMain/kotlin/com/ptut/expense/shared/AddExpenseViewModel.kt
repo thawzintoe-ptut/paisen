@@ -309,6 +309,11 @@ class AddExpenseViewModel(
                     toasts?.show(ToastMessage(text = text.didntSave))
                 }
 
+                SaveExpenseResult.TooManyPeople -> {
+                    this@AddExpenseViewModel.form.update { it.copy(saving = false) }
+                    toasts?.show(ToastMessage(text = text.tooManyPeople(SharedTextLimits.SHARES), tone = ToastTone.Error))
+                }
+
                 is SaveExpenseResult.Saved -> {
                     haptics?.saved()
                     val removeExpense = removeExpense

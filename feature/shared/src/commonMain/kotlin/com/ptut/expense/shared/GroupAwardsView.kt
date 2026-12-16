@@ -59,7 +59,7 @@ private fun AwardCard(award: AwardUiModel) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(PlaySizes.medal).clip(CircleShape).background(MaterialTheme.ptut.accent)) {
-            Icon(ptutIcon(award.icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.settingsGlyph))
+            Icon(ptutIcon(award.icon), contentDescription = null, tint = MaterialTheme.ptut.accentOn, modifier = Modifier.size(Sizes.settingsGlyph))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s2)) {
             Text(award.title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

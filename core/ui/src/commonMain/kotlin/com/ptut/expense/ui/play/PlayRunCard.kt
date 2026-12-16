@@ -146,8 +146,8 @@ private fun FreezeToken(label: String) {
             .background(MaterialTheme.ptut.accent)
             .padding(horizontal = Spacing.s10),
     ) {
-        Icon(PtutIcon.VerifiedUser.image, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.statusGlyph))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Icon(PtutIcon.VerifiedUser.image, contentDescription = null, tint = MaterialTheme.ptut.accentOn, modifier = Modifier.size(Sizes.statusGlyph))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.ptut.accentOn)
     }
 }
 
@@ -157,7 +157,7 @@ private fun DayDot(dot: DayDotUiModel) {
     val scheme = MaterialTheme.colorScheme
     val (fill, ink) = when (dot.mark) {
         DayMark.Cleared -> scheme.primary to scheme.onPrimary
-        DayMark.Frozen -> MaterialTheme.ptut.accent to scheme.primary
+        DayMark.Frozen -> MaterialTheme.ptut.accent to MaterialTheme.ptut.accentOn
         DayMark.Missed, DayMark.Today, DayMark.Ahead -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
     }
     Column(

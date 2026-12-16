@@ -462,7 +462,7 @@ class HomeViewModel(
                 shelf = extras.play.shelfItems(),
                 jar = extras.play.jarCard(),
                 firstWeekLine = AppText.copy.play.extras.firstWeek.takeIf { extras.play.firstWeek },
-                firstWeekDay = extras.play.firstWeekDay.takeIf { it > 0 }?.let { FirstWeekDay(AppText.copy.play.extras.firstWeekDay(it, FIRST_WEEK_DAYS), it.toFloat() / FIRST_WEEK_DAYS) },
+                firstWeekDay = extras.play.firstWeekDay.takeIf { it > 0 }?.let { FirstWeekDay(AppText.copy.play.extras.firstWeekDay(it, FIRST_WEEK_DAYS), it / (FIRST_WEEK_DAYS * 1f)) },
                 firstWeekTop = home.byCategory.firstOrNull()?.takeIf { extras.play.firstWeek }?.let { AppText.copy.play.extras.firstWeekTop(it.category.name, it.total.formatCompact()) },
                 caught = extras.caughtId != null && transactions.any { it.id == extras.caughtId },
                 playMotion = extras.playMotion,

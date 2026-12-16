@@ -21,6 +21,7 @@ import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.ledger.GetLastRateUseCase
 import com.ptut.expense.domain.record.priceForeignAmount
 import com.ptut.expense.domain.rules.ShopNames
+import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.SlipDebt
 import com.ptut.expense.domain.shared.rateUnitLabel
@@ -261,7 +262,11 @@ class ConfirmSlipViewModel(
         state.update { it.copy(phase = ConfirmSlipPhase.Saving) }
         viewModelScope.launch {
             // By the id this screen was opened for, so a slip still being read can go too (21b).
-            discardWithUndo(slipId)
+            if (runSuspendCatching { discardWithUndo(slipId) }.isFailure) {
+                toasts.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error))
+                state.update { it.copy(phase = ConfirmSlipPhase.Ready) }
+                return@launch
+            }
             haptics.deleted()
             state.update { it.copy(phase = ConfirmSlipPhase.Dismissed) }
         }
@@ -304,7 +309,7 @@ class ConfirmSlipViewModel(
             } else {
                 // Dismissed first, so the queue emptying reads as this screen's own doing.
                 state.update { it.copy(phase = ConfirmSlipPhase.Dismissed, debtMatch = null) }
-                discardSlip(slip.id)
+                runSuspendCatching { discardSlip(slip.id) }
             }
         }
     }

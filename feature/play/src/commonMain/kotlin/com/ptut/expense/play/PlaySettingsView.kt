@@ -13,6 +13,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
@@ -32,12 +35,13 @@ fun PlaySettingsView(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onShowTipsAgain: () -> Unit = {},
+    onReminderRefused: () -> Unit = {},
 ) {
     val ask = rememberNotificationAsk()
     val scope = rememberCoroutineScope()
     // D15: turning the reminder on asks for notifications first, as a repeat's first save does.
     val set: (PlaySetting, Boolean) -> Unit = { setting, on ->
-        if (setting == PlaySetting.WeeklyReminder && on) scope.launch { ask.request().also { onSet(setting, on) } } else onSet(setting, on)
+        if (setting == PlaySetting.WeeklyReminder && on) scope.launch { if (ask.request()) onSet(setting, on) else onReminderRefused() } else onSet(setting, on)
     }
     SkyListScreen(title = uiState.title, onBack = onBack, modifier = modifier) {
         item {
@@ -80,6 +84,7 @@ private fun PlaySwitchRow(row: PlaySettingRowUiModel, onSet: (PlaySetting, Boole
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = SkySizes.transactionRow)
+            .semantics { toggleableState = ToggleableState(row.on) }
             .tappable(PtutRadii.r12, Role.Switch) { onSet(row.id, !row.on) }
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s14),

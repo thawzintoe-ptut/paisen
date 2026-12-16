@@ -654,6 +654,10 @@ private class SeededCategories(private val known: Set<String>) : CategoryDao {
 
     override suspend fun ruleCount(id: String): Int = editsAreNotThisTest()
 
+    override suspend fun reassignJars(from: String, to: String) = editsAreNotThisTest<Unit>()
+
+    override suspend fun reassignChallenges(from: String, to: String) = editsAreNotThisTest<Unit>()
+
     override suspend fun rememberDeletedBuiltIn(id: String) = editsAreNotThisTest<Unit>()
 
     override suspend fun upsertSubCategories(rows: List<SubCategoryEntity>) = editsAreNotThisTest<Unit>()

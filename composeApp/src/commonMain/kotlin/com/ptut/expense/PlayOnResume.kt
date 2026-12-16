@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.play.PlanPlayReminderUseCase
 import com.ptut.expense.domain.play.SetStampsOffUseCase
 import com.ptut.expense.domain.play.SettleChallengeUseCase
@@ -26,7 +27,10 @@ internal fun PlayOnResume() {
     // #91: last week's challenge earns its stamp on the first open after the week.
     val settleChallenge = remember(koin) { koin.getOrNull<SettleChallengeUseCase>() }
     val settleFirstEntry = remember(koin) { koin.getOrNull<SettleFirstEntryUseCase>() }
+    val ledger = remember(koin) { koin.getOrNull<LedgerRepository>() }
     LifecycleResumeEffect(watchTray, planReminder, stampsOff, settleChallenge, settleFirstEntry) {
+        // An app left open past midnight comes back to the new day.
+        ledger?.refreshDay()
         val watching = scope.launch { watchTray?.let { watch -> runSuspendCatching { watch() } } }
         val planning = scope.launch {
             planReminder?.let { plan -> runSuspendCatching { plan() } }

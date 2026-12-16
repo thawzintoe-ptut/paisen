@@ -68,7 +68,7 @@ val ThaiCopy = Copy(
     phrases = ThaiPhrases,
     categories = ThaiCategories,
     // #113: the jar's words only; other play strings stay English (D12).
-    play = PlayCopy(extras = ThaiPlayExtras),
+    play = PlayCopy(extras = ThaiPlayExtras, reminder = PlayReminderCopy(storyBody = "เรื่องราวของเดือนที่แล้วพร้อมแล้ว เปิดดูไหม", needsNotifications = "การเตือนยังปิดอยู่: การแจ้งเตือนของ PaiSeN ปิดอยู่ในการตั้งค่าเครื่อง")),
     settings = ThaiSettings,
     shared = ThaiShared,
 )

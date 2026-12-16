@@ -6,4 +6,7 @@ object SharedTextLimits {
     const val MEMBER_NAME = 60
     const val DESCRIPTION = 500
     const val NOTE = 2000
+
+    /** The most people one expense is split between; firestore.rules holds the same number. */
+    const val SHARES = 50
 }

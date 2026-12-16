@@ -116,8 +116,8 @@ private fun CalendarCell(cell: CalendarDayUiModel, modifier: Modifier = Modifier
             .then(if (cell.today) Modifier.border(PlaySizes.dayRing, scheme.primary, PtutRadii.r12) else Modifier),
     ) {
         if (cell.noSpend) {
-            Box(Modifier.padding(Spacing.xxs).rotate(STAMP_TILT).border(PlaySizes.stampInnerRing, scheme.primary, PtutRadii.r12).padding(Spacing.xxs)) {
-                Text(cell.day, style = MaterialTheme.typography.labelMedium, color = scheme.primary)
+            Box(Modifier.padding(Spacing.xxs).rotate(STAMP_TILT).border(PlaySizes.stampInnerRing, MaterialTheme.ptut.accentOn, PtutRadii.r12).padding(Spacing.xxs)) {
+                Text(cell.day, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.ptut.accentOn)
             }
         } else {
             Text(cell.day, style = MaterialTheme.typography.labelMedium, color = scheme.onSurface)

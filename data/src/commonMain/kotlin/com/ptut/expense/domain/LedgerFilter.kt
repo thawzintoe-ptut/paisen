@@ -33,8 +33,8 @@ fun LedgerFilter.accepts(transaction: Transaction): Boolean = when (this) {
  * [QueuedSlip] keeps its own `note`, which is slip meta rather than user text — it renders as
  * "14 Aug 19:41 · ref 0142K9" — so it is not searched here.
  *
- * The amount is matched against its formatted digits so "642" finds ฿642.50 the way the reader
- * would type it, and against the raw satang so nothing has to know which form they meant.
+ * The amount is matched by its digits alone, so "642" finds ฿642.50 and "1250" or "1,250" finds
+ * ฿1,250.00, whichever way the reader types it.
  */
 fun Transaction.matches(query: String): Boolean {
     val trimmed = query.trim()
@@ -42,5 +42,5 @@ fun Transaction.matches(query: String): Boolean {
     if (counterparty?.contains(trimmed, ignoreCase = true) == true) return true
     if (memo?.contains(trimmed, ignoreCase = true) == true) return true
     val digits = trimmed.filter { it.isDigit() || it == '.' }
-    return digits.isNotEmpty() && amount.format().contains(digits)
+    return digits.isNotEmpty() && amount.format().filter { it.isDigit() || it == '.' }.contains(digits)
 }

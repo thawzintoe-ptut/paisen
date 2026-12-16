@@ -31,6 +31,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
@@ -297,6 +299,7 @@ private fun DeleteSheet(
                     .fillMaxWidth()
                     .padding(top = Spacing.sm)
                     .semantics(mergeDescendants = true) {}
+                    .semantics { toggleableState = ToggleableState(state.alsoRemoveFromGroup) }
                     .tappable(PtutRadii.r12, Role.Checkbox, onClick = { onSetAlsoRemove(!state.alsoRemoveFromGroup) }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

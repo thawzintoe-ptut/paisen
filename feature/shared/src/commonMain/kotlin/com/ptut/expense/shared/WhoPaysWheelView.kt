@@ -36,6 +36,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.ptut.expense.design.CrewKind
@@ -128,6 +130,7 @@ private fun FairRow(state: WheelUiState.Loaded, onFair: (Boolean) -> Unit) {
             .clip(PtutRadii.r20)
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             .heightIn(min = SkySizes.transactionRow)
+            .semantics { toggleableState = ToggleableState(state.fair) }
             .tappable(PtutRadii.r20, Role.Switch) { onFair(!state.fair) }
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,

@@ -37,6 +37,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
@@ -256,7 +258,8 @@ private fun TrendGrid(state: ReportsUiState.Success, onSelectBar: (Int) -> Unit,
                         style = MaterialTheme.ptutType.report,
                         color = ink,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        // A long total gets smaller; a cut one would read as another amount.
+                        autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_AMOUNT, maxFontSize = MaterialTheme.ptutType.report.fontSize),
                         modifier = Modifier.padding(top = Spacing.s6),
                     )
                 }
@@ -357,7 +360,7 @@ private fun FieldTile(label: String, value: String, modifier: Modifier = Modifie
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.ptut.heroOn,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_AMOUNT, maxFontSize = MaterialTheme.typography.titleLarge.fontSize),
             modifier = Modifier.padding(top = Spacing.s6),
         )
     }
@@ -665,3 +668,6 @@ private fun ReportPeriod.bucketNoun(text: ReportsCopy): String = when (this) {
 
 private const val DASH = 8f
 private const val HATCH_ALPHA = 0.35f
+
+/** How small an amount may get to stay whole on one line. */
+private val SMALLEST_AMOUNT = 12.sp

@@ -4,6 +4,7 @@ package com.ptut.expense.locale
 data class CategoriesCopy(
     val title: String = "Categories",
     val newCategory: String = "New category",
+    val nameTaken: (String) -> String = { name -> "You already have a category named $name. Give this one another name." },
     val intro: String = "Tap to edit. Sub-categories roll up into their category in every total.",
     val reorder: String = "Reorder",
     val noSubCategories: String = "No sub-categories",
@@ -66,6 +67,7 @@ data class CategoriesCopy(
 val BurmeseCategories = CategoriesCopy(
     title = "အမျိုးအစားများ",
     newCategory = "အမျိုးအစားအသစ်",
+    nameTaken = { name -> "$name ဆိုတဲ့ အမျိုးအစား ရှိပြီးသား။ ဒီတစ်ခုကို တခြားနာမည် ပေးပါ။" },
     intro = "ပြင်ချင်ရင် နှိပ်ပါ။ အမျိုးအစားခွဲတွေက စုစုပေါင်းတိုင်းမှာ သူ့အမျိုးအစားထဲ ပေါင်းဝင်တယ်။",
     reorder = "အစီအစဉ် ပြင်မယ်",
     noSubCategories = "အမျိုးအစားခွဲ မရှိဘူး",
@@ -126,6 +128,7 @@ val BurmeseCategories = CategoriesCopy(
 val ThaiCategories = CategoriesCopy(
     title = "หมวดหมู่",
     newCategory = "หมวดหมู่ใหม่",
+    nameTaken = { name -> "มีหมวดหมู่ชื่อ $name อยู่แล้ว ตั้งชื่ออื่นให้หมวดหมู่นี้" },
     intro = "แตะเพื่อแก้ไข หมวดหมู่ย่อยจะรวมเข้ากับหมวดหมู่หลักในทุกยอดรวม",
     reorder = "จัดลำดับ",
     noSubCategories = "ไม่มีหมวดหมู่ย่อย",

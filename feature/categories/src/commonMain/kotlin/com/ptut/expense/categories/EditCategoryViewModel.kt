@@ -168,6 +168,11 @@ class EditCategoryViewModel(
         val known = categories.value
         val held = known.firstOrNull { it.id == categoryId } ?: draft(known) ?: return@launch
         val name = typedName.value?.trim().orEmpty().ifEmpty { held.name }
+        // Two categories with one name cannot be told apart on any list.
+        if (known.any { it.id != held.id && it.name.equals(name, ignoreCase = true) }) {
+            toasts?.show(ToastMessage(AppText.copy.categories.nameTaken(name), tone = ToastTone.Error))
+            return@launch
+        }
         val edits = subEdits.value
 
         // A failed write keeps every edit on screen, so Save can be tapped again.

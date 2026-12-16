@@ -12,6 +12,9 @@ import com.ptut.expense.domain.play.RevealGuessUseCase
 import com.ptut.expense.domain.play.StartGuessUseCase
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,6 +93,7 @@ class GuessViewModel(
     monday: String,
     private val startGuess: StartGuessUseCase,
     private val revealGuess: RevealGuessUseCase,
+    private val toasts: ToastMessages? = null,
 ) : ViewModel() {
 
     private val week: LocalDate? = runCatching { LocalDate.parse(monday) }.getOrNull()
@@ -133,6 +137,7 @@ class GuessViewModel(
             // A write that fails leaves the slider as it was, so the reader can try again.
             runSuspendCatching { revealGuess(day, guess) }
                 .onSuccess { result -> state.value = revealed(day, started, result) }
+                .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
             revealing = false
         }
     }

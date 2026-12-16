@@ -32,8 +32,8 @@ val playModule: Module = module {
     viewModel { (stampId: String) -> StampRevealViewModel(stampId = stampId, observeStamp = get(), revealStamp = get(), toasts = get()) }
     viewModel { StampBookViewModel(observeStampBook = get()) }
     viewModel { (tip: PlayTip) -> PlayTipViewModel(tip = tip, playOn = get(), setChoices = get()) }
-    viewModel { DailyQuestionViewModel(getDailyQuestion = get(), answer = get(), categories = liveCategories()) }
-    viewModel { (monday: String) -> GuessViewModel(monday = monday, startGuess = get(), revealGuess = get()) }
+    viewModel { DailyQuestionViewModel(getDailyQuestion = get(), answer = get(), categories = liveCategories(), toasts = get()) }
+    viewModel { (monday: String) -> GuessViewModel(monday = monday, startGuess = get(), revealGuess = get(), toasts = get()) }
     viewModel { ChallengeViewModel(getChoices = get(), pickChallenge = get(), categories = liveCategories(), toasts = get()) }
     viewModel { (goalId: String, name: String, target: String, putIn: Boolean) ->
         GoalJarViewModel(

@@ -36,6 +36,9 @@ sealed interface SaveExpenseResult {
 
     /** Nothing was written (#76): the form keeps what was typed. */
     data object Failed : SaveExpenseResult
+
+    /** The group's server takes a split over [SharedTextLimits.SHARES] people at most, so nothing was written. */
+    data object TooManyPeople : SaveExpenseResult
 }
 
 /** #183: a new or edited expense in a group, named, cut to the text limits, and timed now unless a time was chosen. */
@@ -45,6 +48,7 @@ class SaveSharedExpenseUseCase(
 ) {
     suspend operator fun invoke(input: SharedExpenseInput): SaveExpenseResult {
         val title = ExpenseTitle.shown(note = null, input.description, input.categoryName)
+        if (input.weights.count { it.value > 0 } > SharedTextLimits.SHARES) return SaveExpenseResult.TooManyPeople
         return try {
             val id = repository.saveExpense(
                 ExpenseDraft(

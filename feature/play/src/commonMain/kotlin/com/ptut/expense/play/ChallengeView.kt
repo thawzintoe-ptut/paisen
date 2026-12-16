@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
@@ -89,6 +91,7 @@ private fun ChallengeOption(option: ChallengeOptionUiModel, onPick: (String, Cha
             .fillMaxWidth()
             .padding(horizontal = Spacing.sm)
             .heightIn(min = PlaySizes.option)
+            .semantics { selected = option.picked }
             .tappable(PtutRadii.r18, Role.RadioButton) { onPick(option.categoryId, option.level) }
             .clip(PtutRadii.r18)
             .background(scheme.tertiaryContainer)

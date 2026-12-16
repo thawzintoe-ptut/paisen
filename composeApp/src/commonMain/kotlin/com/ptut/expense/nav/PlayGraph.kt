@@ -37,7 +37,7 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
     composable<PtutRoute.PlaySettings> { entry ->
         val play = koinViewModel<PlaySettingsViewModel>()
         val state by play.uiState.collectAsStateWithLifecycle()
-        PlaySettingsView(uiState = state, onSet = play::set, onBack = { nav.popFrom(entry) }, onShowTipsAgain = play::showTipsAgain)
+        PlaySettingsView(uiState = state, onSet = play::set, onBack = { nav.popFrom(entry) }, onShowTipsAgain = play::showTipsAgain, onReminderRefused = play::reminderRefused)
     }
 
     composable<PtutRoute.StampReveal> { entry ->

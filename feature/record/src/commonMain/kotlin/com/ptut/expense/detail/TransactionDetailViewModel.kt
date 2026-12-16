@@ -33,6 +33,7 @@ import com.ptut.expense.domain.record.ObserveShareOptionsUseCase
 import com.ptut.expense.domain.record.SetPlannedUseCase
 import com.ptut.expense.domain.record.ShareOptions
 import com.ptut.expense.domain.rules.RememberedMerchant
+import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.formatMinor
 import com.ptut.expense.domain.shared.rateUnitLabel
@@ -313,7 +314,7 @@ class TransactionDetailViewModel(
 
     /** #22: planned on or off, written at once like a switch in Settings. */
     fun setPlanned(on: Boolean) {
-        viewModelScope.launch { setPlannedUseCase(transactionId, on) }
+        viewModelScope.launch { runSuspendCatching { setPlannedUseCase(transactionId, on) }.onFailure { toasts.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) } }
     }
 
     fun setAlsoRemove(on: Boolean) {
@@ -347,7 +348,10 @@ class TransactionDetailViewModel(
         val text = AppText.copy.record
         viewModelScope.launch {
             // #186: ticked removes the group's copy too; unticked keeps it and only the link goes.
-            val receipt = deleteTransaction(row, alsoRemoveShared = ask.alsoRemove)
+            val receipt = runSuspendCatching { deleteTransaction(row, alsoRemoveShared = ask.alsoRemove) }.getOrElse {
+                toasts.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error))
+                return@launch
+            }
             haptics.deleted()
             val groupName = receipt.groupName?.takeIf { receipt.removedShared }
             toasts.show(

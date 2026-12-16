@@ -104,7 +104,7 @@ fun PlayTipCard(
                         .tappable(PtutRadii.r28, Role.Button, onClick = onGotIt)
                         .padding(horizontal = Spacing.sm),
                 ) {
-                    Text(tip.gotIt, style = MaterialTheme.typography.labelLarge, color = scheme.primary)
+                    Text(tip.gotIt, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.ptut.accentOn)
                 }
             }
         }

@@ -50,7 +50,7 @@ internal fun PlayQuestionCard(card: PlayQuestionCardUiModel, onOpen: () -> Unit,
         Text(
             text = card.action.uppercase(),
             style = MaterialTheme.typography.labelLarge,
-            color = scheme.primary,
+            color = MaterialTheme.ptut.accentOn,
             modifier = Modifier.clip(CircleShape).background(MaterialTheme.ptut.accent).padding(horizontal = Spacing.md, vertical = Spacing.s10),
         )
     }

@@ -14,6 +14,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
@@ -57,6 +60,7 @@ fun BackgroundImportView(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = SkySizes.transactionRow)
+                                .semantics { toggleableState = ToggleableState(uiState.running) }
                                 .tappable(PtutRadii.r12, Role.Switch) { onSetRunning(!uiState.running) }
                                 .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
                             verticalAlignment = Alignment.CenterVertically,

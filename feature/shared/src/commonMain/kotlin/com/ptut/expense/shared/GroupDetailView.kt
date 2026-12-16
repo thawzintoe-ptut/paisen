@@ -957,8 +957,8 @@ private fun AllSquareCard(square: AllSquareUiModel) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(square.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-            Text(square.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(square.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.ptut.accentOn)
+            Text(square.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.ptut.accentOn)
             if (ptutCrewOn) {
                 Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.Bottom) {
                     MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall)

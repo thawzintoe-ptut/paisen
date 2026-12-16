@@ -393,6 +393,8 @@ class RoomLedgerArchive(
         originalMinor = originalMinor,
         rateUnscaled = rateUnscaled,
         rateScale = rateScale,
+        slipAmountMinor = slipAmountMinor,
+        filedAt = filedAt,
     )
 }
 
@@ -434,6 +436,8 @@ private fun TransactionEntity.toBackup() = BackupTransaction(
     originalMinor = originalMinor,
     rateUnscaled = rateUnscaled,
     rateScale = rateScale,
+    slipAmountMinor = slipAmountMinor,
+    filedAt = filedAt,
 )
 
 private fun ExpenseVersionEntity.toBackup() = BackupExpenseVersion(

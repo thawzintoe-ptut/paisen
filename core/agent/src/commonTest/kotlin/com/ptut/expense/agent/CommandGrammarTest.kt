@@ -35,6 +35,13 @@ class CommandGrammarTest {
     }
 
     @Test
+    fun thisYearBesideTheAmountIsNotTheAmount() {
+        assertEquals(Satang.ofMinorUnits(6_000), added("coffee 60 on 15 Oct 2026", listOf(coffee)).amount)
+        assertEquals(Satang.ofMinorUnits(6_000), added("coffee 60 2569", listOf(coffee)).amount)
+        assertEquals(Satang.ofMinorUnits(202_600), added("coffee 2026", listOf(coffee)).amount)
+    }
+
+    @Test
     fun aSubCategoryNamedInThaiIsPicked() {
         assertEquals("thai-coffee", added("กาแฟ 60", listOf(thaiCoffee)).subCategoryId)
     }

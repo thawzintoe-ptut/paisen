@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -116,6 +117,8 @@ private fun Picks(a: QuestionCardUiModel, b: QuestionCardUiModel, enabled: Boole
 @Composable
 private fun PickCard(card: QuestionCardUiModel, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
+    // The right card's sky fill is the same in both themes, so its ink is too.
+    val ink = if (card.right) MaterialTheme.ptut.accentOn else scheme.onSurface
     Column(
         modifier = modifier
             .heightIn(min = PlaySizes.pick)
@@ -131,12 +134,19 @@ private fun PickCard(card: QuestionCardUiModel, enabled: Boolean, onClick: () ->
             .padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.s6),
     ) {
-        Icon(ptutIcon(card.icon), contentDescription = null, tint = scheme.onSurface, modifier = Modifier.size(Sizes.settingsGlyph))
-        Text(card.name, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, maxLines = 2)
+        Icon(ptutIcon(card.icon), contentDescription = null, tint = ink, modifier = Modifier.size(Sizes.settingsGlyph))
+        Text(card.name, style = MaterialTheme.typography.titleMedium, color = ink, maxLines = 2)
         card.amount?.let {
-            Text(it, style = MaterialTheme.typography.headlineSmall.copy(fontSize = 30.sp, fontWeight = FontWeight.Light), color = scheme.onSurface, maxLines = 1)
+            Text(
+                text = it,
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light),
+                color = ink,
+                maxLines = 1,
+                // A long amount gets smaller; a clipped one would read as another amount.
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 30.sp),
+            )
         }
-        card.count?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
+        card.count?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (card.right) ink else scheme.onSurfaceVariant) }
     }
 }
 

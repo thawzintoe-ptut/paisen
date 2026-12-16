@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -115,7 +116,8 @@ fun OnboardingView(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.tertiaryContainer)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .imePadding(),
     ) {
         Column(
             modifier = Modifier
@@ -336,8 +338,8 @@ private fun KPlusSetting(modifier: Modifier = Modifier) {
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s6),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text.kplusSampleValue, style = MaterialTheme.typography.labelMedium, color = scheme.primary)
-                Icon(PtutIcon.Check.image, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(SkySizes.moneyInArrow))
+                Text(text.kplusSampleValue, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.ptut.accentOn)
+                Icon(PtutIcon.Check.image, contentDescription = null, tint = MaterialTheme.ptut.accentOn, modifier = Modifier.size(SkySizes.moneyInArrow))
             }
         }
     }

@@ -87,6 +87,8 @@ import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.rememberScreenReader
 import com.ptut.expense.ui.sky.CappedFontScale
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The chrome around the nav graph: a floating tab capsule with Add beside it (V2 N01–N05, #106),
@@ -124,8 +126,20 @@ fun PtutShell(
     // TalkBack and VoiceOver move by swipes that scroll the list, so with one on the tabs never hide.
     val screenReader = rememberScreenReader()
     val travel = with(LocalDensity.current) { SkySizes.navHideTravel.toPx() }
+    // Counts the scrolls that kept the tabs away, so the wait below starts again after each one.
+    var scrollsDown by remember { mutableIntStateOf(0) }
     val tabsOnScroll = remember(travel, hidesOnScroll, screenReader) {
-        TabsOnScroll(travel) { up -> tabsUp = up || !hidesOnScroll || screenReader.isOn() }
+        TabsOnScroll(travel) { up ->
+            tabsUp = up || !hidesOnScroll || screenReader.isOn()
+            if (!up) scrollsDown++
+        }
+    }
+    // A list that got short, or a screen left alone, has no scroll to bring the tabs back.
+    LaunchedEffect(tabsUp, scrollsDown) {
+        if (!tabsUp) {
+            delay(TABS_BACK_AFTER)
+            tabsUp = true
+        }
     }
 
     // The tab the bar last lit, so it keeps lighting it while it slides away.
@@ -536,4 +550,5 @@ internal class TabsOnScroll(private val travel: Float, private val onTabs: (up: 
     }
 }
 
-/** Five seconds without a touch: long enough to read a screen, short enough to give the bottom back. */
+/** Five seconds without a scroll: long enough to read a screen, short enough to give the bottom back. */
+private val TABS_BACK_AFTER = 5.seconds

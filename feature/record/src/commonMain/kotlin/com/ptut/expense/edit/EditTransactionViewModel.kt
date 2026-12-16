@@ -20,6 +20,7 @@ import com.ptut.expense.domain.ledger.LedgerSpan
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.ledger.rowWithId
 import com.ptut.expense.domain.record.ObserveShareOptionsUseCase
+import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.under
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.AmountEntry
@@ -28,6 +29,7 @@ import com.ptut.expense.ui.MetaField
 import com.ptut.expense.ui.MetaGlyph
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.TransactionMetaRow
 import com.ptut.expense.ui.displayName
 import com.ptut.expense.ui.inTableLanguage
@@ -201,7 +203,13 @@ class EditTransactionViewModel(
         saving = true
         viewModelScope.launch {
             // Table-language names, so a shared copy named after its old category takes the new one's name.
-            editTransaction(record, edit, known.map { it.inTableLanguage() })
+            val written = runSuspendCatching { editTransaction(record, edit, known.map { it.inTableLanguage() }) }
+            if (written.isFailure) {
+                // The form stays and Save unlocks, so a second tap can try again.
+                saving = false
+                toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error))
+                return@launch
+            }
             haptics.saved()
             val edited = record.copy(categoryId = edit.categoryId, subCategoryId = edit.subCategoryId, memo = edit.memo)
             toasts?.show(ToastMessage(AppText.copy.record.updated(edited.displayName(known, subCategories))))

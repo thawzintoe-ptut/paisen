@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.ptut.expense.data.local.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
 
@@ -137,6 +138,10 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET direction = :direction WHERE id = :id")
     suspend fun setDirection(id: String, direction: String)
+
+    /** Several writes that must land together or not at all. */
+    @Transaction
+    suspend fun together(writes: suspend () -> Unit) = writes()
 }
 
 /**

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,7 +40,8 @@ fun SkyListScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
-            .then(if (bottomBar == null) Modifier else Modifier.navigationBarsPadding()),
+            .then(if (bottomBar == null) Modifier else Modifier.navigationBarsPadding())
+            .imePadding(),
     ) {
         SkyTopBar(title = title, onBack = onBack, trailing = trailing)
         LazyColumn(
