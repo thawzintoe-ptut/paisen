@@ -296,6 +296,10 @@ private fun LoadedHome(
             }
         }
 
+        if (state.slipsInThai) {
+            item { ThaiSlipsCard(Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) }
+        }
+
         state.firstFind?.let { find ->
             item {
                 FirstFindCard(find, onSeen = onFirstFindSeen, onCheck = { onOpenReview(null) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm))
@@ -425,6 +429,29 @@ private fun LoadedHome(
             }
         }
         item { Box(Modifier.heightIn(min = SkySizes.pillClearance)) }
+    }
+}
+
+/** #143: why nothing was filed, and the one K PLUS setting that fixes it, drawn as onboarding draws it. */
+@Composable
+private fun ThaiSlipsCard(modifier: Modifier = Modifier) {
+    val text = LocalCopy.current.home
+    val kplus = LocalCopy.current.onboarding
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(PtutRadii.r20)
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        Text(text.thaiTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        Text(text.thaiText, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            "${kplus.kplusCard} › ${kplus.kplusRow} › ${kplus.kplusSampleValue}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 

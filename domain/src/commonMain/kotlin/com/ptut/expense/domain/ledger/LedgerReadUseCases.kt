@@ -36,6 +36,9 @@ class ObserveTransactionsUseCase(private val ledger: LedgerRepository) {
 /** FR-5: the import journal, newest first. */
 class ObserveImportRunsUseCase(private val ledger: LedgerRepository) {
     operator fun invoke(): StateFlow<List<ImportRun>> = ledger.importRuns
+
+    /** #143: the newest run that met any slip, however many empty runs came after it. */
+    fun lastWithSlips(): StateFlow<ImportRun?> = ledger.lastRunWithSlips
 }
 
 /** When an import last succeeded, or null when none ever has. */

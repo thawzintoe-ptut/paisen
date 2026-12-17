@@ -38,6 +38,9 @@ data class ImportRunEntity(
     val folders: String = "",
     /** Added in schema 23: [ImportFailureKind]'s name. Null on every row written before it. */
     val failureKind: String? = null,
+    /** Added in schema 33: [ImportRun.thaiSlips]. */
+    @ColumnInfo(defaultValue = "0")
+    val thaiSlips: Int = 0,
 ) {
     companion object {
         /**
@@ -74,6 +77,7 @@ fun ImportRunEntity.toDomain(): ImportRun = ImportRun(
     filed = filed,
     queued = queued,
     folders = folders.split(FOLDER_SEPARATOR).filter { it.isNotEmpty() },
+    thaiSlips = thaiSlips,
 )
 
 /** The unit separator, which no folder name holds, so a comma inside a name cannot split it. */

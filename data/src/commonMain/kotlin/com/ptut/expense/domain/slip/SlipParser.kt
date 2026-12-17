@@ -18,6 +18,9 @@ object SlipParser {
 
     fun hasSlipLabels(lines: List<String>, withWallets: Boolean = true): Boolean = formats(withWallets).any { it.hasSlipLabels(lines) }
 
+    /** #143: no slip labels, yet a K PLUS slip, saved in Thai. */
+    fun readsAsThaiSlip(lines: List<String>): Boolean = KPlusSlip.readsAsThaiSlip(lines)
+
     private fun formats(withWallets: Boolean): List<SlipFormat> = if (withWallets) baht + wallets else baht
 
     private fun formatOf(lines: List<String>, withWallets: Boolean): SlipFormat =

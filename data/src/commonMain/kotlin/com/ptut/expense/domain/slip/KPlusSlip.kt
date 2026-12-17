@@ -63,6 +63,17 @@ object KPlusSlip : SlipFormat {
     override fun recognises(lines: List<String>): Boolean = hasSlipLabels(lines)
 
     /**
+     * #143: a K PLUS slip saved in Thai. The Latin reader drops its Thai labels, but the
+     * transaction id prints in Latin either way; Vision on iOS passes the Thai labels on too.
+     */
+    fun readsAsThaiSlip(lines: List<String>): Boolean {
+        if (hasSlipLabels(lines)) return false
+        val trimmed = lines.map { it.trim() }
+        return trimmed.any { it.replace(" ", "").matches(KPLUS_ID_SHAPE) } ||
+            trimmed.count { line -> THAI_LABELS.any(line::startsWith) } >= MIN_THAI_LABELS
+    }
+
+    /**
      * Where this parser had to choose, rather than where an image was poor.
      *
      * That distinction is the whole limit of the feature. The nineteen recorded slips carry an
@@ -270,6 +281,13 @@ object KPlusSlip : SlipFormat {
         marker.equals("AM", ignoreCase = true) -> if (this == NOON) 0 else this
         else -> if (this == NOON) NOON else this + NOON
     }
+
+    /** `016231184545BPM04321`: twelve digits, the rail's three letters, five digits. */
+    private val KPLUS_ID_SHAPE = Regex("""\d{12}[A-Z]{3}\d{5}""")
+
+    /** The Thai slip's transaction id, amount and fee labels. Two of them, so one Thai word on a chat is not enough. */
+    private val THAI_LABELS = listOf("เลขที่รายการ", "จำนวน", "ค่าธรรมเนียม")
+    private const val MIN_THAI_LABELS = 2
 
     private const val REFERENCE_LABEL = "Transaction ID:"
     private const val AMOUNT_LABEL = "Amount:"

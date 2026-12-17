@@ -11,6 +11,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -647,5 +648,21 @@ class SlipParserTest {
             ),
             read,
         )
+    }
+
+    @Test
+    fun aThaiSlipIsKnownByItsTransactionIdWhenTheLatinReaderLosesTheLabels() {
+        assertTrue(SlipParser.readsAsThaiSlip(listOf("uaoxlaiau", "016231184545BPM04321", "50.00")))
+    }
+
+    @Test
+    fun aThaiSlipIsKnownByItsThaiLabelsWhereTheReaderKeepsThem() {
+        assertTrue(SlipParser.readsAsThaiSlip(listOf("ชำระเงินสำเร็จ", "เลขที่รายการ:", "จำนวน:", "50.00 บาท")))
+    }
+
+    @Test
+    fun anEnglishSlipAndAChatAreNotThaiSlips() {
+        assertFalse(SlipParser.readsAsThaiSlip(listOf("Payment Completed", "Transaction ID:", "016231184545BPM04321", "Amount:", "50.00 Baht")))
+        assertFalse(SlipParser.readsAsThaiSlip(listOf("จำนวน 3 คน", "see you at 6")))
     }
 }

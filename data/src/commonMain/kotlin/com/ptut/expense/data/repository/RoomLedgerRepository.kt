@@ -115,6 +115,13 @@ class RoomLedgerRepository(
             .flowOn(work)
             .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
+    override val lastRunWithSlips: StateFlow<ImportRun?> =
+        importRunDao.observeLastWithSlips(ImportRunEntity.OUTCOME_SUCCESS)
+            .distinctUntilChanged()
+            .map { row -> row?.toDomain() }
+            .flowOn(work)
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
     override val queuedSlips: StateFlow<List<QueuedSlip>> =
         queuedSlipDao.observeAll()
             .distinctUntilChanged()

@@ -32,6 +32,19 @@ interface ImportRunDao {
     fun observeRecent(limit: Int): Flow<List<ImportRunEntity>>
 
     /**
+     * #143: the newest finished run that met a slip, filed, queued or in Thai. Not bounded by the
+     * journal's depth: empty runs every fifteen minutes would push it out within a day.
+     */
+    @Query(
+        """
+        SELECT * FROM import_run
+        WHERE outcome = :successOutcome AND (filed > 0 OR queued > 0 OR thaiSlips > 0)
+        ORDER BY finishedAtEpochMillis DESC LIMIT 1
+        """,
+    )
+    fun observeLastWithSlips(successOutcome: String): Flow<ImportRunEntity?>
+
+    /**
      * Written when the run starts, not when it ends. A run that dies mid-scan leaves an unfinished
      * row behind, and an unfinished row is evidence; writing only on success would leave nothing
      * at all and the UI would read the last good run as still current.

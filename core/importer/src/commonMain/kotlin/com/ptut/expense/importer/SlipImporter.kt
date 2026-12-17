@@ -60,6 +60,8 @@ data class ImportSummary(
     val alreadySeen: Int,
     /** Images that read as no slip at all, and were skipped. An unread slip is in [queued] (#113). */
     val unreadable: Int,
+    /** #143: of [unreadable], the K PLUS slips saved in Thai. */
+    val thaiSlips: Int = 0,
 )
 
 /**
@@ -232,6 +234,7 @@ class SlipImporter(
                 filed = tally.filed,
                 queued = tally.queued,
                 folders = folderNames.toList(),
+                thaiSlips = tally.thai,
             ),
         )
         return tally.summarise(ImportOutcome.Success, candidates.size)
@@ -317,7 +320,8 @@ class SlipImporter(
                 // Not a slip, so the picture has no job left: a shared copy would otherwise be read every run.
                 source.delete(candidate.id)
                 land(candidate, SlipPlace.NotASlip)
-                Outcome.Unreadable
+                // #143: still dropped, but counted, so Today can say why nothing was filed.
+                if (SlipParser.readsAsThaiSlip(lines)) Outcome.ThaiSlip else Outcome.Unreadable
             }
         }
     }
@@ -462,6 +466,9 @@ class SlipImporter(
         QueuedUnread,
         AlreadySeen,
         Unreadable,
+
+        /** #143: a K PLUS slip saved in Thai. Unreadable too, and counted on its own. */
+        ThaiSlip,
         Gone,
         ;
 
@@ -481,17 +488,19 @@ class SlipImporter(
         val queued: Int = 0,
         val alreadySeen: Int = 0,
         val unreadable: Int = 0,
+        val thai: Int = 0,
     ) {
         fun plus(outcome: Outcome): Tally = when (outcome) {
             Outcome.Filed -> copy(filed = filed + 1)
             Outcome.Queued, Outcome.QueuedUnread -> copy(queued = queued + 1)
             Outcome.AlreadySeen -> copy(alreadySeen = alreadySeen + 1)
             Outcome.Unreadable -> copy(unreadable = unreadable + 1)
+            Outcome.ThaiSlip -> copy(unreadable = unreadable + 1, thai = thai + 1)
             Outcome.Gone -> this
         }
 
         fun summarise(outcome: ImportOutcome, found: Int) =
-            ImportSummary(outcome, found, filed, queued, alreadySeen, unreadable)
+            ImportSummary(outcome, found, filed, queued, alreadySeen, unreadable, thai)
     }
 }
 

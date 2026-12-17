@@ -198,6 +198,8 @@ sealed interface HomeUiState {
         val caught: Boolean = false,
         /** #103: the stamp press and the rolling total; false with Play off, and the number just changes. */
         val playMotion: Boolean = false,
+        /** #143: the last import that met slips met only K PLUS slips saved in Thai. */
+        val slipsInThai: Boolean = false,
         /** #145: "We found 42 slips" once the first import has filed some, until Got it. */
         val firstFind: FirstFindUiModel? = null,
     ) : HomeUiState {
@@ -453,7 +455,7 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> =
         combine(
             observeTransactions(LedgerSpan.Today),
-            combine(observeLastImport(), observeImportRuns(), ::Pair),
+            combine(observeLastImport(), observeImportRuns(), observeImportRuns.lastWithSlips(), ::Triple),
             observeQueuedSlips(),
             combine(
                 combine(observeScanning(), observeScanning.left(), ::Pair),
@@ -466,7 +468,7 @@ class HomeViewModel(
             },
             // ShopNames too: naming a shop read as noise retitles its rows here without a restart.
             combine(observeTransactions(LedgerSpan.All), combine(categoryUpdates, subCategoryUpdates, ShopNames.names) { c, s, _ -> c to s }, ::Pair),
-        ) { todays, (sinceLastImportMillis, runs), queued, extras, (ledger, filing) ->
+        ) { todays, (sinceLastImportMillis, runs, slipRun), queued, extras, (ledger, filing) ->
             val (categories, subCategories) = filing
             val now = clock.now()
             val today = now.toLocalDateTime(HomeTime).date
@@ -518,6 +520,8 @@ class HomeViewModel(
                 caught = extras.caughtId != null && transactions.any { it.id == extras.caughtId },
                 playMotion = extras.playMotion,
                 // Shown once the scan rests, so the count is the import's, not a number still climbing.
+                // Hidden by the next run that files or queues anything, as an English slip does.
+                slipsInThai = slipRun != null && slipRun.thaiSlips > 0 && slipRun.filed == 0 && slipRun.queued == 0,
                 firstFind = if (extras.firstFind && !extras.scanning) ledger.firstFind(queued.size, home.monthPace) else null,
                 topCategories = home.byCategory
                     .take(TOP_CATEGORIES)

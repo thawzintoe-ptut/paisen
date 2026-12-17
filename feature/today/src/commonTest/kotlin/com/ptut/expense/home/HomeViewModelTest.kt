@@ -259,6 +259,20 @@ class HomeViewModelTest : ViewModelTest() {
         }
     }
 
+    @Test
+    fun anImportThatMetOnlyThaiSlipsSaysSoUntilASlipIsFiled() = runTest {
+        val thai = ImportRun("r1", 0L, 1L, ImportOutcome.Success, slipsFound = 3, failureReason = null, thaiSlips = 3)
+
+        viewModel(transactions = emptyList(), slipRun = thai).uiState.test {
+            skipItems(1)
+            assertTrue((awaitItem() as HomeUiState.Success).slipsInThai)
+        }
+        viewModel(transactions = emptyList(), slipRun = thai.copy(filed = 1)).uiState.test {
+            skipItems(1)
+            assertFalse((awaitItem() as HomeUiState.Success).slipsInThai)
+        }
+    }
+
     /** The new row lands a beat before its tick: the rows and the caught slip are two facts. */
     private suspend fun ReceiveTurbine<HomeUiState>.awaitCaught(): HomeUiState.Success {
         while (true) {
@@ -1269,8 +1283,9 @@ class HomeViewModelTest : ViewModelTest() {
         usage: UsageLog = UsageLog.None,
         firstFind: Flow<Boolean> = flowOf(false),
         firstFindDone: () -> Unit = {},
+        slipRun: ImportRun? = null,
         onLedger: (FakeLedger) -> Unit = {},
-    ) = FakeLedger(transactions, sinceLastImportMillis, queued, all = transactions + saved, runs = runs).let { ledger ->
+    ) = FakeLedger(transactions, sinceLastImportMillis, queued, all = transactions + saved, runs = runs, slipRun = slipRun).let { ledger ->
         onLedger(ledger)
         HomeViewModel(
             toasts = toasts,
@@ -1620,6 +1635,7 @@ class HomeViewModelTest : ViewModelTest() {
         queued: List<QueuedSlip>,
         all: List<Transaction>,
         runs: List<ImportRun>,
+        slipRun: ImportRun? = null,
     ) : LedgerRepository {
         private val today = MutableStateFlow<LedgerSnapshot>(LedgerSnapshot.Rows(transactions))
         private val everything = MutableStateFlow<LedgerSnapshot>(LedgerSnapshot.Rows(all))
@@ -1637,6 +1653,7 @@ class HomeViewModelTest : ViewModelTest() {
         override val sinceLastImportMillis: StateFlow<Long?> =
             MutableStateFlow(sinceLastImportMillis)
         override val importRuns: StateFlow<List<ImportRun>> = MutableStateFlow(runs)
+        override val lastRunWithSlips: StateFlow<ImportRun?> = MutableStateFlow(slipRun)
 
         override val queuedSlips: StateFlow<List<QueuedSlip>> = MutableStateFlow(queued)
 

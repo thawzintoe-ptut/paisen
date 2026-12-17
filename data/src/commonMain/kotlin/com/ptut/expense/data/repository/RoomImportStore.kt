@@ -187,6 +187,7 @@ class RoomImportStore(
         filed = filed,
         queued = queued,
         folders = folders.joinToString(FOLDER_SEPARATOR),
+        thaiSlips = thaiSlips,
     )
 
     /**

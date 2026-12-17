@@ -33,4 +33,6 @@ data class ImportRun(
     val queued: Int = 0,
     /** The folders those came from, in the order first met, for Activity's line (#170). */
     val folders: List<String> = emptyList(),
+    /** #143: K PLUS slips saved in Thai, which the reader cannot read; dropped like any other non-slip. */
+    val thaiSlips: Int = 0,
 )

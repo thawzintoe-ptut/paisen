@@ -192,6 +192,22 @@ class SlipImporterTest {
         assertContentEquals(listOf("glare.jpg"), source.remaining.toList())
     }
 
+    @Test
+    fun `a K PLUS slip saved in Thai is dropped like a non-slip and counted on the run`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore(listOf(lawson))
+        // What the Latin reader keeps of a Thai slip: noise, the time, the id and the amount.
+        source.add("thai.jpg", "uaoxlaiau\n14 a.A. 69 12:41 u.\n016231184545BPM04321\n50.00", capturedAt())
+        source.add("chat.jpg", "see you at 6\nok", capturedAt())
+
+        val summary = importer(source, store).run()
+
+        assertEquals(2, summary.unreadable)
+        assertEquals(1, summary.thaiSlips)
+        assertEquals(1, store.runs.single().thaiSlips)
+        assertTrue(store.queued.isEmpty())
+    }
+
     // #26 — money in
 
     @Test

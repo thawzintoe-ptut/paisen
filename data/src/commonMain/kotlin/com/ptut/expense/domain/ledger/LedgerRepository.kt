@@ -7,7 +7,9 @@ import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -62,6 +64,9 @@ interface LedgerRepository {
      * month, so it reads the journal itself rather than the derived freshness above.
      */
     val importRuns: StateFlow<List<ImportRun>>
+
+    /** #143: the newest finished run that met any slip, or null before one. None where nothing binds it. */
+    val lastRunWithSlips: StateFlow<ImportRun?> get() = NoRun
 
     /**
      * Writes one row and returns once it is durable. Nothing is handed back: every screen already
@@ -119,3 +124,5 @@ interface LedgerRepository {
         setDirection(transactionId, direction)
     }
 }
+
+private val NoRun: StateFlow<ImportRun?> = MutableStateFlow<ImportRun?>(null).asStateFlow()

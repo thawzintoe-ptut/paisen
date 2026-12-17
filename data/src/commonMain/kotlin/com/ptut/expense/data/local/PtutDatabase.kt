@@ -150,6 +150,8 @@ import com.ptut.expense.data.local.entity.WatchedFolderEntity
         AutoMigration(from = 30, to = 31),
         // The nullable play_goal.categoryId: the saving category that fills a jar.
         AutoMigration(from = 31, to = 32),
+        // import_run.thaiSlips, default 0: K PLUS slips saved in Thai (#143).
+        AutoMigration(from = 32, to = 33),
     ],
     exportSchema = true,
 )
@@ -191,4 +193,4 @@ expect object PtutDatabaseConstructor : RoomDatabaseConstructor<PtutDatabase> {
 }
 
 /** Read by `verifySchemaFrozen` and written into each crash report. Bump it with a new N.json, never edit an old one. */
-const val PTUT_SCHEMA_VERSION = 32
+const val PTUT_SCHEMA_VERSION = 33
