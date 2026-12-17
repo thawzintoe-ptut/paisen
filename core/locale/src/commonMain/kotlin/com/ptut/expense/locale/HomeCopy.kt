@@ -67,6 +67,17 @@ data class HomeCopy(
         "Caught ${source?.let { "a $it slip" } ?: "a slip"} · $amount" + (category?.let { " in $it" } ?: "")
     },
     val caughtChange: String = "Change",
+    /** #145: the one-time card once the first import has filed slips, and the first imported slip's toast. */
+    val foundTitle: (count: Int) -> String = { count -> "We found $count ${if (count == 1) "slip" else "slips"}" },
+    val foundLine: (amount: String) -> String = { amount -> "$amount this month, filed for you. No typing." },
+    val foundDone: String = "Got it",
+    val foundToCheck: (count: Int) -> String = { count ->
+        "$count need one quick check per shop. After that, slips from that shop file themselves."
+    },
+    val foundCheck: String = "Check them",
+    val firstCaught: (amount: String, category: String?) -> String = { amount, category ->
+        "Your first slip is in · $amount" + (category?.let { " in $it" } ?: "")
+    },
 )
 
 private fun Int.homeSpelled(): String = if (this == 1) "one" else toString()
@@ -137,6 +148,12 @@ val BurmeseHome = HomeCopy(
         "${source?.let { "$it စလစ်" } ?: "စလစ်"} ရပြီ · $amount" + (category?.let { " · $it" } ?: "")
     },
     caughtChange = "ပြင်မယ်",
+    foundTitle = { count -> "စလစ် ${count.inMyanmarDigits()} ခု တွေ့ပြီ" },
+    foundLine = { amount -> "ဒီလ $amount၊ စာရင်းထဲ ထည့်ပေးပြီးပြီ။ စာရိုက်စရာ မလိုဘူး။" },
+    foundDone = "နားလည်ပြီ",
+    foundToCheck = { count -> "${count.inMyanmarDigits()} ခုကို ဆိုင်တစ်ဆိုင် တစ်ခါ စစ်ပေးပါ။ နောက်ပိုင်း အဲဒီဆိုင်က စလစ်တွေ သူ့ဘာသာ ထည့်ပါလိမ့်မယ်။" },
+    foundCheck = "စစ်မယ်",
+    firstCaught = { amount, category -> "ပထမဆုံး စလစ် ရပြီ · $amount" + (category?.let { " · $it" } ?: "") },
 )
 
 val ThaiHome = HomeCopy(
@@ -199,4 +216,10 @@ val ThaiHome = HomeCopy(
         "ได้${source?.let { "สลิป $it" } ?: "สลิป"}แล้ว · $amount" + (category?.let { " ใน $it" } ?: "")
     },
     caughtChange = "แก้ไข",
+    foundTitle = { count -> "พบ $count สลิป" },
+    foundLine = { amount -> "เดือนนี้ $amount บันทึกให้แล้ว ไม่ต้องพิมพ์" },
+    foundDone = "เข้าใจแล้ว",
+    foundToCheck = { count -> "อีก $count สลิปต้องตรวจครั้งเดียวต่อร้าน หลังจากนั้นสลิปจากร้านนั้นจะบันทึกเอง" },
+    foundCheck = "ตรวจเลย",
+    firstCaught = { amount, category -> "ได้สลิปแรกแล้ว · $amount" + (category?.let { " ใน $it" } ?: "") },
 )

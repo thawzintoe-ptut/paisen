@@ -58,4 +58,11 @@ class OnboardingTest {
         assertFalse(fresh.takeFirstEntryDue())
         assertFalse(restored.takeFirstEntryDue())
     }
+
+    @Test
+    fun `a first run that allowed photos lands on Today, not the add sheet`() {
+        val allowed = Onboarding(FakeOnboardingFlag()).also { it.finish(slipsAllowed = true) }
+
+        assertFalse(allowed.takeFirstEntryDue())
+    }
 }

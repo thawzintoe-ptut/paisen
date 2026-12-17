@@ -1,6 +1,7 @@
 package com.ptut.expense.di
 
 import com.ptut.expense.activity.ActivityViewModel
+import com.ptut.expense.domain.play.FirstFindUseCase
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.play.ObserveSealedMonthsUseCase
 import com.ptut.expense.domain.play.PlayBook
@@ -59,6 +60,8 @@ val todayModule: Module = module {
             undoDelete = get(),
             haptics = get(),
             skipJarDay = get(),
+            firstFind = get<FirstFindUseCase>()(),
+            firstFindDone = get<FirstFindUseCase>()::done,
         )
     }
     // #220: Reports passes the slice it opened; Home's History passes nothing and gets the whole table.

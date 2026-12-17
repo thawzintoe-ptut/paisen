@@ -286,7 +286,7 @@ class OnboardingViewModel(
                 // A goal that failed to save is not a reason to keep the reader on first run.
                 goal?.let { save -> runSuspendCatching { save() }.onFailure { toasts?.show(ToastMessage(AppText.copy.settings.didNotWork)) } }
                 markWelcomed?.invoke()
-                onboarding.finish()
+                onboarding.finish(slipsAllowed = state.value.access is SlipAccess.Granted)
                 usage.log(UsageEvent.OnboardingFinished)
             } finally {
                 finishing = false

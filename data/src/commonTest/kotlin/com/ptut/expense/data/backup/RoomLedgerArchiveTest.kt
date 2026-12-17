@@ -26,6 +26,7 @@ import com.ptut.expense.domain.play.StampKind
 import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.settings.FakeAppSettingsStore
+import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
 import com.ptut.expense.domain.settings.PlayChoices
 import com.ptut.expense.domain.slip.SlipOwner
 import com.ptut.expense.locale.AppText
@@ -264,7 +265,9 @@ class RoomLedgerArchiveTest {
 
         val report = archive(settings = phone, language = language).restore(file)
 
-        assertEquals(written.copy(appLock = true, usageId = "phone-id"), phone.choices.value)
+        // #145: restored rows were not found by this phone, so the first find's card is put away.
+        val restoredPlay = written.play.copy(seenTips = written.play.seenTips + FIRST_FIND_SEEN)
+        assertEquals(written.copy(appLock = true, usageId = "phone-id", play = restoredPlay), phone.choices.value)
         assertEquals(Language.Burmese, language.held)
         // Saved, and handed back for the screen to put on: the archive never switches the app itself.
         assertEquals(Language.Burmese, report.language)

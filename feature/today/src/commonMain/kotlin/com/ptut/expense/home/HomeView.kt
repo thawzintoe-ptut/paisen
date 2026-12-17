@@ -135,6 +135,8 @@ fun HomeView(
     onPutIn: (goalId: String) -> Unit = {},
     /** M02: Not today on the jar's under-usual nudge. */
     onSkipJarDay: (goalId: String) -> Unit = {},
+    /** #145: Got it on the first find's card. */
+    onFirstFindSeen: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** Just-in-time tips above the run card and the day's question; null when none is due. */
     runTip: (@Composable () -> Unit)? = null,
@@ -168,6 +170,7 @@ fun HomeView(
                     onOpenShelf = onOpenShelf,
                     onPutIn = onPutIn,
                     onSkipJarDay = onSkipJarDay,
+                    onFirstFindSeen = onFirstFindSeen,
                     runTip = runTip,
                     questionTip = questionTip,
                     onDeleteRow = onDeleteRow,
@@ -199,6 +202,7 @@ private fun LoadedHome(
     onOpenShelf: (ShelfItemUiModel) -> Unit,
     onPutIn: (goalId: String) -> Unit,
     onSkipJarDay: (goalId: String) -> Unit,
+    onFirstFindSeen: () -> Unit,
     runTip: (@Composable () -> Unit)?,
     questionTip: (@Composable () -> Unit)?,
     onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
@@ -289,6 +293,12 @@ private fun LoadedHome(
                         modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.xs),
                     )
                 }
+            }
+        }
+
+        state.firstFind?.let { find ->
+            item {
+                FirstFindCard(find, onSeen = onFirstFindSeen, onCheck = { onOpenReview(null) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm))
             }
         }
 
@@ -415,6 +425,31 @@ private fun LoadedHome(
             }
         }
         item { Box(Modifier.heightIn(min = SkySizes.pillClearance)) }
+    }
+}
+
+/** #145: the first import's haul, with the crew cheering. Got it puts it away for good. */
+@Composable
+private fun FirstFindCard(find: FirstFindUiModel, onSeen: () -> Unit, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(PtutRadii.r20)
+            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .padding(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Cheer, width = SkySizes.crewBeside)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(find.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            find.line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            find.toCheck?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+                if (find.toCheck != null) SkyTextAction(label = LocalCopy.current.home.foundCheck, onClick = onCheck, enabled = true)
+                SkyTextAction(label = LocalCopy.current.home.foundDone, onClick = onSeen, enabled = true)
+            }
+        }
     }
 }
 

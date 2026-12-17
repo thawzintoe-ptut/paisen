@@ -65,6 +65,21 @@ class OnboardingViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `allowing photos ends first run on Today, and skipping them opens the add sheet`() = runTest {
+        val allowed = viewModel()
+        allowed.requestPhotoAccess()
+        runCurrent()
+        allowed.finish()
+        runCurrent()
+        assertFalse(onboarding.takeFirstEntryDue())
+
+        val skippedRun = Onboarding(FakeOnboardingFlag())
+        OnboardingViewModel(onboarding = skippedRun, photoAccess = photoAccess).finish()
+        runCurrent()
+        assertTrue(skippedRun.takeFirstEntryDue())
+    }
+
+    @Test
     fun `finishing first run is counted once and a restore says so`() = runTest {
         val sent = mutableListOf<Pair<UsageEvent, Map<UsageFlag, Boolean>>>()
         val usage = object : UsageLog {

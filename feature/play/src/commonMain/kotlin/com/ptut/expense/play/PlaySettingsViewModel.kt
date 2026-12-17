@@ -11,6 +11,7 @@ import com.ptut.expense.domain.play.PlayTip
 import com.ptut.expense.domain.play.SetPlayChoicesUseCase
 import com.ptut.expense.domain.play.SetStampsOffUseCase
 import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
 import com.ptut.expense.domain.settings.PlayChoices
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.PlaySettingsCopy
@@ -100,7 +101,8 @@ class PlaySettingsViewModel(
     }
 
     /** Every tip shows again, and tips come back on if they were skipped. */
-    fun showTipsAgain() = setChoices { it.copy(tips = true, seenTips = emptySet()) }
+    /** The first find's card is not a tip, so it stays put away (#145). */
+    fun showTipsAgain() = setChoices { it.copy(tips = true, seenTips = it.seenTips.filterTo(HashSet()) { tip -> tip == FIRST_FIND_SEEN }) }
 
     private fun offered(part: PlayPart): Boolean = playOn.offered(part)
 

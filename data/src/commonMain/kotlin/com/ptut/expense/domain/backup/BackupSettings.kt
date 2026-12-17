@@ -3,6 +3,7 @@ package com.ptut.expense.domain.backup
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.settings.AppChoices
+import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
 import com.ptut.expense.domain.settings.PlayChoices
 import com.ptut.expense.domain.settings.RetentionChoices
 import com.ptut.expense.domain.slip.SlipOwner
@@ -118,7 +119,8 @@ fun AppChoices.restoredFrom(file: BackupSettings, knownCategories: Set<String>):
             shareAmounts = file.play.shareAmounts,
             weeklyReminder = file.play.weeklyReminder,
             tips = file.play.tips,
-            seenTips = file.play.seenTips.toSet(),
+            // #145: restored rows were not found by this phone, so they get no "We found" card.
+            seenTips = file.play.seenTips.toSet() + FIRST_FIND_SEEN,
             welcomedOn = file.play.welcomedOn,
         ),
     )

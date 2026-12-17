@@ -58,6 +58,7 @@ import com.ptut.expense.locale.EnglishCopy
 import com.ptut.expense.locale.NoteTone
 import com.ptut.expense.locale.ThaiCopy
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -165,6 +166,96 @@ class HomeViewModelTest : ViewModelTest() {
         viewModel.uiState.test {
             skipItems(1)
             assertTrue((awaitItem() as HomeUiState.Success).playMotion)
+        }
+    }
+
+    @Test
+    fun theFirstWeekShowsWhatTheImportFoundUntilGotIt() = runTest {
+        val due = MutableStateFlow(true)
+        val viewModel = viewModel(
+            transactions = listOf(caughtSlip("a"), caughtSlip("b")),
+            firstFind = due,
+            firstFindDone = { due.value = false },
+        )
+
+        viewModel.uiState.test {
+            skipItems(1)
+            val find = assertNotNull((awaitItem() as HomeUiState.Success).firstFind)
+            assertEquals("We found 2 slips", find.title)
+            assertEquals("฿310 this month, filed for you. No typing.", find.line)
+
+            viewModel.firstFindSeen()
+            assertNull((awaitItem() as HomeUiState.Success).firstFind)
+        }
+    }
+
+    @Test
+    fun theFirstFindWaitsForTheScanToRest() = runTest {
+        val viewModel = viewModel(transactions = listOf(caughtSlip("a")), scanning = flowOf(true), firstFind = flowOf(true))
+
+        viewModel.uiState.test {
+            skipItems(1)
+            assertNull((awaitItem() as HomeUiState.Success).firstFind)
+        }
+    }
+
+    @Test
+    fun theFirstSlipEverGetsTheCheerOnceInsteadOfThePlainToast() = runTest {
+        val toasts = ToastMessages()
+        lateinit var ledger: FakeLedger
+        val viewModel = viewModel(transactions = emptyList(), toasts = toasts, firstFind = flowOf(true), onLedger = { ledger = it })
+
+        viewModel.uiState.test {
+            skipItems(2)
+            ledger.file(caughtSlip("first").copy(ruleId = "lawson"))
+            awaitCaught()
+            ledger.file(caughtSlip("second").copy(ruleId = "lawson"))
+            cancelAndIgnoreRemainingEvents()
+        }
+        toasts.messages.test {
+            val first = awaitItem()
+            assertEquals("Your first slip is in · ฿155 in Food & drink", first.text)
+            assertEquals(ToastTone.Milestone, first.tone)
+            assertEquals("Caught a K PLUS slip · ฿155 in Food & drink", awaitItem().text)
+            expectNoEvents()
+        }
+    }
+
+    @Test
+    fun aFirstScanWithNoShopRulesCountsWhatWaitsInToCheck() = runTest {
+        val viewModel = viewModel(
+            transactions = emptyList(),
+            queued = listOf(slip("q1", "Lawson", ReviewReason.NewMerchant), slip("q2", "7-Eleven", ReviewReason.NewMerchant)),
+            firstFind = flowOf(true),
+        )
+
+        viewModel.uiState.test {
+            skipItems(1)
+            val state = awaitItem() as HomeUiState.Success
+            val find = assertNotNull(state.firstFind)
+            assertEquals("We found 2 slips", find.title)
+            assertNull(find.line)
+            assertEquals("2 need one quick check per shop. After that, slips from that shop file themselves.", find.toCheck)
+            // The card leads to To check, so the plain slips card stays away.
+            assertNull(state.nextStep)
+        }
+    }
+
+    @Test
+    fun aSlipConfirmedOnCheckSlipGetsNoFirstSlipCheer() = runTest {
+        val toasts = ToastMessages()
+        lateinit var ledger: FakeLedger
+        val viewModel = viewModel(transactions = emptyList(), toasts = toasts, firstFind = flowOf(true), onLedger = { ledger = it })
+
+        viewModel.uiState.test {
+            skipItems(2)
+            ledger.file(caughtSlip("checked"))
+            awaitCaught()
+            cancelAndIgnoreRemainingEvents()
+        }
+        toasts.messages.test {
+            assertEquals("Caught a K PLUS slip · ฿155 in Food & drink", awaitItem().text)
+            expectNoEvents()
         }
     }
 
@@ -1176,6 +1267,8 @@ class HomeViewModelTest : ViewModelTest() {
         folders: List<WatchedFolder> = emptyList(),
         offersFolders: Boolean = true,
         usage: UsageLog = UsageLog.None,
+        firstFind: Flow<Boolean> = flowOf(false),
+        firstFindDone: () -> Unit = {},
         onLedger: (FakeLedger) -> Unit = {},
     ) = FakeLedger(transactions, sinceLastImportMillis, queued, all = transactions + saved, runs = runs).let { ledger ->
         onLedger(ledger)
@@ -1217,6 +1310,8 @@ class HomeViewModelTest : ViewModelTest() {
             deposits = play?.book?.deposits ?: flowOf(emptyList()),
             goals = play?.book?.goals ?: flowOf(emptyList()),
             usage = usage,
+            firstFind = firstFind,
+            firstFindDone = firstFindDone,
         )
     }
 

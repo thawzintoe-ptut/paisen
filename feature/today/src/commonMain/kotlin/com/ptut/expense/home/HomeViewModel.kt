@@ -16,6 +16,7 @@ import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.UsualDay
 import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.colorName
@@ -197,13 +198,16 @@ sealed interface HomeUiState {
         val caught: Boolean = false,
         /** #103: the stamp press and the rolling total; false with Play off, and the number just changes. */
         val playMotion: Boolean = false,
+        /** #145: "We found 42 slips" once the first import has filed some, until Got it. */
+        val firstFind: FirstFindUiModel? = null,
     ) : HomeUiState {
         /** Only this one is drawn; [review], [jar] and [play] stay as facts for whatever else reads them. */
         val nextStep: NextStepUiModel? = when {
             // #111: an import problem has its own banner above, and it replaces every next step.
             importStatus !is ImportStatusUiModel.Fresh -> null
 
-            review != null -> NextStepUiModel.Slips(review)
+            // The first find's card already leads to To check.
+            review != null && firstFind?.toCheck == null -> NextStepUiModel.Slips(review)
 
             // The jar wins only on a day it has a nudge, so a goal does not hide play for good.
             jar?.nudge != null -> NextStepUiModel.Jar(jar)
@@ -221,6 +225,12 @@ sealed interface HomeUiState {
 
 /** [slipId] is set when one slip waits: the row opens it straight away, not the list. */
 data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null)
+
+/**
+ * #145: what the first import found. [line] is null while this month holds no spending; [toCheck]
+ * is null with nothing in To check, and set, the card is the way into it.
+ */
+data class FirstFindUiModel(val title: String, val line: String?, val toCheck: String? = null)
 
 /** The period's income and its signed net; [netBelowZero] is the one case that is money out. */
 data class IncomeLineUiModel(val income: String, val net: String, val netBelowZero: Boolean)
@@ -292,6 +302,9 @@ class HomeViewModel(
     private val haptics: Haptics? = null,
     /** M02: where Not today is kept. None where nothing binds it. */
     private val skipJarDay: SkipJarDayUseCase? = null,
+    /** #145: whether the first find's card and cheer are still due. Off where nothing binds it. */
+    private val firstFind: Flow<Boolean> = flowOf(false),
+    private val firstFindDone: () -> Unit = {},
 ) : ViewModel() {
 
     /**
@@ -328,6 +341,12 @@ class HomeViewModel(
     /** #103: the newest slip an importer filed for today after the screen first read the day, until its toast goes. */
     private val caughtId = MutableStateFlow<String?>(null)
 
+    /** #145: whether the ledger held an imported slip at the last read; null until it answers. */
+    private var hadSlips: Boolean? = null
+
+    /** #145: the slip that got the first-slip cheer, so the plain caught toast skips it. */
+    private var cheeredId: String? = null
+
     init {
         usage.log(UsageEvent.TodayOpened)
         watchDeposits(deposits, goals)
@@ -338,10 +357,42 @@ class HomeViewModel(
                 val rows = (snapshot as? LedgerSnapshot.Rows)?.transactions ?: return@collect
                 val seen = known
                 known = rows.mapTo(HashSet()) { it.id }
-                if (seen != null) rows.firstOrNull { it.id !in seen && it.source.isAutomatic }?.let { caught(it, categoryUpdates.first(), subCategoryUpdates.first()) }
+                if (seen != null) {
+                    rows.firstOrNull { it.id !in seen && it.source.isAutomatic }
+                        // The first slip ever is the cheer's, which the watcher below raises.
+                        ?.takeUnless { it.id == cheeredId || (hadSlips == false && it.filedByImporter && firstFind.first()) }
+                        ?.let { caught(it, categoryUpdates.first(), subCategoryUpdates.first()) }
+                }
+            }
+        }
+        viewModelScope.launch {
+            observeTransactions(LedgerSpan.All).collect { snapshot ->
+                val rows = (snapshot as? LedgerSnapshot.Rows)?.transactions ?: return@collect
+                val slip = rows.firstOrNull { it.filedByImporter }
+                if (hadSlips == false && slip != null && firstFind.first()) {
+                    cheeredId = slip.id
+                    firstCaught(slip, categoryUpdates.first(), subCategoryUpdates.first())
+                }
+                hadSlips = slip != null
             }
         }
     }
+
+    /** #145: the first slip the importer files by itself gets a milestone, like the first entry by hand. */
+    private suspend fun firstCaught(row: Transaction, categories: List<Category>, subCategories: List<SubCategory>) {
+        if (row.occurredAtEpochMillis.dateIn(HomeTime) == clock.now().toLocalDateTime(HomeTime).date) caughtId.value = row.id
+        val category = row.metaParts(categories, subCategories = subCategories).category
+        toasts?.show(
+            ToastMessage(
+                text = AppText.copy.home.firstCaught(row.amount.formatCompact(), category),
+                tone = ToastTone.Milestone,
+                onGone = { caughtId.compareAndSet(row.id, null) },
+            ),
+        )
+    }
+
+    /** #145: Got it on the first find's card. */
+    fun firstFindSeen() = firstFindDone()
 
     private suspend fun caught(row: Transaction, categories: List<Category>, subCategories: List<SubCategory>) {
         caughtId.value = row.id
@@ -409,9 +460,9 @@ class HomeViewModel(
                 observeWatchedFolders(),
                 moodByTimeOfDay,
                 combine(weeklyCheckIn, weeklyTarget, weeklyNote, observeTodayPlay?.invoke() ?: flowOf(TodayPlay.Off), ::Weekly),
-                combine(clockTicks, caughtId, playMotion) { _, caught, motion -> caught to motion },
-            ) { (scanning, left), folders, mood, weekly, (caught, motion) ->
-                Extras(scanning, folders, mood, weekly.on, weekly.target, weekly.note, weekly.play, caught, motion, left)
+                combine(clockTicks, caughtId, playMotion, firstFind) { _, caught, motion, find -> Triple(caught, motion, find) },
+            ) { (scanning, left), folders, mood, weekly, (caught, motion, find) ->
+                Extras(scanning, folders, mood, weekly.on, weekly.target, weekly.note, weekly.play, caught, motion, left, find)
             },
             // ShopNames too: naming a shop read as noise retitles its rows here without a restart.
             combine(observeTransactions(LedgerSpan.All), combine(categoryUpdates, subCategoryUpdates, ShopNames.names) { c, s, _ -> c to s }, ::Pair),
@@ -466,6 +517,8 @@ class HomeViewModel(
                 firstWeekTop = home.byCategory.firstOrNull()?.takeIf { extras.play.firstWeek }?.let { AppText.copy.play.extras.firstWeekTop(it.category.name, it.total.formatCompact()) },
                 caught = extras.caughtId != null && transactions.any { it.id == extras.caughtId },
                 playMotion = extras.playMotion,
+                // Shown once the scan rests, so the count is the import's, not a number still climbing.
+                firstFind = if (extras.firstFind && !extras.scanning) ledger.firstFind(queued.size, home.monthPace) else null,
                 topCategories = home.byCategory
                     .take(TOP_CATEGORIES)
                     .map { TopCategoryUiModel(name = it.category.name, icon = it.category.icon, amount = it.total.formatCompact()) },
@@ -532,7 +585,24 @@ private data class Extras(
     val caughtId: String?,
     val playMotion: Boolean,
     val slipsLeft: Int = 0,
+    val firstFind: Boolean = false,
 )
+
+/** #145: a fresh install has no shop rules, so the first scan sends most slips to To check; they count as found. */
+private fun LedgerSnapshot.firstFind(toCheck: Int, month: MonthPace?): FirstFindUiModel? {
+    val filed = (this as? LedgerSnapshot.Rows)?.transactions?.count { it.source.isAutomatic } ?: 0
+    if (filed + toCheck == 0) return null
+    val text = AppText.copy.home
+    return FirstFindUiModel(
+        title = text.foundTitle(filed + toCheck),
+        line = month?.spent?.takeIf { it > Satang.Zero }?.let { text.foundLine(it.formatCompact()) },
+        toCheck = toCheck.takeIf { it > 0 }?.let(text.foundToCheck),
+    )
+}
+
+/** Filed by a shop rule with no tap, unlike a slip confirmed on Check slip, which carries no rule. */
+private val Transaction.filedByImporter: Boolean
+    get() = source == TransactionSource.Scan && ruleId != null
 
 private fun List<DaySpend>.asWeekBars(today: LocalDate): WeekBarsUiModel {
     val biggest = maxOf { it.spent }

@@ -39,16 +39,19 @@ class Onboarding(private val flag: OnboardingFlag) {
 
     val isFinished: StateFlow<Boolean> = finished.asStateFlow()
 
-    /** Set by a first run that ended with an empty ledger, and read once by the shell that opens after it. */
+    /** Set by a first run that ended with an empty ledger and no slips coming, and read once by the shell that opens after it. */
     private var firstEntryDue = false
 
     /** True once after such a first run: the shell opens the add sheet, so the first entry is one step away. */
     fun takeFirstEntryDue(): Boolean = firstEntryDue.also { firstEntryDue = false }
 
-    /** [restored] is a first run that ended by bringing a backup in, which has its rows already. */
-    fun finish(restored: Boolean = false) {
+    /**
+     * [restored] is a first run that ended by bringing a backup in, which has its rows already.
+     * [slipsAllowed] is one that gave photo access: its slips are being read, so Today shows them (#145).
+     */
+    fun finish(restored: Boolean = false, slipsAllowed: Boolean = false) {
         if (finished.value) return
-        firstEntryDue = !restored
+        firstEntryDue = !restored && !slipsAllowed
         // Written before it is announced. If the process dies between the two the reader answers
         // first run once more, which is the harmless way round — landing on a Today they never
         // agreed to is not.
