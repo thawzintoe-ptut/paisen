@@ -65,7 +65,7 @@ class OnboardingViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `allowing photos ends first run on Today, and skipping them opens the add sheet`() = runTest {
+    fun `allowing photos ends first run on Today and skipping them opens the add sheet`() = runTest {
         val allowed = viewModel()
         allowed.requestPhotoAccess()
         runCurrent()
