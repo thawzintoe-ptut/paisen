@@ -4,6 +4,7 @@ import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.settings.PlayChoices
+import com.ptut.expense.domain.settings.THAI_SLIPS_SEEN
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -81,4 +82,17 @@ class FirstFindUseCase(
         val welcomed = welcomedOn?.let(LocalDate::parse) ?: return false
         return FIRST_FIND_SEEN !in seenTips && today < welcomed.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY)
     }
+}
+
+/** #143: Not now on the Thai slips card, kept per import run, so a later run of Thai slips asks again. */
+class ThaiSlipsNoticeUseCase(private val choices: ObserveAppChoicesUseCase, private val settings: AppSettings) {
+    /** The run whose card was put away, or null. */
+    fun dismissedRun(): Flow<String?> =
+        choices().map { it.play.seenTips.firstOrNull { tip -> tip.startsWith(THAI_SLIPS_SEEN) }?.removePrefix(THAI_SLIPS_SEEN) }.distinctUntilChanged()
+
+    fun dismiss(runId: String) = settings.setPlay(
+        settings.choices.value.play.let { play ->
+            play.copy(seenTips = play.seenTips.filterNot { it.startsWith(THAI_SLIPS_SEEN) }.toSet() + (THAI_SLIPS_SEEN + runId))
+        },
+    )
 }

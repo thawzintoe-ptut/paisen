@@ -13,6 +13,7 @@ import com.ptut.expense.domain.play.SetStampsOffUseCase
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
 import com.ptut.expense.domain.settings.PlayChoices
+import com.ptut.expense.domain.settings.THAI_SLIPS_SEEN
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.PlaySettingsCopy
 import com.ptut.expense.ui.ToastMessage
@@ -101,8 +102,10 @@ class PlaySettingsViewModel(
     }
 
     /** Every tip shows again, and tips come back on if they were skipped. */
-    /** The first find's card is not a tip, so it stays put away (#145). */
-    fun showTipsAgain() = setChoices { it.copy(tips = true, seenTips = it.seenTips.filterTo(HashSet()) { tip -> tip == FIRST_FIND_SEEN }) }
+    /** The first find's card and the Thai slips card are not tips, so they stay put away (#145, #143). */
+    fun showTipsAgain() = setChoices {
+        it.copy(tips = true, seenTips = it.seenTips.filterTo(HashSet()) { tip -> tip == FIRST_FIND_SEEN || tip.startsWith(THAI_SLIPS_SEEN) })
+    }
 
     private fun offered(part: PlayPart): Boolean = playOn.offered(part)
 

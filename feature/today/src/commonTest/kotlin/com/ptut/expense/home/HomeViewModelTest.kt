@@ -273,6 +273,24 @@ class HomeViewModelTest : ViewModelTest() {
         }
     }
 
+    @Test
+    fun notNowPutsTheThaiCardAwayForThatRunOnly() = runTest {
+        val thai = ImportRun("r1", 0L, 1L, ImportOutcome.Success, slipsFound = 3, failureReason = null, thaiSlips = 3)
+        val dismissed = MutableStateFlow<String?>(null)
+        val viewModel = viewModel(transactions = emptyList(), slipRun = thai, thaiDismissed = dismissed, dismissThai = { dismissed.value = it })
+
+        viewModel.uiState.test {
+            skipItems(1)
+            assertTrue((awaitItem() as HomeUiState.Success).slipsInThai)
+            viewModel.thaiSlipsNotNow()
+            assertFalse((awaitItem() as HomeUiState.Success).slipsInThai)
+        }
+        viewModel(transactions = emptyList(), slipRun = thai.copy(id = "r2"), thaiDismissed = flowOf("r1")).uiState.test {
+            skipItems(1)
+            assertTrue((awaitItem() as HomeUiState.Success).slipsInThai, "a later run of Thai slips asks again")
+        }
+    }
+
     /** The new row lands a beat before its tick: the rows and the caught slip are two facts. */
     private suspend fun ReceiveTurbine<HomeUiState>.awaitCaught(): HomeUiState.Success {
         while (true) {
@@ -1284,6 +1302,8 @@ class HomeViewModelTest : ViewModelTest() {
         firstFind: Flow<Boolean> = flowOf(false),
         firstFindDone: () -> Unit = {},
         slipRun: ImportRun? = null,
+        thaiDismissed: Flow<String?> = flowOf(null),
+        dismissThai: (String) -> Unit = {},
         onLedger: (FakeLedger) -> Unit = {},
     ) = FakeLedger(transactions, sinceLastImportMillis, queued, all = transactions + saved, runs = runs, slipRun = slipRun).let { ledger ->
         onLedger(ledger)
@@ -1327,6 +1347,8 @@ class HomeViewModelTest : ViewModelTest() {
             usage = usage,
             firstFind = firstFind,
             firstFindDone = firstFindDone,
+            thaiSlipsDismissed = thaiDismissed,
+            dismissThaiSlips = dismissThai,
         )
     }
 

@@ -45,11 +45,15 @@ import okio.ByteString.Companion.toByteString
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /** Enough for one run's pictures to wait for a slow listener. */
 private const val LANDINGS_BUFFER = 64
+
+/** #143: how long a run that met no slip stays in the journal. */
+private val EMPTY_RUN_KEEP = 30.days
 
 /** What one run did. Every count is a different story the banner and Activity can tell. */
 data class ImportSummary(
@@ -58,7 +62,10 @@ data class ImportSummary(
     val filed: Int,
     val queued: Int,
     val alreadySeen: Int,
-    /** Images that read as no slip at all, and were skipped. An unread slip is in [queued] (#113). */
+    /**
+     * Images that read as no slip at all, and were skipped. An unread slip is in [queued] (#113).
+     * Includes [thaiSlips], so adding the two counts a Thai slip twice.
+     */
     val unreadable: Int,
     /** #143: of [unreadable], the K PLUS slips saved in Thai. */
     val thaiSlips: Int = 0,
@@ -68,7 +75,7 @@ data class ImportSummary(
  * Where one picture went on a run (#219), so a slip shared in by hand can say so. [NotReadYet]: the
  * reader failed and the picture waits for the next run. [Gone]: the picture went before it was read.
  */
-enum class SlipPlace { Filed, ToCheck, AlreadyRecorded, NotASlip, NotReadYet, Gone }
+enum class SlipPlace { Filed, ToCheck, AlreadyRecorded, NotASlip, NotReadYet, Gone, ThaiSlip }
 
 data class SlipLanding(
     val candidateId: String,
@@ -277,6 +284,8 @@ class SlipImporter(
     suspend fun sweep() {
         val cutoff = now() - retention().inWholeMilliseconds
         store.expireEvidenceOlderThan(cutoff).forEach { source.delete(it) }
+        // The journal is a log: a month of empty runs is enough to read back, and a failed prune costs nothing.
+        runSuspendCatching { store.pruneEmptyRuns(now() - EMPTY_RUN_KEEP.inWholeMilliseconds) }
     }
 
     private suspend fun importOne(candidate: SlipCandidate, rules: List<MerchantRule>): Outcome {
@@ -319,9 +328,10 @@ class SlipImporter(
             } else {
                 // Not a slip, so the picture has no job left: a shared copy would otherwise be read every run.
                 source.delete(candidate.id)
-                land(candidate, SlipPlace.NotASlip)
-                // #143: still dropped, but counted, so Today can say why nothing was filed.
-                if (SlipParser.readsAsThaiSlip(lines)) Outcome.ThaiSlip else Outcome.Unreadable
+                // #143: still dropped, but counted and named, so Today and a share can say why nothing was filed.
+                val thai = SlipParser.readsAsThaiSlip(lines)
+                land(candidate, if (thai) SlipPlace.ThaiSlip else SlipPlace.NotASlip)
+                if (thai) Outcome.ThaiSlip else Outcome.Unreadable
             }
         }
     }

@@ -6,6 +6,7 @@ import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.play.ObserveSealedMonthsUseCase
 import com.ptut.expense.domain.play.PlayBook
 import com.ptut.expense.domain.play.PlayPart
+import com.ptut.expense.domain.play.ThaiSlipsNoticeUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.home.HomeViewModel
 import com.ptut.expense.home.WeeklyNoteSettings
@@ -62,6 +63,8 @@ val todayModule: Module = module {
             skipJarDay = get(),
             firstFind = get<FirstFindUseCase>()(),
             firstFindDone = get<FirstFindUseCase>()::done,
+            thaiSlipsDismissed = get<ThaiSlipsNoticeUseCase>().dismissedRun(),
+            dismissThaiSlips = get<ThaiSlipsNoticeUseCase>()::dismiss,
         )
     }
     // #220: Reports passes the slice it opened; Home's History passes nothing and gets the whole table.

@@ -450,6 +450,8 @@ private class FakeImportRunDao(private val lastSuccessfulFinishedAt: Long?) : Im
     override fun observeLastWithSlips(successOutcome: String): Flow<ImportRunEntity?> =
         MutableStateFlow(runs.filter { it.outcome == successOutcome && (it.filed > 0 || it.queued > 0 || it.thaiSlips > 0) }.maxByOrNull { it.finishedAtEpochMillis ?: 0L })
 
+    override suspend fun pruneEmptyRuns(successOutcome: String, beforeEpochMillis: Long): Int = 0
+
     override suspend fun start(row: ImportRunEntity) {
         runs += row
     }

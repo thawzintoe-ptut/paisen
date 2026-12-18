@@ -307,6 +307,9 @@ class HomeViewModel(
     /** #145: whether the first find's card and cheer are still due. Off where nothing binds it. */
     private val firstFind: Flow<Boolean> = flowOf(false),
     private val firstFindDone: () -> Unit = {},
+    /** #143: the import run whose Thai slips card got Not now. None where nothing binds it. */
+    thaiSlipsDismissed: Flow<String?> = flowOf(null),
+    private val dismissThaiSlips: (runId: String) -> Unit = {},
 ) : ViewModel() {
 
     /**
@@ -396,6 +399,13 @@ class HomeViewModel(
     /** #145: Got it on the first find's card. */
     fun firstFindSeen() = firstFindDone()
 
+    private val lastSlipRun = observeImportRuns.lastWithSlips()
+
+    /** #143: Not now on the Thai slips card; a later run of Thai slips shows it again. */
+    fun thaiSlipsNotNow() {
+        lastSlipRun.value?.id?.let(dismissThaiSlips)
+    }
+
     private suspend fun caught(row: Transaction, categories: List<Category>, subCategories: List<SubCategory>) {
         caughtId.value = row.id
         val text = AppText.copy.home
@@ -455,7 +465,12 @@ class HomeViewModel(
     val uiState: StateFlow<HomeUiState> =
         combine(
             observeTransactions(LedgerSpan.Today),
-            combine(observeLastImport(), observeImportRuns(), observeImportRuns.lastWithSlips(), ::Triple),
+            combine(
+                observeLastImport(),
+                observeImportRuns(),
+                combine(observeImportRuns.lastWithSlips(), thaiSlipsDismissed) { run, dismissed -> run?.takeUnless { it.id == dismissed } },
+                ::Triple,
+            ),
             observeQueuedSlips(),
             combine(
                 combine(observeScanning(), observeScanning.left(), ::Pair),

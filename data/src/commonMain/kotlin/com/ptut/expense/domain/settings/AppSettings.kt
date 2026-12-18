@@ -77,6 +77,9 @@ data class PlayChoices(
 /** #145: kept in [PlayChoices.seenTips] once the first find's card is put away, or a restore brought rows in. */
 const val FIRST_FIND_SEEN: String = "first_find"
 
+/** #143: kept in [PlayChoices.seenTips] as this prefix plus the import run whose Thai card got Not now. */
+const val THAI_SLIPS_SEEN: String = "thai_slips:"
+
 /**
  * Where [AppChoices] survives a process death. `SharedPreferences` on Android,
  * `NSUserDefaults` on iOS — the whole record either way, so a half-written pair is not a state.

@@ -78,6 +78,7 @@ data class HomeCopy(
     /** #143: the last import met only K PLUS slips saved in Thai. */
     val thaiTitle: String = "Your K PLUS slips are in Thai",
     val thaiText: String = "Switch the slip language to English in K PLUS once, then new slips are read.",
+    val thaiNotNow: String = "Not now",
     val firstCaught: (amount: String, category: String?) -> String = { amount, category ->
         "Your first slip is in · $amount" + (category?.let { " in $it" } ?: "")
     },
@@ -157,6 +158,7 @@ val BurmeseHome = HomeCopy(
     foundToCheck = { count -> "${count.inMyanmarDigits()} ခုကို ဆိုင်တစ်ဆိုင် တစ်ခါ စစ်ပေးပါ။ နောက်ပိုင်း အဲဒီဆိုင်က စလစ်တွေ သူ့ဘာသာ ထည့်ပါလိမ့်မယ်။" },
     foundCheck = "စစ်မယ်",
     thaiTitle = "K PLUS စလစ်တွေက ထိုင်းလို ဖြစ်နေတယ်",
+    thaiNotNow = "နောက်မှ",
     thaiText = "K PLUS ထဲမှာ စလစ်ဘာသာစကားကို English ကို တစ်ခါ ပြောင်းပေးပါ။ အဲဒီနောက် စလစ်အသစ်တွေကို ဖတ်ပါလိမ့်မယ်။",
     firstCaught = { amount, category -> "ပထမဆုံး စလစ် ရပြီ · $amount" + (category?.let { " · $it" } ?: "") },
 )
@@ -227,6 +229,7 @@ val ThaiHome = HomeCopy(
     foundToCheck = { count -> "อีก $count สลิปต้องตรวจครั้งเดียวต่อร้าน หลังจากนั้นสลิปจากร้านนั้นจะบันทึกเอง" },
     foundCheck = "ตรวจเลย",
     thaiTitle = "สลิป K PLUS ของคุณเป็นภาษาไทย",
+    thaiNotNow = "ไว้ทีหลัง",
     thaiText = "เปลี่ยนภาษาสลิปใน K PLUS เป็น English ครั้งเดียว แล้วสลิปใหม่จะอ่านได้",
     firstCaught = { amount, category -> "ได้สลิปแรกแล้ว · $amount" + (category?.let { " ใน $it" } ?: "") },
 )

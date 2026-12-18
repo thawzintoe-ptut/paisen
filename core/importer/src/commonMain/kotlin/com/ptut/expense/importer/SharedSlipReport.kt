@@ -77,6 +77,9 @@ private fun SlipLanding.sharedMessage(clock: Clock): ToastMessage {
         SlipPlace.NotASlip -> return ToastMessage(text.shareNotASlip, ToastTone.Error)
 
         SlipPlace.Gone -> return ToastMessage(text.shareGone, ToastTone.Error)
+
+        // #143: say what would make it readable, not that there is no slip.
+        SlipPlace.ThaiSlip -> return ToastMessage(text.shareThaiSlip, ToastTone.Error)
     }
     return ToastMessage(text.shareLanded(where))
 }

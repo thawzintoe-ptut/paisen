@@ -4,6 +4,8 @@ import androidx.room.Room
 import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.data.local.entity.SubCategoryEntity
 import com.ptut.expense.data.local.openPtutDatabase
+import com.ptut.expense.domain.ImportOutcome
+import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.shared.Rate
@@ -11,6 +13,7 @@ import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.FiledSlip
 import com.ptut.expense.domain.slip.QueuedSlipEntry
 import com.ptut.expense.domain.slip.SlipRead
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -87,6 +90,21 @@ class RoomImportStoreTest {
 
         assertEquals(Rate(138, 5), store.rateFor("MMK"))
         assertNull(store.rateFor("USD"))
+    }
+
+    @Test
+    fun pruningDropsOldEmptyRunsButKeepsRunsWithSlipsAndTheNewestSuccess() = withStore { store, database ->
+        fun run(id: String, finished: Long, filed: Int = 0, thai: Int = 0) =
+            ImportRun(id, finished - 1, finished, ImportOutcome.Success, slipsFound = filed + thai, failureReason = null, filed = filed, thaiSlips = thai)
+        listOf(run("old-empty", 100), run("old-thai", 200, thai = 2), run("old-filed", 300, filed = 1), run("newest-empty", 400)).forEach {
+            store.startRun(it)
+            store.finishRun(it)
+        }
+
+        store.pruneEmptyRuns(beforeEpochMillis = 1_000)
+
+        val left = database.importRunDao().observeRecent(10).first().map { it.id }.toSet()
+        assertEquals(setOf("old-thai", "old-filed", "newest-empty"), left)
     }
 
     private fun withStore(test: suspend (RoomImportStore, PtutDatabase) -> Unit): TestResult = runTest {

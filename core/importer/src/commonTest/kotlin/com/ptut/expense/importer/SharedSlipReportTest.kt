@@ -38,6 +38,14 @@ class SharedSlipReportTest {
         assertToasts(importer, inboxId = INBOX_ID, received, ToastMessage(text.shareGone, ToastTone.Error))
     }
 
+    @Test
+    fun `a K PLUS slip saved in Thai says to switch the slip language`() = runTest {
+        val source = FakeSlipSource().apply { add(INBOX_ID, "uaoxlaiau\n016231184545BPM04321\n50.00", capturedAtEpochMillis = 1_755_000_000_000) }
+        val importer = SlipImporter(source, FakeSlipTextReader(), InMemoryImportStore(), work = EmptyCoroutineContext)
+
+        assertToasts(importer, inboxId = INBOX_ID, received, ToastMessage(text.shareThaiSlip, ToastTone.Error))
+    }
+
     /** With no id to wait for, the first line already says where to look. */
     @Test
     fun `a picture that cannot be told apart says where the slip will show`() = runTest {

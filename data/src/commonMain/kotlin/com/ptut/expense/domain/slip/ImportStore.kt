@@ -157,4 +157,10 @@ interface ImportStore {
      * known spend that lost its evidence still belongs on the review queue.
      */
     suspend fun expireEvidenceOlderThan(cutoffEpochMillis: Long): List<String>
+
+    /**
+     * #143: drops finished runs before [beforeEpochMillis] that met no slip, keeping the newest
+     * success so freshness still has its answer. The default keeps everything, for test doubles.
+     */
+    suspend fun pruneEmptyRuns(beforeEpochMillis: Long) = Unit
 }

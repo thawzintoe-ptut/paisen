@@ -137,6 +137,8 @@ fun HomeView(
     onSkipJarDay: (goalId: String) -> Unit = {},
     /** #145: Got it on the first find's card. */
     onFirstFindSeen: () -> Unit = {},
+    /** #143: Not now on the Thai slips card. */
+    onThaiSlipsNotNow: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** Just-in-time tips above the run card and the day's question; null when none is due. */
     runTip: (@Composable () -> Unit)? = null,
@@ -171,6 +173,7 @@ fun HomeView(
                     onPutIn = onPutIn,
                     onSkipJarDay = onSkipJarDay,
                     onFirstFindSeen = onFirstFindSeen,
+                    onThaiSlipsNotNow = onThaiSlipsNotNow,
                     runTip = runTip,
                     questionTip = questionTip,
                     onDeleteRow = onDeleteRow,
@@ -203,6 +206,7 @@ private fun LoadedHome(
     onPutIn: (goalId: String) -> Unit,
     onSkipJarDay: (goalId: String) -> Unit,
     onFirstFindSeen: () -> Unit,
+    onThaiSlipsNotNow: () -> Unit,
     runTip: (@Composable () -> Unit)?,
     questionTip: (@Composable () -> Unit)?,
     onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
@@ -271,7 +275,10 @@ private fun LoadedHome(
                 state.coach?.let { coach ->
                     CoachRow(coach, onOpen = { onOpenCoach(coach) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.xs))
                 }
-                if (empty) {
+                // #143: on an empty day the reason nothing was read takes the quiet day's place.
+                if (empty && state.slipsInThai) {
+                    ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md))
+                } else if (empty) {
                     SkyEmptyState(
                         headline = text.quietDay,
                         body = text.emptyBody,
@@ -296,8 +303,8 @@ private fun LoadedHome(
             }
         }
 
-        if (state.slipsInThai) {
-            item { ThaiSlipsCard(Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) }
+        if (state.slipsInThai && !empty) {
+            item { ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) }
         }
 
         state.firstFind?.let { find ->
@@ -434,7 +441,7 @@ private fun LoadedHome(
 
 /** #143: why nothing was filed, and the one K PLUS setting that fixes it, drawn as onboarding draws it. */
 @Composable
-private fun ThaiSlipsCard(modifier: Modifier = Modifier) {
+private fun ThaiSlipsCard(onNotNow: () -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.home
     val kplus = LocalCopy.current.onboarding
     Column(
@@ -452,6 +459,7 @@ private fun ThaiSlipsCard(modifier: Modifier = Modifier) {
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
+        SkyTextAction(label = text.thaiNotNow, onClick = onNotNow, enabled = true)
     }
 }
 

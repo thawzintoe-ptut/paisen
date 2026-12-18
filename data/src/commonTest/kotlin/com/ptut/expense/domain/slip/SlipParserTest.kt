@@ -661,6 +661,16 @@ class SlipParserTest {
     }
 
     @Test
+    fun aThaiSlipIsKnownWhenTheReaderPutsLabelNoiseOnTheIdsLine() {
+        assertTrue(SlipParser.readsAsThaiSlip(listOf("uaoxlaiau", "ıaviniums: 016231184545BPM04321", "50.00")))
+    }
+
+    @Test
+    fun anEnglishSlipThatLostItsLabelsToGlareIsNotAThaiSlip() {
+        assertFalse(SlipParser.readsAsThaiSlip(listOf("016231184545BPM04321", "50.00 Baht")))
+    }
+
+    @Test
     fun anEnglishSlipAndAChatAreNotThaiSlips() {
         assertFalse(SlipParser.readsAsThaiSlip(listOf("Payment Completed", "Transaction ID:", "016231184545BPM04321", "Amount:", "50.00 Baht")))
         assertFalse(SlipParser.readsAsThaiSlip(listOf("จำนวน 3 คน", "see you at 6")))

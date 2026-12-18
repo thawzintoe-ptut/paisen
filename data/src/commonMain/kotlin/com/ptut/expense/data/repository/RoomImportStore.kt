@@ -131,6 +131,10 @@ class RoomImportStore(
 
     override suspend fun finishRun(run: ImportRun) = importRunDao.finish(run.toEntity())
 
+    override suspend fun pruneEmptyRuns(beforeEpochMillis: Long) {
+        importRunDao.pruneEmptyRuns(ImportRunEntity.OUTCOME_SUCCESS, beforeEpochMillis)
+    }
+
     /** Read before the update: after it, nothing is left older than the cutoff to find. */
     override suspend fun expireEvidenceOlderThan(cutoffEpochMillis: Long): List<String> {
         val ids = queuedSlipDao.idsWithEvidenceOlderThan(cutoffEpochMillis)

@@ -49,6 +49,21 @@ interface ImportRunDao {
      * row behind, and an unfinished row is evidence; writing only on success would leave nothing
      * at all and the UI would read the last good run as still current.
      */
+    /** #143: an empty run every fifteen minutes is a log, not a record; the newest success stays for freshness. */
+    @Query(
+        """
+        DELETE FROM import_run
+        WHERE outcome = :successOutcome AND finishedAtEpochMillis < :beforeEpochMillis
+        AND filed = 0 AND queued = 0 AND thaiSlips = 0
+        AND id != (
+            SELECT id FROM import_run
+            WHERE outcome = :successOutcome AND finishedAtEpochMillis IS NOT NULL
+            ORDER BY finishedAtEpochMillis DESC LIMIT 1
+        )
+        """,
+    )
+    suspend fun pruneEmptyRuns(successOutcome: String, beforeEpochMillis: Long): Int
+
     @Insert
     suspend fun start(row: ImportRunEntity)
 
