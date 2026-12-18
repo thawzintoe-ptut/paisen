@@ -30,6 +30,7 @@ internal val graphStarted: Unit by lazy {
             debug = Platform.isDebugBinary,
             version = "${info.objectForInfoDictionaryKey("CFBundleShortVersionString")} (${info.objectForInfoDictionaryKey("CFBundleVersion")})",
             device = "${phone.model}, iOS ${phone.systemVersion}",
+            platform = "ios",
         ),
     )
 }

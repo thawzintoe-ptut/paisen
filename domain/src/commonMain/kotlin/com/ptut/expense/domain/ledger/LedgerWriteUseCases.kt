@@ -1,17 +1,23 @@
 package com.ptut.expense.domain.ledger
 
 import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.asEdit
 import com.ptut.expense.domain.filedUnder
+import com.ptut.expense.domain.rules.BuiltInShops
+import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.domain.shared.TitleChange
 import com.ptut.expense.domain.shared.groupHolding
 import com.ptut.expense.domain.shared.sharedExpenseOf
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageLog
+import kotlin.time.Clock
 
 /** #33: the rate a currency was last saved at, or null with none saved or no book in this build. */
 class GetLastRateUseCase(private val rates: RateBook? = null) {
@@ -39,12 +45,25 @@ class RecordTransactionUseCase(
 class EditTransactionUseCase(
     private val ledger: LedgerRepository,
     private val shared: SharedRepository? = null,
+    private val rules: RuleRepository? = null,
+    private val clock: Clock = Clock.System,
+    private val usage: UsageLog = UsageLog.None,
 ) {
     /** [categories] in the table's language, so a shared copy named after its old category takes the new one's name. */
     suspend operator fun invoke(record: Transaction, edit: TransactionEdit, categories: List<Category>) {
         val filed = record.direction.filedUnder(categories.firstOrNull { it.id == edit.categoryId })
         if (filed != record.direction) ledger.applyEdit(record.id, edit, filed) else ledger.applyEdit(record.id, edit)
         runSuspendCatching { shared?.followTransaction(record.id, before = record.asEdit(), titleChange = titleChange(record.categoryId, edit.categoryId, categories)) }
+        teachShop(record, edit, filed)
+    }
+
+    /** #146: a row the built-in shop list filed, moved to another category, makes the move the shop's rule. */
+    private suspend fun teachShop(record: Transaction, edit: TransactionEdit, filed: Direction) {
+        val shop = record.counterparty ?: return
+        val category = edit.categoryId ?: return
+        if (record.ruleId?.startsWith(BuiltInShops.ID_PREFIX) != true || category == record.categoryId || filed != Direction.Expense) return
+        runSuspendCatching { rules?.remember(shop, category, clock.now().toEpochMilliseconds()) }
+        usage.log(UsageEvent.ListedShopRefiled)
     }
 
     /** The old and new category names, for a shared copy whose title was only the old name. Null when the category stayed. */

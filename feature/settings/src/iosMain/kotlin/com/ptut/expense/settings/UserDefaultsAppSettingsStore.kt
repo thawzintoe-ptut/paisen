@@ -32,6 +32,7 @@ private const val EVENING_MINUTES = "ptut-evening-summary-minutes"
 private const val REVIEW_OPEN_DAYS = "ptut-review-open-days"
 private const val REVIEW_LAST_OPEN_DAY = "ptut-review-last-open-day"
 private const val REVIEW_ASKED_AT = "ptut-review-asked-at"
+private const val ASKED_SHOPS = "ptut-asked-shops"
 private const val TARGET_CATEGORY = "ptut-weekly-target-category"
 private const val TARGET_SATANG = "ptut-weekly-target-satang"
 private const val OWNER_NAME = "ptut-slip-owner-name"
@@ -43,6 +44,7 @@ private const val LAST_EXPORT_ON = "ptut-last-export-on"
 private const val SHARE_USAGE = "ptut-share-usage"
 private const val USAGE_ID = "ptut-usage-id"
 private const val USAGE_DAY = "ptut-usage-day"
+private const val USAGE_SENT_TODAY = "ptut-usage-sent-today"
 private const val USAGE_SESSION_AT = "ptut-usage-session-at"
 
 // "Add starts in" was dropped; the next write clears what older builds saved.
@@ -108,6 +110,7 @@ class UserDefaultsAppSettingsStore(
             reviewOpenDays = defaults.integerForKey(REVIEW_OPEN_DAYS).toInt(),
             reviewLastOpenDay = defaults.stringForKey(REVIEW_LAST_OPEN_DAY),
             reviewAskedAt = defaults.integerForKey(REVIEW_ASKED_AT),
+            askedShops = defaults.stringForKey(ASKED_SHOPS).toTipSet(),
             weeklyTarget = defaults.stringForKey(TARGET_CATEGORY)?.let { id ->
                 defaults.integerForKey(TARGET_SATANG).takeIf { it > 0L }?.let { WeeklyTarget(id, Satang.ofMinorUnits(it)) }
             },
@@ -118,6 +121,7 @@ class UserDefaultsAppSettingsStore(
             shareUsage = defaults.objectForKey(SHARE_USAGE)?.let { defaults.boolForKey(SHARE_USAGE) } ?: shipped.shareUsage,
             usageId = defaults.stringForKey(USAGE_ID),
             usageDay = defaults.stringForKey(USAGE_DAY),
+            usageSentToday = defaults.stringForKey(USAGE_SENT_TODAY).toTipSet(),
             usageSessionAt = defaults.integerForKey(USAGE_SESSION_AT),
             homeCurrency = defaults.stringForKey(HOME_CURRENCY),
             homeZone = defaults.stringForKey(HOME_ZONE),
@@ -158,6 +162,7 @@ class UserDefaultsAppSettingsStore(
         defaults.setInteger(choices.reviewOpenDays.toLong(), REVIEW_OPEN_DAYS)
         writeOptional(choices.reviewLastOpenDay, REVIEW_LAST_OPEN_DAY)
         defaults.setInteger(choices.reviewAskedAt, REVIEW_ASKED_AT)
+        defaults.setObject(choices.askedShops.joinToString(TIP_SEPARATOR), ASKED_SHOPS)
         writeOwner(choices.slipOwner.name, choices.slipOwner.candidate)
         defaults.setInteger(choices.slipOwner.seen.toLong(), OWNER_SEEN)
         defaults.setObject(choices.noteTone.name, NOTE_TONE)
@@ -166,6 +171,7 @@ class UserDefaultsAppSettingsStore(
         defaults.setBool(choices.shareUsage, SHARE_USAGE)
         writeOptional(choices.usageId, USAGE_ID)
         writeOptional(choices.usageDay, USAGE_DAY)
+        defaults.setObject(choices.usageSentToday.joinToString(TIP_SEPARATOR), USAGE_SENT_TODAY)
         defaults.setInteger(choices.usageSessionAt, USAGE_SESSION_AT)
         defaults.removeObjectForKey(ADD_CURRENCY)
         writeOptional(choices.homeCurrency, HOME_CURRENCY)

@@ -70,6 +70,7 @@ import com.ptut.expense.domain.ImportFix
 import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.spoken
+import com.ptut.expense.domain.usage.UsageCard
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.noteCopy
@@ -139,6 +140,8 @@ fun HomeView(
     onFirstFindSeen: () -> Unit = {},
     /** #143: Not now on the Thai slips card. */
     onThaiSlipsNotNow: () -> Unit = {},
+    onCardShown: (UsageCard) -> Unit = {},
+    onFirstFindCheck: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** Just-in-time tips above the run card and the day's question; null when none is due. */
     runTip: (@Composable () -> Unit)? = null,
@@ -174,6 +177,8 @@ fun HomeView(
                     onSkipJarDay = onSkipJarDay,
                     onFirstFindSeen = onFirstFindSeen,
                     onThaiSlipsNotNow = onThaiSlipsNotNow,
+                    onCardShown = onCardShown,
+                    onFirstFindCheck = onFirstFindCheck,
                     runTip = runTip,
                     questionTip = questionTip,
                     onDeleteRow = onDeleteRow,
@@ -207,6 +212,8 @@ private fun LoadedHome(
     onSkipJarDay: (goalId: String) -> Unit,
     onFirstFindSeen: () -> Unit,
     onThaiSlipsNotNow: () -> Unit,
+    onCardShown: (UsageCard) -> Unit,
+    onFirstFindCheck: () -> Unit,
     runTip: (@Composable () -> Unit)?,
     questionTip: (@Composable () -> Unit)?,
     onDeleteRow: (suspend (id: String, name: String) -> Boolean)?,
@@ -277,7 +284,7 @@ private fun LoadedHome(
                 }
                 // #143: on an empty day the reason nothing was read takes the quiet day's place.
                 if (empty && state.slipsInThai) {
-                    ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md))
+                    ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, onShown = { onCardShown(UsageCard.ThaiSlips) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md))
                 } else if (empty) {
                     SkyEmptyState(
                         headline = text.quietDay,
@@ -304,12 +311,21 @@ private fun LoadedHome(
         }
 
         if (state.slipsInThai && !empty) {
-            item { ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) }
+            item { ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, onShown = { onCardShown(UsageCard.ThaiSlips) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm)) }
         }
 
         state.firstFind?.let { find ->
             item {
-                FirstFindCard(find, onSeen = onFirstFindSeen, onCheck = { onOpenReview(null) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm))
+                FirstFindCard(
+                    find,
+                    onSeen = onFirstFindSeen,
+                    onCheck = {
+                        onFirstFindCheck()
+                        onOpenReview(null)
+                    },
+                    onShown = { onCardShown(UsageCard.FirstFind) },
+                    modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm),
+                )
             }
         }
 
@@ -441,7 +457,8 @@ private fun LoadedHome(
 
 /** #143: why nothing was filed, and the one K PLUS setting that fixes it, drawn as onboarding draws it. */
 @Composable
-private fun ThaiSlipsCard(onNotNow: () -> Unit, modifier: Modifier = Modifier) {
+private fun ThaiSlipsCard(onNotNow: () -> Unit, onShown: () -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(Unit) { onShown() }
     val text = LocalCopy.current.home
     val kplus = LocalCopy.current.onboarding
     Column(
@@ -465,7 +482,8 @@ private fun ThaiSlipsCard(onNotNow: () -> Unit, modifier: Modifier = Modifier) {
 
 /** #145: the first import's haul, with the crew cheering. Got it puts it away for good. */
 @Composable
-private fun FirstFindCard(find: FirstFindUiModel, onSeen: () -> Unit, onCheck: () -> Unit, modifier: Modifier = Modifier) {
+private fun FirstFindCard(find: FirstFindUiModel, onSeen: () -> Unit, onCheck: () -> Unit, onShown: () -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(Unit) { onShown() }
     Row(
         modifier = modifier
             .fillMaxWidth()

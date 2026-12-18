@@ -30,6 +30,9 @@ fun ImportSummary.filedNotice(categories: List<Category>): SlipNotice? {
     }
 }
 
-/** What a run left in To check; null when it queued none. */
-fun ImportSummary.toCheckNotice(): SlipNotice? =
-    queued.takeIf { it > 0 }?.let { SlipNotice(AppText.copy.slips.noticeToCheckTitle(it), AppText.copy.slips.noticeToCheckBody) }
+/**
+ * After a run that queued slips, how many wait in To check in all; null when it queued none. The
+ * notice replaces the last one, so it counts what waits, not only this run's.
+ */
+fun ImportSummary.toCheckNotice(waiting: Int = queued): SlipNotice? =
+    waiting.coerceAtLeast(queued).takeIf { queued > 0 }?.let { SlipNotice(AppText.copy.slips.noticeToCheckTitle(it), AppText.copy.slips.noticeToCheckBody) }

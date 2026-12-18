@@ -27,6 +27,42 @@ enum class UsageEvent(val wire: String) {
 
     /** One per crash report written since the last launch; the report itself stays on the phone. */
     AppCrashed("app_crashed"),
+
+    /** First run: a step came on screen, with [UsageKey.Step]. */
+    OnboardingStep("onboarding_step"),
+
+    /** First run: the photo question was answered, with [UsageKey.Answer]. */
+    PhotoAccess("photo_access"),
+
+    /** A screen came on top, with [UsageKey.Screen]. */
+    ScreenViewed("screen_viewed"),
+
+    /** An import met slips: [UsageKey.Filed], [UsageKey.Queued], [UsageKey.Unreadable], [UsageKey.Thai] as ranges. */
+    ImportFound("import_found"),
+
+    /** An import stopped, with [UsageKey.Reason]; once a day per reason. */
+    ImportFailed("import_failed"),
+
+    /** To check opened, with [UsageKey.Waiting] as a range. */
+    ToCheckOpened("to_check_opened"),
+
+    /** A shop's rule was forgotten, so its slips are asked about again. */
+    ShopForgotten("shop_forgotten"),
+
+    /** #146: a row the built-in shop list filed was moved to another category. */
+    ListedShopRefiled("listed_shop_refiled"),
+
+    /** A notification was posted, with [UsageKey.Kind]. */
+    NoticeShown("notice_shown"),
+
+    /** A notification or one of its buttons was tapped, with [UsageKey.Kind]. */
+    NoticeOpened("notice_opened"),
+
+    /** A one-off card on Today, with [UsageKey.Card] and [UsageKey.Action]. */
+    CardAction("card_action"),
+
+    /** A Settings switch was turned, with [UsageKey.Setting] and [UsageFlag.On]. */
+    SettingChanged("setting_changed"),
 }
 
 /** The few yes/no facts an event may carry, each 0 or 1. */
@@ -45,11 +81,115 @@ enum class UsageFlag(val wire: String) {
 
     /** onboarding_finished: by restoring a backup, so this is not a new reader. */
     Restored("restored"),
+
+    /** onboarding_finished: photo access was allowed, so slips can file themselves. */
+    SlipsAllowed("slips_allowed"),
+
+    /** setting_changed: the switch is now on. */
+    On("on"),
 }
+
+/** The names a fixed-list property may go out under. */
+enum class UsageKey(val wire: String) {
+    Step("step"),
+    Answer("answer"),
+    Screen("screen"),
+    Reason("reason"),
+    Kind("kind"),
+    Card("card"),
+    Action("action"),
+    Setting("setting"),
+    Filed("filed"),
+    Queued("queued"),
+    Unreadable("unreadable"),
+    Thai("thai"),
+    Waiting("waiting"),
+}
+
+/**
+ * A property's value. Every one is a word from a list below or a count already turned into a range,
+ * so no value can carry an amount, a shop, a reference or a name.
+ */
+sealed interface UsageValue {
+    val wire: String
+}
+
+/** A count, sent as its range only: "0", "1", "2-5", "6-20" or "21+". */
+class UsageCount(count: Int) : UsageValue {
+    override val wire: String = when {
+        count <= 0 -> "0"
+        count == 1 -> "1"
+        count <= 5 -> "2-5"
+        count <= 20 -> "6-20"
+        else -> "21+"
+    }
+
+    override fun equals(other: Any?) = other is UsageCount && other.wire == wire
+
+    override fun hashCode() = wire.hashCode()
+
+    override fun toString() = "UsageCount($wire)"
+}
+
+enum class UsageStep(override val wire: String) : UsageValue { Promise("promise"), Slips("slips"), Goal("goal") }
+
+enum class UsageAnswer(override val wire: String) : UsageValue { Granted("granted"), Denied("denied"), Skipped("skipped") }
+
+enum class UsageScreen(override val wire: String) : UsageValue {
+    Today("today"),
+    Reports("reports"),
+    Shared("shared"),
+    Settings("settings"),
+    Advanced("advanced"),
+    History("history"),
+    ToCheck("to_check"),
+    CheckSlip("check_slip"),
+    Edit("edit"),
+    Add("add"),
+    Rules("rules"),
+    Categories("categories"),
+    Play("play"),
+    Group("group"),
+    Detail("detail"),
+    ImportLog("import_log"),
+    Backup("backup"),
+    GoalJar("goal_jar"),
+    Other("other"),
+}
+
+enum class UsageReason(override val wire: String) : UsageValue { PhotoDenied("photo_denied"), NoAnswer("no_answer"), Other("other") }
+
+enum class UsageNotice(override val wire: String) : UsageValue {
+    Filed("filed"),
+    ToCheck("to_check"),
+    Fix("fix"),
+    Evening("evening"),
+    Week("week"),
+}
+
+enum class UsageCard(override val wire: String) : UsageValue { FirstFind("first_find"), ThaiSlips("thai_slips") }
+
+enum class UsageCardAction(override val wire: String) : UsageValue { Shown("shown"), Check("check"), Dismiss("dismiss") }
+
+enum class UsageSetting(override val wire: String) : UsageValue {
+    SlipNotices("slip_notices"),
+    EveningSummary("evening_summary"),
+    WeeklyCheckIn("weekly_check_in"),
+    AppLock("app_lock"),
+}
+
+/**
+ * What every count says about where it came from: the build, the platform and the language. Never the
+ * person, the phone's name or the place.
+ */
+class UsageContext(val appVersion: String = "", val platform: String = "", val language: () -> String = { "" })
 
 interface UsageLog {
     /** Never throws and never waits: a count that cannot be sent is dropped. */
     fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean> = emptyMap())
+
+    /** [log] with fixed-list [values]; a log with nowhere to send keeps only the flags. */
+    fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean> = emptyMap()) = log(event, flags)
 
     /** Whether this build sends anything at all, so Settings can leave out a switch that does nothing. */
     val sends: Boolean get() = false

@@ -8,9 +8,11 @@ import com.ptut.expense.domain.categories.ObserveCategoriesUseCase
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.shared.RunDueRepeatsUseCase
+import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.importer.SlipImporter
 import com.ptut.expense.notify.PlanEveningSummaryUseCase
 import com.ptut.expense.sync.SharedSync
+import kotlinx.coroutines.flow.first
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -28,6 +30,7 @@ class SlipImportWorker(context: Context, parameters: WorkerParameters) :
     private val settings: AppSettings by inject()
     private val planSummary: PlanEveningSummaryUseCase by inject()
     private val categories: ObserveCategoriesUseCase by inject()
+    private val toCheck: ObserveQueuedSlipsUseCase by inject()
 
     /** #182: repeats due today add themselves in the same background run. */
     private val runDueRepeats: RunDueRepeatsUseCase by inject()
@@ -45,7 +48,9 @@ class SlipImportWorker(context: Context, parameters: WorkerParameters) :
         val summary = importer.run()
         val outcome = summary.outcome
         // #141: a notification is a nicety; failing to post one never fails the run.
-        if (settings.choices.value.slipNotices) runSuspendCatching { applicationContext.postSlipNotices(summary, categories().value) }
+        if (settings.choices.value.slipNotices) {
+            runSuspendCatching { applicationContext.postSlipNotices(summary, categories().value, waiting = toCheck().first().size) }
+        }
         // A one-off scan runs each time the app opens, so it keeps the hourly shared sync matched to the sign-in.
         applicationContext.matchSharedSyncTo(sync?.takeIf { it.available }?.isSignedIn == true)
         // Here too, not only after the shared pull: repeats in groups on this phone alone need no sign-in.

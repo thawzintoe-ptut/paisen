@@ -1,6 +1,7 @@
 package com.ptut.expense.data.repository
 
 import com.ptut.expense.data.local.dao.RuleDao
+import com.ptut.expense.data.local.entity.RuleEntity
 import com.ptut.expense.domain.rules.RememberedMerchant
 import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.rules.ShopNames
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlin.uuid.Uuid
 
 /**
  * [RuleRepository] over Room. Mapping only — the rules about what an edit may touch live in the
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 class RoomRuleRepository(
     private val ruleDao: RuleDao,
     scope: CoroutineScope,
+    private val newId: () -> String = { Uuid.random().toString() },
 ) : RuleRepository {
 
     override val rules: StateFlow<List<RememberedMerchant>> = ruleDao.observeRemembered()
@@ -43,6 +46,9 @@ class RoomRuleRepository(
         ruleDao.recategorise(id, categoryId)
 
     override suspend fun forget(id: String) = ruleDao.forget(id)
+
+    override suspend fun remember(counterparty: String, categoryId: String, atEpochMillis: Long) =
+        ruleDao.insert(RuleEntity(id = newId(), counterparty = counterparty, categoryId = categoryId, createdAtEpochMillis = atEpochMillis))
 
     override suspend fun rename(id: String, displayName: String?) =
         ruleDao.rename(id, displayName?.trim()?.takeIf { it.isNotEmpty() })

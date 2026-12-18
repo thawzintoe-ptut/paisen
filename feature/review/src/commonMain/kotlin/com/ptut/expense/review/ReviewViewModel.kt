@@ -29,8 +29,10 @@ import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.SlipConfirmation
 import com.ptut.expense.domain.slip.isReaderNoise
 import com.ptut.expense.domain.slip.shownShop
+import com.ptut.expense.domain.usage.UsageCount
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.DisplayAmount
@@ -42,6 +44,7 @@ import com.ptut.expense.ui.play.strip
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -81,6 +84,13 @@ class ReviewViewModel(
 
     private var queued: List<QueuedSlip> = emptyList()
     private var filing = false
+
+    init {
+        viewModelScope.launch {
+            runSuspendCatching { observeQueuedSlips().first().size }
+                .onSuccess { usageLog.log(UsageEvent.ToCheckOpened, mapOf(UsageKey.Waiting to UsageCount(it))) }
+        }
+    }
 
     val uiState: StateFlow<ReviewUiState> = combine(
         observeQueuedSlips(),

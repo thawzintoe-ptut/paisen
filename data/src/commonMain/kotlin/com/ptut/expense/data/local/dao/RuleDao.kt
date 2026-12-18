@@ -1,6 +1,8 @@
 package com.ptut.expense.data.local.dao
 
 import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.ptut.expense.data.local.entity.RuleEntity
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +54,10 @@ interface RuleDao {
     /** The merchant's history stays filed; it is simply asked about again next time. */
     @Query("DELETE FROM rule WHERE id = :id")
     suspend fun forget(id: String)
+
+    /** #146: a rule the reader made by moving a row; IGNORE keeps a rule the shop already has. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(rule: RuleEntity)
 
     /** The shown name only. The key, and so which slips the rule files, stays as it was. */
     @Query("UPDATE rule SET displayName = :displayName WHERE id = :id")

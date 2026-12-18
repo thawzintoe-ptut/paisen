@@ -24,9 +24,12 @@ import com.ptut.expense.domain.slip.SlipField
 import com.ptut.expense.domain.slip.SlipParser
 import com.ptut.expense.domain.slip.SlipRead
 import com.ptut.expense.domain.slip.direction
+import com.ptut.expense.domain.usage.UsageCount
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageReason
 import com.ptut.expense.platform.ocr.SlipTextReader
 import com.ptut.expense.platform.photos.SlipCandidate
 import com.ptut.expense.platform.photos.SlipSource
@@ -125,6 +128,8 @@ class SlipImporter(
     private val usage: UsageLog = UsageLog.None,
     /** #33: Myanmar wallet receipts, debug builds only until one real receipt per wallet has read. */
     private val readsWallets: Boolean = true,
+    /** #146: keys of listed shops the reader forgot; their slips ask again instead of filing. */
+    private val askedShops: () -> Set<String> = { emptySet() },
     /** Where a run hashes and parses: off the main thread, since Check now starts one from a screen. */
     private val work: CoroutineContext = Dispatchers.Default,
     /** [SlipParser.parse], named so a test can stand a parser that fails in its place. */
@@ -149,6 +154,9 @@ class SlipImporter(
 
     /** #141: this run's filed slips. Only touched under [scanning]'s lock, one run at a time. */
     private val filedNow = mutableListOf<FiledNotice>()
+
+    /** #146: the categories the reader holds, read once a run rather than once a slip; null until asked. */
+    private var categoriesThisRun: Result<Set<String>?>? = null
 
     /**
      * Whether a scan is happening right now, so the freshness chip can say so.
@@ -203,12 +211,25 @@ class SlipImporter(
             importAll(run)
         } catch (stopped: Throwable) {
             // A row left Running reads as a scan still going for ever. A stop has no reason of its own, so Today says it stopped.
-            val reason = if (stopped is CancellationException) null else stopped.reason()
-            withContext(NonCancellable) { runSuspendCatching { run.failed(reason, ImportFailureKind.Other) } }
+            val cancelled = stopped is CancellationException
+            val reason = if (cancelled) null else stopped.reason()
+            withContext(NonCancellable) { runSuspendCatching { run.failed(reason, ImportFailureKind.Other, counted = !cancelled) } }
             throw stopped
         }
         // Outside the catch: the run is journalled by now, and a sweep that fails must not rewrite it.
         if (summary.outcome == ImportOutcome.Success) sweep()
+        // Only runs that met a slip: the 15-minute runs that find nothing are most runs, and say nothing.
+        if (summary.outcome == ImportOutcome.Success && summary.found - summary.alreadySeen > 0) {
+            usage.log(
+                UsageEvent.ImportFound,
+                mapOf(
+                    UsageKey.Filed to UsageCount(summary.filed),
+                    UsageKey.Queued to UsageCount(summary.queued),
+                    UsageKey.Unreadable to UsageCount(summary.unreadable),
+                    UsageKey.Thai to UsageCount(summary.thaiSlips),
+                ),
+            )
+        }
         return summary
     }
 
@@ -224,6 +245,7 @@ class SlipImporter(
 
         val rules = store.rules()
         filedNow.clear()
+        categoriesThisRun = null
         var tally = Tally()
         val readPerFolder = mutableMapOf<String, Int>()
         // The folders this run's rows came from, for Activity's line (#170).
@@ -357,6 +379,9 @@ class SlipImporter(
         landed.tryEmit(SlipLanding(candidate.id, place, occurredAtEpochMillis))
     }
 
+    private suspend fun heldCategories(): Set<String>? =
+        (categoriesThisRun ?: Result.success(store.categoryIds()).also { categoriesThisRun = it }).getOrNull()
+
     private suspend fun file(
         candidate: SlipCandidate,
         hash: String,
@@ -366,7 +391,9 @@ class SlipImporter(
     ): Outcome {
         val rule = RuleEngine.ruleFor(read.counterparty, rules, direction)
             // #146: a shop everyone knows needs no question; the reader's own rule above still wins.
-            ?: BuiltInShops.ruleFor(read.counterparty, direction)?.takeIf { builtIn -> store.categoryIds()?.contains(builtIn.categoryId) != false }
+            ?: BuiltInShops.ruleFor(read.counterparty, direction)?.takeIf { builtIn ->
+                builtIn.id.removePrefix(BuiltInShops.ID_PREFIX) !in askedShops() && heldCategories()?.contains(builtIn.categoryId) != false
+            }
             // FR-11: the first slip from a merchant is a question, not a guess. Every one after
             // it is filed without asking, because by then the reader has answered.
             ?: return queue(candidate, hash, read, ReviewReason.NewMerchant, direction)
@@ -471,7 +498,8 @@ class SlipImporter(
         return Outcome.AlreadySeen
     }
 
-    private suspend fun ImportRun.failed(reason: String?, kind: ImportFailureKind): ImportSummary {
+    private suspend fun ImportRun.failed(reason: String?, kind: ImportFailureKind, counted: Boolean = true): ImportSummary {
+        if (counted) usage.log(UsageEvent.ImportFailed, mapOf(UsageKey.Reason to kind.toUsage()))
         store.finishRun(
             copy(
                 finishedAtEpochMillis = now(),
@@ -568,3 +596,9 @@ private fun SlipRead.Readable.seenFrom(direction: Direction): SlipRead.Readable 
 
 private fun SlipRead.Complete.seenFrom(direction: Direction): SlipRead.Complete =
     (this as SlipRead.Readable).seenFrom(direction) as SlipRead.Complete
+
+private fun ImportFailureKind.toUsage() = when (this) {
+    ImportFailureKind.PhotoAccessDenied -> UsageReason.PhotoDenied
+    ImportFailureKind.LibraryNoAnswer -> UsageReason.NoAnswer
+    ImportFailureKind.Other -> UsageReason.Other
+}

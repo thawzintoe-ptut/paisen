@@ -23,6 +23,7 @@ private const val EVENING_MINUTES = "evening-summary-minutes"
 private const val REVIEW_OPEN_DAYS = "review-open-days"
 private const val REVIEW_LAST_OPEN_DAY = "review-last-open-day"
 private const val REVIEW_ASKED_AT = "review-asked-at"
+private const val ASKED_SHOPS = "asked-shops"
 private const val TARGET_CATEGORY = "weekly-target-category"
 private const val TARGET_SATANG = "weekly-target-satang"
 private const val OWNER_NAME = "slip-owner-name"
@@ -34,6 +35,7 @@ private const val LAST_EXPORT_ON = "last-export-on"
 private const val SHARE_USAGE = "share-usage"
 private const val USAGE_ID = "usage-id"
 private const val USAGE_DAY = "usage-day"
+private const val USAGE_SENT_TODAY = "usage-sent-today"
 private const val USAGE_SESSION_AT = "usage-session-at"
 
 // "Add starts in" was dropped; the next write clears what older builds saved.
@@ -81,6 +83,7 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             reviewOpenDays = choices.getInt(REVIEW_OPEN_DAYS, 0),
             reviewLastOpenDay = choices.getString(REVIEW_LAST_OPEN_DAY, null),
             reviewAskedAt = choices.getLong(REVIEW_ASKED_AT, 0L),
+            askedShops = choices.getString(ASKED_SHOPS, null).toTipSet(),
             weeklyTarget = choices.getString(TARGET_CATEGORY, null)?.let { id ->
                 choices.getLong(TARGET_SATANG, 0L).takeIf { it > 0L }?.let { WeeklyTarget(id, Satang.ofMinorUnits(it)) }
             },
@@ -95,6 +98,7 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             shareUsage = choices.getBoolean(SHARE_USAGE, shipped.shareUsage),
             usageId = choices.getString(USAGE_ID, null),
             usageDay = choices.getString(USAGE_DAY, null),
+            usageSentToday = choices.getString(USAGE_SENT_TODAY, null).toTipSet(),
             usageSessionAt = choices.getLong(USAGE_SESSION_AT, 0L),
             homeCurrency = choices.getString(HOME_CURRENCY, null),
             homeZone = choices.getString(HOME_ZONE, null),
@@ -131,6 +135,7 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             .putInt(REVIEW_OPEN_DAYS, choices.reviewOpenDays)
             .putString(REVIEW_LAST_OPEN_DAY, choices.reviewLastOpenDay)
             .putLong(REVIEW_ASKED_AT, choices.reviewAskedAt)
+            .putString(ASKED_SHOPS, choices.askedShops.joinToString(TIP_SEPARATOR))
             .putString(TARGET_CATEGORY, choices.weeklyTarget?.categoryId)
             .putLong(TARGET_SATANG, choices.weeklyTarget?.amount?.toMinorUnits() ?: 0L)
             .putString(OWNER_NAME, choices.slipOwner.name)
@@ -142,6 +147,7 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             .putBoolean(SHARE_USAGE, choices.shareUsage)
             .putString(USAGE_ID, choices.usageId)
             .putString(USAGE_DAY, choices.usageDay)
+            .putString(USAGE_SENT_TODAY, choices.usageSentToday.joinToString(TIP_SEPARATOR))
             .putLong(USAGE_SESSION_AT, choices.usageSessionAt)
             .remove(ADD_CURRENCY)
             .putString(HOME_CURRENCY, choices.homeCurrency)

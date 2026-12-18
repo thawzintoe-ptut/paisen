@@ -4,6 +4,7 @@ import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.data.local.PtutDatabaseContext
 import com.ptut.expense.data.local.RoomWriteTransaction
 import com.ptut.expense.domain.settings.AppSettings
+import com.ptut.expense.domain.usage.UsageContext
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.sync.auth.AuthRepository
 import com.ptut.expense.sync.auth.FirebaseAuthApi
@@ -70,7 +71,14 @@ fun syncModule(databaseContext: PtutDatabaseContext): Module = module {
     single<UsageLog> {
         val settings = getOrNull<AppSettings>()
         if (FirebaseConfig.usageEnabled && settings != null) {
-            PostHogUsageLog(get(), FirebaseConfig.POSTHOG_HOST, FirebaseConfig.POSTHOG_KEY, settings, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+            PostHogUsageLog(
+                get(),
+                FirebaseConfig.POSTHOG_HOST,
+                FirebaseConfig.POSTHOG_KEY,
+                settings,
+                CoroutineScope(SupervisorJob() + Dispatchers.Default),
+                context = getOrNull<UsageContext>() ?: UsageContext(),
+            )
         } else {
             UsageLog.None
         }

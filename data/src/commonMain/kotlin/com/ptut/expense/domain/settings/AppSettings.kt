@@ -40,6 +40,8 @@ data class AppChoices(
     val reviewLastOpenDay: String? = null,
     /** #149: when the review dialog was last asked for, or 0 before the first ask. */
     val reviewAskedAt: Long = 0L,
+    /** #146: listed shops (built-in shop list keys) the reader forgot, so their next slip asks again. Per phone. */
+    val askedShops: Set<String> = emptySet(),
     /** #21: the one spend-less target, or null with none set. */
     val weeklyTarget: WeeklyTarget? = null,
     /** #26: your name as slips print it, learned from your own slips or set by hand. */
@@ -56,6 +58,8 @@ data class AppChoices(
     val usageId: String? = null,
     /** #115: the day (ISO date) today_opened was last sent, so it goes once a day. */
     val usageDay: String? = null,
+    /** Once-a-day counts already sent, each "day|key"; only today's are kept. */
+    val usageSentToday: Set<String> = emptySet(),
     /** #115: when the last session started, so crashes since then are counted once. */
     val usageSessionAt: Long = 0L,
     /**
@@ -155,6 +159,8 @@ class AppSettings(private val store: AppSettingsStore) {
 
     fun markReviewAsked(atEpochMillis: Long) = update { it.copy(reviewAskedAt = atEpochMillis) }
 
+    fun askShop(key: String) = update { it.copy(askedShops = it.askedShops + key) }
+
     fun setEveningSummaryMinutes(minutes: Int) = update { it.copy(eveningSummaryMinutes = minutes.coerceIn(0, MINUTES_IN_DAY - 1)) }
 
     /** Null clears it. A target on another category replaces the old one: there is only ever one. */
@@ -180,6 +186,10 @@ class AppSettings(private val store: AppSettingsStore) {
     fun setUsageId(id: String) = update { it.copy(usageId = id) }
 
     fun setUsageDay(day: String) = update { it.copy(usageDay = day) }
+
+    fun markUsageSent(day: String, key: String) = update { choices ->
+        choices.copy(usageSentToday = choices.usageSentToday.filterTo(mutableSetOf()) { it.startsWith("$day|") } + "$day|$key")
+    }
 
     fun setUsageSessionAt(epochMillis: Long) = update { it.copy(usageSessionAt = epochMillis) }
 

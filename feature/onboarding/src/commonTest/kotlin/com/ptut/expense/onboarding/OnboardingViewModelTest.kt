@@ -23,9 +23,13 @@ import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import com.ptut.expense.domain.usage.UsageAnswer
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageStep
+import com.ptut.expense.domain.usage.UsageValue
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
@@ -96,7 +100,41 @@ class OnboardingViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertEquals(
-            listOf(UsageEvent.OnboardingFinished to emptyMap(), UsageEvent.OnboardingFinished to mapOf(UsageFlag.Restored to true)),
+            listOf(
+                UsageEvent.OnboardingFinished to mapOf(UsageFlag.SlipsAllowed to false),
+                UsageEvent.OnboardingFinished to mapOf(UsageFlag.Restored to true),
+            ),
+            sent.filter { it.first == UsageEvent.OnboardingFinished },
+        )
+    }
+
+    @Test
+    fun `each first-run step is counted once and skipping photos says so`() = runTest {
+        val sent = mutableListOf<Pair<UsageEvent, Map<UsageKey, UsageValue>>>()
+        val usage = object : UsageLog {
+            override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) = Unit
+
+            override fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean>) {
+                sent += event to values
+            }
+        }
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = usage)
+        runCurrent()
+        vm.next()
+        runCurrent()
+        vm.back()
+        vm.next()
+        runCurrent()
+        vm.skip()
+        runCurrent()
+
+        assertEquals(
+            listOf<Pair<UsageEvent, Map<UsageKey, UsageValue>>>(
+                UsageEvent.OnboardingStep to mapOf(UsageKey.Step to UsageStep.Promise),
+                UsageEvent.OnboardingStep to mapOf(UsageKey.Step to UsageStep.Slips),
+                UsageEvent.PhotoAccess to mapOf(UsageKey.Answer to UsageAnswer.Skipped),
+                UsageEvent.OnboardingStep to mapOf(UsageKey.Step to UsageStep.Goal),
+            ),
             sent,
         )
     }

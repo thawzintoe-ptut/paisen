@@ -1,8 +1,12 @@
 package com.ptut.expense.domain.slip
 
+import com.ptut.expense.domain.rules.BuiltInShops
 import com.ptut.expense.domain.rules.RememberedMerchant
 import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.rules.forShop
+import com.ptut.expense.domain.settings.AppSettings
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageLog
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -31,10 +35,17 @@ class RenameShopUseCase(private val rules: RuleRepository) {
 }
 
 /** FR-12: the past stays filed, and the shop is asked about again next time. False when it had no rule. */
-class ForgetShopUseCase(private val rules: RuleRepository) {
+class ForgetShopUseCase(
+    private val rules: RuleRepository,
+    private val settings: AppSettings? = null,
+    private val usage: UsageLog = UsageLog.None,
+) {
     suspend operator fun invoke(shop: String): Boolean {
         val rule = rules.rules.value.forShop(shop) ?: return false
         rules.forget(rule.id)
+        // #146: a listed shop would otherwise file itself again; forgetting it means being asked.
+        BuiltInShops.keyFor(shop)?.let { settings?.askShop(it) }
+        usage.log(UsageEvent.ShopForgotten)
         return true
     }
 }

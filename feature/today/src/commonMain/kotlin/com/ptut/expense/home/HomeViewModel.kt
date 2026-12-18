@@ -58,8 +58,11 @@ import com.ptut.expense.domain.today.HomePeriod
 import com.ptut.expense.domain.today.MoodRecap
 import com.ptut.expense.domain.today.ObserveScanningUseCase
 import com.ptut.expense.domain.today.ReviewCounts
+import com.ptut.expense.domain.usage.UsageCard
+import com.ptut.expense.domain.usage.UsageCardAction
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
@@ -401,13 +404,26 @@ class HomeViewModel(
     }
 
     /** #145: Got it on the first find's card. */
-    fun firstFindSeen() = firstFindDone()
+    fun firstFindSeen() {
+        firstFindDone()
+        cardAction(UsageCard.FirstFind, UsageCardAction.Dismiss)
+    }
+
+    /** #145: Check them on the first find's card; the view opens To check. */
+    fun firstFindCheck() = cardAction(UsageCard.FirstFind, UsageCardAction.Check)
+
+    /** A one-off card came on screen. */
+    fun cardShown(card: UsageCard) = cardAction(card, UsageCardAction.Shown)
+
+    private fun cardAction(card: UsageCard, action: UsageCardAction) =
+        usage.log(UsageEvent.CardAction, mapOf(UsageKey.Card to card, UsageKey.Action to action))
 
     private val lastSlipRun = observeImportRuns.lastWithSlips()
 
     /** #143: Not now on the Thai slips card; a later run of Thai slips shows it again. */
     fun thaiSlipsNotNow() {
         lastSlipRun.value?.id?.let(dismissThaiSlips)
+        cardAction(UsageCard.ThaiSlips, UsageCardAction.Dismiss)
     }
 
     private suspend fun caught(row: Transaction, categories: List<Category>, subCategories: List<SubCategory>) {

@@ -37,6 +37,10 @@ import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.settings.ReviewAsks
 import com.ptut.expense.domain.slip.SlipPictures
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageKey
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageScreen
 import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
 import com.ptut.expense.locale.AppText
@@ -56,6 +60,7 @@ import com.ptut.expense.nav.settingsRoutes
 import com.ptut.expense.nav.sharedRoutes
 import com.ptut.expense.nav.switchTab
 import com.ptut.expense.nav.todayRoutes
+import com.ptut.expense.nav.usageScreen
 import com.ptut.expense.notify.SummaryOnResume
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingView
@@ -236,7 +241,11 @@ private fun LedgerShell() {
     // clearing is said out loud rather than left to whoever calls next.
     // The screen the sheet stepped aside from to visit Categories; back there, it opens again.
     var addAwayFrom by rememberSaveable { mutableStateOf<String?>(null) }
+    // Not in every graph: the iOS UI tests build the app without a sync module.
+    val koin = getKoin()
+    val usage = remember(koin) { koin.getOrNull<UsageLog>() ?: UsageLog.None }
     val openAddSheet: () -> Unit = {
+        usage.log(UsageEvent.ScreenViewed, mapOf(UsageKey.Screen to UsageScreen.Add))
         addAwayFrom = null
         addViewModel.reset()
         addOpen = true
@@ -249,6 +258,9 @@ private fun LedgerShell() {
     val currentDestination = currentEntry?.destination
     // Research finding 8: an Undo stays until the reader moves to another screen.
     LaunchedEffect(currentEntry?.id) { app.screenChanged() }
+    LaunchedEffect(currentDestination?.id) {
+        currentDestination?.let { usage.log(UsageEvent.ScreenViewed, mapOf(UsageKey.Screen to it.usageScreen())) }
+    }
 
     // More's sheet in Add goes on to Categories. What was typed stays in the view model, and the
     // sheet comes back with a category made there already picked. Going anywhere else lets it go.
@@ -323,7 +335,6 @@ private fun LedgerShell() {
     }
 
     // Not in every graph: the iOS UI tests build the app without a sync module.
-    val koin = getKoin()
     val sharedSync = remember(koin) { koin.getOrNull<SharedSync>() }
     SyncOnResume(sharedSync)
     PlayOnResume()

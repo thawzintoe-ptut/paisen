@@ -72,6 +72,8 @@ internal fun NavGraphBuilder.todayRoutes(nav: NavHostController, openAddSheet: (
             onSkipJarDay = viewModel::skipJarDay,
             onFirstFindSeen = viewModel::firstFindSeen,
             onThaiSlipsNotNow = viewModel::thaiSlipsNotNow,
+            onCardShown = viewModel::cardShown,
+            onFirstFindCheck = viewModel::firstFindCheck,
             onOpenStamps = { nav.navigate(PtutRoute.StampBook) { launchSingleTop = true } },
             onTurnStamp = { nav.navigate(PtutRoute.StampReveal(it)) { launchSingleTop = true } },
             onOpenQuestion = { nav.navigate(PtutRoute.DailyQuestion) { launchSingleTop = true } },

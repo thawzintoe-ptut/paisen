@@ -8,6 +8,8 @@ import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.TransactionSource
+import com.ptut.expense.domain.rules.RememberedMerchant
+import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.shared.GroupType
 import com.ptut.expense.domain.shared.Member
 import com.ptut.expense.domain.shared.Rate
@@ -17,6 +19,8 @@ import com.ptut.expense.domain.shared.SharedExpense
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.SplitMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -88,6 +92,42 @@ class LedgerWriteUseCasesTest {
 
         assertEquals("travel", ledger.rows().single().categoryId)
         assertEquals(listOf("followTransaction t1 TitleChange(from=Food & drink, to=Travel)"), shared.calls)
+    }
+
+    private class RememberingRules : RuleRepository {
+        val remembered = mutableListOf<Pair<String, String>>()
+        override val rules: StateFlow<List<RememberedMerchant>> = MutableStateFlow(emptyList())
+
+        override suspend fun recategorise(id: String, categoryId: String) = Unit
+
+        override suspend fun forget(id: String) = Unit
+
+        override suspend fun rename(id: String, displayName: String?) = Unit
+
+        override suspend fun remember(counterparty: String, categoryId: String, atEpochMillis: Long) {
+            remembered += counterparty to categoryId
+        }
+    }
+
+    @Test
+    fun movingARowTheShopListFiledMakesTheMoveTheShopsRule() = runTest {
+        val rules = RememberingRules()
+        val listed = lunch.copy(ruleId = "builtin:lawson")
+
+        EditTransactionUseCase(RecordingLedger(listOf(listed)), rules = rules)(listed, TransactionEdit(Satang(15_500), categoryId = "travel", memo = null), categories)
+
+        assertEquals(listOf("LAWSON" to "travel"), rules.remembered)
+    }
+
+    @Test
+    fun movingAHandRowOrKeepingTheCategoryTeachesNoRule() = runTest {
+        val rules = RememberingRules()
+        val listed = lunch.copy(ruleId = "builtin:lawson")
+
+        EditTransactionUseCase(RecordingLedger(listOf(lunch)), rules = rules)(lunch, TransactionEdit(Satang(15_500), categoryId = "travel", memo = null), categories)
+        EditTransactionUseCase(RecordingLedger(listOf(listed)), rules = rules)(listed, TransactionEdit(Satang(9_900), categoryId = "food", memo = null), categories)
+
+        assertEquals(emptyList(), rules.remembered)
     }
 
     @Test

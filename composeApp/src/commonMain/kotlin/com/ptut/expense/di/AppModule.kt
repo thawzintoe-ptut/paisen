@@ -38,6 +38,7 @@ import com.ptut.expense.domain.shared.RunDueRepeatsUseCase
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.domain.slip.ImportStore
 import com.ptut.expense.domain.slip.SlipPictures
+import com.ptut.expense.domain.usage.UsageContext
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.SlipDiscards
@@ -182,6 +183,7 @@ val ledgerModule: Module = module {
             },
             readsWallets = isDebug(),
             usage = getOrNull() ?: UsageLog.None,
+            askedShops = { settings.choices.value.askedShops },
         )
     }
 
@@ -335,6 +337,7 @@ fun appModules(databaseContext: PtutDatabaseContext, build: AppBuild): List<Modu
  */
 fun slipSeamModule(build: AppBuild): Module = module {
     single { build }
+    single { UsageContext(appVersion = build.version, platform = build.platform, language = { AppText.language.value.tag }) }
     single { ReleaseSwitches(v2 = v2On(), later = laterOn()) }
 
     /**

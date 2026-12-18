@@ -13,6 +13,7 @@ import com.ptut.expense.domain.record.ObserveFilingRulesUseCase
 import com.ptut.expense.domain.record.ObserveShareOptionsUseCase
 import com.ptut.expense.domain.record.SetPlannedUseCase
 import com.ptut.expense.domain.shared.SharedRepository
+import com.ptut.expense.domain.usage.UsageLog
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -34,11 +35,11 @@ val recordUseCases: Module = module {
     factory { ObserveShopRuleUseCase(get()) }
     factory { RecategoriseShopUseCase(get()) }
     factory { RenameShopUseCase(get()) }
-    factory { ForgetShopUseCase(get()) }
+    factory { ForgetShopUseCase(get(), settings = getOrNull(), usage = getOrNull() ?: UsageLog.None) }
 
     factory { GetLastRateUseCase(getOrNull<ImportStore>()?.let(::ImportStoreRates)) }
     factory { RecordTransactionUseCase(get(), getOrNull<ImportStore>()?.let(::ImportStoreRates)) }
-    factory { EditTransactionUseCase(get(), shared = getOrNull()) }
+    factory { EditTransactionUseCase(get(), shared = getOrNull(), rules = getOrNull(), usage = getOrNull() ?: UsageLog.None) }
     factory { DeleteTransactionUseCase(get(), shared = getOrNull()) }
     factory { DeleteFromListUseCase(get(), shared = getOrNull(), delete = get()) }
     factory { UndoDeleteTransactionUseCase(get(), shared = getOrNull()) }

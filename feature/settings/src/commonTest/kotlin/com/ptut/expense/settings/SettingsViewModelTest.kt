@@ -12,12 +12,20 @@ import com.ptut.expense.domain.settings.DisableAppLockUseCase
 import com.ptut.expense.domain.settings.EnableAppLockUseCase
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.settings.PlayChoices
+import com.ptut.expense.domain.settings.SetEveningSummaryUseCase
 import com.ptut.expense.domain.settings.SetMoodByTimeOfDayUseCase
+import com.ptut.expense.domain.settings.SetSlipNoticesUseCase
 import com.ptut.expense.domain.settings.SetSlipOwnerUseCase
 import com.ptut.expense.domain.settings.SetTransparencyUseCase
 import com.ptut.expense.domain.settings.SetWeeklyCheckInUseCase
 import com.ptut.expense.domain.settings.SwitchNoteToneUseCase
 import com.ptut.expense.domain.settings.appSettings
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageSetting
+import com.ptut.expense.domain.usage.UsageValue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -55,6 +63,9 @@ class SettingsViewModelTest : ViewModelTest() {
                 "Import log",
                 "Restore from a backup",
                 "Weekly check-in",
+                "Slip notifications",
+                "Evening summary",
+                "Summary time",
                 "Transparency",
                 "Mood by time of day",
                 "Send feedback",
@@ -80,7 +91,7 @@ class SettingsViewModelTest : ViewModelTest() {
         assertEquals(
             listOf(
                 SettingsGroup.Slips to listOf("Photo folders", "Background import", "Keep unread slips", "Your name on slips"),
-                SettingsGroup.Ledger to listOf("Categories", "Timezone", "Import log", "Restore from a backup", "Weekly check-in"),
+                SettingsGroup.Ledger to listOf("Categories", "Timezone", "Import log", "Restore from a backup", "Weekly check-in", "Slip notifications", "Evening summary", "Summary time"),
                 SettingsGroup.Look to listOf("Transparency", "Mood by time of day"),
             ),
             state.advanced.map { group -> group.group to group.rows.map { it.name } },
@@ -158,6 +169,30 @@ class SettingsViewModelTest : ViewModelTest() {
 
         assertEquals("Chiang Mai", uiState.value.rows.row(SettingsAction.GoalJar).value)
         assertEquals("g1", uiState.value.goalId)
+    }
+
+    @Test
+    fun `turning a notification switch is counted with which one and where it now stands`() = runTest {
+        val sent = mutableListOf<Triple<UsageEvent, Map<UsageKey, UsageValue>, Map<UsageFlag, Boolean>>>()
+        val usage = object : UsageLog {
+            override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) = Unit
+
+            override fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean>) {
+                sent += Triple(event, values, flags)
+            }
+        }
+        val vm = viewModel(usage = usage)
+
+        vm.setEveningSummary(false)
+        vm.setSlipNotices(true)
+
+        assertEquals(
+            listOf<Triple<UsageEvent, Map<UsageKey, UsageValue>, Map<UsageFlag, Boolean>>>(
+                Triple(UsageEvent.SettingChanged, mapOf(UsageKey.Setting to UsageSetting.EveningSummary), mapOf(UsageFlag.On to false)),
+                Triple(UsageEvent.SettingChanged, mapOf(UsageKey.Setting to UsageSetting.SlipNotices), mapOf(UsageFlag.On to true)),
+            ),
+            sent,
+        )
     }
 
     @Test
@@ -363,6 +398,7 @@ class SettingsViewModelTest : ViewModelTest() {
         showV2: Boolean = true,
         showStoreRows: Boolean = false,
         goals: Flow<List<Goal>> = flowOf(emptyList()),
+        usage: UsageLog = UsageLog.None,
     ) = SettingsViewModel(
         observeLastImport = ObserveLastImportUseCase(FakeLedger(sinceLastImport = sinceLastImport)),
         observeChoices = ObserveAppChoicesUseCase(settings),
@@ -370,6 +406,9 @@ class SettingsViewModelTest : ViewModelTest() {
         saveMoodByTimeOfDay = SetMoodByTimeOfDayUseCase(settings),
         saveTransparency = SetTransparencyUseCase(settings),
         saveWeeklyCheckIn = SetWeeklyCheckInUseCase(settings),
+        // Bound, so the icon check below sees the #141 and #142 rows a real build shows.
+        saveSlipNotices = SetSlipNoticesUseCase(settings),
+        saveEveningSummary = SetEveningSummaryUseCase(settings),
         saveSlipOwner = SetSlipOwnerUseCase(settings),
         enableAppLock = EnableAppLockUseCase(settings),
         disableAppLock = DisableAppLockUseCase(settings),
@@ -380,6 +419,7 @@ class SettingsViewModelTest : ViewModelTest() {
         showV2 = showV2,
         showStoreRows = showStoreRows,
         observeGoals = goals,
+        usage = usage,
     )
 
     private fun List<SettingsRowUiModel>.row(id: SettingsAction) = single { it.id == id }

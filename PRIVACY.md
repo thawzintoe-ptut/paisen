@@ -1,6 +1,6 @@
 # PaiSeN privacy policy
 
-Last updated: 24 November 2026
+Last updated: 18 December 2026
 
 PaiSeN is an expense tracker made by Thaw Zin Toe. This policy explains what the app does with
 your data. The short version: your own spending stays on your phone. Shared groups use the
@@ -25,12 +25,20 @@ that Shortcut on your phone, after the phone is unlocked.
 The app has no ads. It does not sell or share your data.
 
 **Usage counts.** To learn whether the app works for people, it sends PostHog, an analytics service
-with servers in the EU, a few counts:
+with servers in the EU, counts of what happens in the app:
 that a slip was filed or checked (and whether you changed its amount or shop), that you added an
 expense by hand, put money in your goal jar, made a group or recorded a payment, that you opened
-Today (once a day), that the app started, and that it crashed. Each count holds only its name, a
-yes or no, and a random number made for this install. It never holds an amount, a shop name, a slip
-reference, a person's name, your account or your email. The app asks PostHog not to work out where
+Today (once a day), that the app started, and that it crashed. It also counts which screen you
+opened, which first-run step you reached and whether you allowed photos, what an import found or
+why it stopped, how many slips wait in To check, that you forgot a shop or moved a slip from a
+common shop, that a notification was shown or tapped, what you did with a card on Today, and which
+notification or app lock switch you turned on or off.
+
+Each count holds only its name, a yes or no, a word from a fixed list (such as a screen's name), and
+numbers only as ranges such as "2-5". With it go the app's version, Android or iOS, the app's
+language, how long ago you finished first run (as a range such as "8-30 days"), and a random number
+made for this install. It never holds an amount, a shop name, a slip reference, a person's name,
+your account, your email or your phone's name. The app asks PostHog not to work out where
 you are from the request, and to keep no profile for the install. Turn it off in **Settings › Share
 usage counts**; nothing more is sent after that.
 

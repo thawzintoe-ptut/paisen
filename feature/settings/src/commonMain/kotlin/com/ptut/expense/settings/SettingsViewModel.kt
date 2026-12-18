@@ -28,6 +28,11 @@ import com.ptut.expense.domain.settings.SetSlipOwnerUseCase
 import com.ptut.expense.domain.settings.SetTransparencyUseCase
 import com.ptut.expense.domain.settings.SetWeeklyCheckInUseCase
 import com.ptut.expense.domain.settings.SwitchNoteToneUseCase
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageSetting
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.NoteTone
 import com.ptut.expense.locale.SettingsCopy
@@ -154,7 +159,11 @@ class SettingsViewModel(
     observeGoals: Flow<List<Goal>> = flowOf(emptyList()),
     /** The day of every row in the ledger, so the Backup row can say how many no file holds. */
     observeRowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
+    private val usage: UsageLog = UsageLog.None,
 ) : ViewModel() {
+
+    private fun counted(setting: UsageSetting, on: Boolean) =
+        usage.log(UsageEvent.SettingChanged, mapOf(UsageKey.Setting to setting), mapOf(UsageFlag.On to on))
 
     fun setMoodByTimeOfDay(on: Boolean) = saveMoodByTimeOfDay(on)
 
@@ -167,21 +176,30 @@ class SettingsViewModel(
     fun setAppLock(on: Boolean, authenticate: suspend () -> Boolean, onTurnedOn: () -> Unit = {}) {
         if (!on) {
             disableAppLock()
+            counted(UsageSetting.AppLock, on = false)
             return
         }
         viewModelScope.launch {
-            if (enableAppLock(authenticate)) onTurnedOn()
+            if (enableAppLock(authenticate)) {
+                counted(UsageSetting.AppLock, on = true)
+                onTurnedOn()
+            }
         }
     }
 
-    fun setWeeklyCheckIn(on: Boolean) = saveWeeklyCheckIn(on)
+    fun setWeeklyCheckIn(on: Boolean) {
+        saveWeeklyCheckIn(on)
+        counted(UsageSetting.WeeklyCheckIn, on)
+    }
 
     fun setSlipNotices(on: Boolean) {
-        saveSlipNotices?.invoke(on)
+        saveSlipNotices?.invoke(on) ?: return
+        counted(UsageSetting.SlipNotices, on)
     }
 
     fun setEveningSummary(on: Boolean) {
-        saveEveningSummary?.invoke(on)
+        saveEveningSummary?.invoke(on) ?: return
+        counted(UsageSetting.EveningSummary, on)
     }
 
     /** #142: minutes after midnight, home time. */
@@ -395,7 +413,7 @@ class SettingsViewModel(
             id = SettingsAction.EveningSummary,
             name = text.eveningSummary,
             value = text.eveningSummaryValue,
-            icon = "nightlight",
+            icon = "insights",
             switchedOn = choices.eveningSummary,
         ).takeIf { saveEveningSummary != null },
         SettingsRowUiModel(

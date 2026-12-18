@@ -73,6 +73,7 @@ val settingsModule: Module = module {
             observeRowDays = get<ObserveTransactionsUseCase>()(LedgerSpan.All).map { snapshot ->
                 (snapshot as? LedgerSnapshot.Rows)?.transactions.orEmpty().map { Instant.fromEpochMilliseconds(it.occurredAtEpochMillis).toLocalDateTime(HomeTime).date }
             },
+            usage = getOrNull() ?: UsageLog.None,
         )
     }
 

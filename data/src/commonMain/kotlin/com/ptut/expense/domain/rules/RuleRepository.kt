@@ -42,4 +42,10 @@ interface RuleRepository {
 
     /** A name for a shop read as noise. Nothing filed changes; every row shows the name from now on. */
     suspend fun rename(id: String, displayName: String?)
+
+    /**
+     * #146: the reader moved a row the built-in shop list filed, so their pick becomes the shop's
+     * rule and wins from the next slip. A shop that already has a money-out rule keeps it.
+     */
+    suspend fun remember(counterparty: String, categoryId: String, atEpochMillis: Long) {}
 }

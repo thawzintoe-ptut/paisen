@@ -72,6 +72,9 @@ object BuiltInShops {
         return MerchantRule(counterparty = counterparty, categoryId = shop.categoryId, id = ID_PREFIX + shop.key)
     }
 
+    /** The list's key for [counterparty] ("lawson"), whatever the branch, or null when it is not on the list. */
+    fun keyFor(counterparty: String): String? = ruleFor(counterparty)?.id?.removePrefix(ID_PREFIX)
+
     /** A short name only counts as the whole first word, with a branch number at most: BTS, not BTSGROUP. */
     private fun String.fits(firstWord: String): Boolean =
         length >= LONG_NAME || firstWord == this || (firstWord.startsWith(this) && firstWord.drop(length).all { it.isDigit() })

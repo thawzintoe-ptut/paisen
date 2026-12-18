@@ -13,6 +13,13 @@ import com.ptut.expense.domain.slip.SlipField
 import com.ptut.expense.domain.slip.SlipOwner
 import com.ptut.expense.domain.slip.SlipParser
 import com.ptut.expense.domain.slip.SlipRead
+import com.ptut.expense.domain.usage.UsageCount
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageReason
+import com.ptut.expense.domain.usage.UsageValue
 import com.ptut.expense.platform.ocr.SlipTextReader
 import com.ptut.expense.platform.photos.SlipCandidate
 import com.ptut.expense.platform.photos.SlipSource
@@ -79,12 +86,16 @@ class SlipImporterTest {
         store: InMemoryImportStore,
         clock: Clock = FixedClock(now),
         owner: SlipOwnerBook = SlipOwnerBook.Unknown,
+        askedShops: Set<String> = emptySet(),
+        usage: UsageLog = UsageLog.None,
     ) = SlipImporter(
         source = source,
         reader = FakeSlipTextReader(),
         store = store,
         clock = clock,
         owner = owner,
+        askedShops = { askedShops },
+        usage = usage,
         // The test's own dispatcher, so the scanning flag and the journal are read in step.
         work = EmptyCoroutineContext,
         newId = { "id-${store.filed.size}-${store.runs.size}" },
@@ -183,6 +194,55 @@ class SlipImporterTest {
 
         assertEquals(0, summary.filed)
         assertEquals(1, summary.queued)
+    }
+
+    @Test
+    fun `a common shop the reader forgot is asked about again`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(), capturedAt())
+
+        val summary = importer(source, store, askedShops = setOf("lawson")).run()
+
+        assertEquals(0, summary.filed)
+        assertEquals(ReviewReason.NewMerchant, store.queued.single().reason)
+    }
+
+    @Test
+    fun `a run that meets slips is counted with each number as a range`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(), capturedAt())
+        source.add("b.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
+        val usage = CountedUsage()
+
+        importer(source, store, usage = usage).run()
+
+        val counts = mapOf<UsageKey, UsageValue>(
+            UsageKey.Filed to UsageCount(1),
+            UsageKey.Queued to UsageCount(1),
+            UsageKey.Unreadable to UsageCount(0),
+            UsageKey.Thai to UsageCount(0),
+        )
+        assertEquals(listOf(UsageEvent.ImportFound to counts), usage.sent.filter { it.first == UsageEvent.ImportFound })
+    }
+
+    @Test
+    fun `a run that meets nothing new sends nothing`() = runTest {
+        val usage = CountedUsage()
+
+        importer(FakeSlipSource(), InMemoryImportStore(), usage = usage).run()
+
+        assertEquals(emptyList(), usage.sent)
+    }
+
+    @Test
+    fun `a run that cannot scan is counted with its reason`() = runTest {
+        val usage = CountedUsage()
+
+        importer(FakeSlipSource().apply { scanFails = true }, InMemoryImportStore(), usage = usage).run()
+
+        assertEquals(listOf(UsageEvent.ImportFailed to mapOf<UsageKey, UsageValue>(UsageKey.Reason to UsageReason.Other)), usage.sent)
     }
 
     @Test
@@ -746,6 +806,16 @@ class SlipImporterTest {
 
             run.await()
             assertEquals(false, awaitItem(), "the importer never stopped scanning")
+        }
+    }
+
+    private class CountedUsage : UsageLog {
+        val sent = mutableListOf<Pair<UsageEvent, Map<UsageKey, UsageValue>>>()
+
+        override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) = Unit
+
+        override fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean>) {
+            sent += event to values
         }
     }
 }

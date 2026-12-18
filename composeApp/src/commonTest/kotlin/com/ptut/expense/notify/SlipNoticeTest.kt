@@ -41,4 +41,10 @@ class SlipNoticeTest {
         assertEquals("1 slip to check", summary(queued = 1).toCheckNotice()?.title)
         assertNull(summary().toCheckNotice())
     }
+
+    @Test
+    fun theToCheckNoticeCountsEverySlipWaitingNotOnlyThisRunsOnes() {
+        assertEquals("6 slips to check", summary(queued = 1).toCheckNotice(waiting = 6)?.title)
+        assertNull(summary().toCheckNotice(waiting = 6))
+    }
 }

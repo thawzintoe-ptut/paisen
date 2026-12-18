@@ -15,9 +15,12 @@ import com.ptut.expense.domain.home.ChooseHomeUseCase
 import com.ptut.expense.domain.play.MarkWelcomedUseCase
 import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.usage.UsageAnswer
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageStep
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -122,6 +126,12 @@ class OnboardingViewModel(
                 savedState[GOAL_NAME_KEY] = it.goalName
             }
         }
+        // Where first run loses people: each step once as it comes on screen.
+        viewModelScope.launch {
+            state.map { it.step }.distinctUntilChanged().collect { step ->
+                usage.log(UsageEvent.OnboardingStep, mapOf(UsageKey.Step to step.toUsage()))
+            }
+        }
     }
 
     val uiState: StateFlow<OnboardingUiState> = state.asStateFlow()
@@ -189,6 +199,8 @@ class OnboardingViewModel(
             try {
                 photoAccess.ask()
                 readAccess()
+                val answer = if (state.value.access is SlipAccess.Granted) UsageAnswer.Granted else UsageAnswer.Denied
+                usage.log(UsageEvent.PhotoAccess, mapOf(UsageKey.Answer to answer))
                 state.update { if (it.step == OnboardingStep.Promise) it.copy(step = OnboardingStep.Slips) else it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -237,6 +249,7 @@ class OnboardingViewModel(
 
     /** Slips to Goal, whatever the answer was: NFR-2's path for a reader who would rather type. */
     fun skip() {
+        if (state.value.access == SlipAccess.Unasked) usage.log(UsageEvent.PhotoAccess, mapOf(UsageKey.Answer to UsageAnswer.Skipped))
         state.update { it.copy(step = OnboardingStep.Goal) }
     }
 
@@ -286,8 +299,9 @@ class OnboardingViewModel(
                 // A goal that failed to save is not a reason to keep the reader on first run.
                 goal?.let { save -> runSuspendCatching { save() }.onFailure { toasts?.show(ToastMessage(AppText.copy.settings.didNotWork)) } }
                 markWelcomed?.invoke()
-                onboarding.finish(slipsAllowed = state.value.access is SlipAccess.Granted)
-                usage.log(UsageEvent.OnboardingFinished)
+                val slipsAllowed = state.value.access is SlipAccess.Granted
+                onboarding.finish(slipsAllowed = slipsAllowed)
+                usage.log(UsageEvent.OnboardingFinished, mapOf(UsageFlag.SlipsAllowed to slipsAllowed))
             } finally {
                 finishing = false
             }
@@ -380,4 +394,10 @@ private fun GoalPreset.goalName(): String = AppText.copy.onboarding.let { text -
         GoalPreset.SomethingNew -> text.goalNew
         GoalPreset.Cushion -> text.goalCushion
     }
+}
+
+private fun OnboardingStep.toUsage() = when (this) {
+    OnboardingStep.Promise -> UsageStep.Promise
+    OnboardingStep.Slips -> UsageStep.Slips
+    OnboardingStep.Goal -> UsageStep.Goal
 }
