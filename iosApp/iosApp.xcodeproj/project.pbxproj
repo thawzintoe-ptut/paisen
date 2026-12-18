@@ -18,6 +18,7 @@
 		1A000000000000000000000C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000009 /* Assets.xcassets */; };
 		1A0000000000000000000032 /* GoogleService-Info.plist in Resources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000031 /* GoogleService-Info.plist */; };
 		1A0000000000000000000035 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = 1A0000000000000000000034 /* FirebaseMessaging */; };
+		1A0000000000000000000039 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 1A0000000000000000000038 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +37,7 @@
 		1A0000000000000000000029 /* my */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = my; path = my.lproj/Localizable.strings; sourceTree = "<group>"; };
 		1A000000000000000000002C /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		1A0000000000000000000036 /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Config.xcconfig; sourceTree = "<group>"; };
+		1A0000000000000000000038 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -90,6 +92,7 @@
 				1A0000000000000000000020 /* Info.plist */,
 				1A0000000000000000000031 /* GoogleService-Info.plist */,
 				1A0000000000000000000023 /* iosApp.entitlements */,
+				1A0000000000000000000038 /* PrivacyInfo.xcprivacy */,
 			);
 			path = iosApp;
 			sourceTree = "<group>";
@@ -165,6 +168,7 @@
 				1A0000000000000000000027 /* Localizable.strings in Resources */,
 				1A000000000000000000002B /* AppShortcuts.strings in Resources */,
 				1A0000000000000000000032 /* GoogleService-Info.plist in Resources */,
+				1A0000000000000000000039 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -309,6 +313,7 @@
 					ComposeApp,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.ptut.expense;
+				PAISEN_APS_ENVIRONMENT = development;
 				PAISEN_LINK_DOMAIN = paisen-expense.web.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -347,6 +352,7 @@
 					ComposeApp,
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.ptut.expense;
+				PAISEN_APS_ENVIRONMENT = production;
 				PAISEN_LINK_DOMAIN = paisen-expense.web.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(PAISEN_PROVISIONING_PROFILE)";

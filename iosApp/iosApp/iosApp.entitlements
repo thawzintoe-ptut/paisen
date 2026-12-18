@@ -13,8 +13,9 @@
 		<string>applinks:$(PAISEN_LINK_DOMAIN)</string>
 	</array>
 	<!-- Shared-group pushes. The Push Notifications capability needs a paid Apple Developer team;
-	     until the owner has one, no iPhone registers a token and this key changes nothing. -->
+	     until the owner has one, no iPhone registers a token and this key changes nothing.
+	     Debug builds use Apple's development push server, Release ones (TestFlight) production. -->
 	<key>aps-environment</key>
-	<string>development</string>
+	<string>$(PAISEN_APS_ENVIRONMENT)</string>
 </dict>
 </plist>
