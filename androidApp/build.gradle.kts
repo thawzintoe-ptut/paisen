@@ -105,8 +105,9 @@ dependencies {
     // and the service live in src/debug, so a release build is unchanged.
     debugImplementation(libs.androidx.appfunctions)
     add("kspDebug", libs.androidx.appfunctions.compiler)
+    // LiteRT and appfunctions bring an older Guava with a deserialization bug (Dependabot #81).
     constraints {
-        debugImplementation(libs.guava)
+        implementation(libs.guava)
     }
 }
 
