@@ -1,0 +1,35 @@
+package com.ptut.expense.notify
+
+import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.formatCompact
+import com.ptut.expense.importer.ImportSummary
+import com.ptut.expense.locale.AppText
+
+/** #141: one notification about a run. [fixId] is the one slip a Fix opens; null for several. */
+data class SlipNotice(val title: String, val body: String, val fixId: String? = null)
+
+/** What a run filed: one slip by name, several as a count and a total; null when it filed none. */
+fun ImportSummary.filedNotice(categories: List<Category>): SlipNotice? {
+    val text = AppText.copy.slips
+    val one = filedSlips.singleOrNull()
+    return when {
+        filedSlips.isEmpty() -> null
+
+        one != null -> SlipNotice(
+            title = text.noticeOneTitle,
+            body = listOfNotNull(one.amount.formatCompact(), one.counterparty.trim(), categories.firstOrNull { it.id == one.categoryId }?.name)
+                .joinToString(" · "),
+            fixId = one.transactionId,
+        )
+
+        else -> SlipNotice(
+            title = text.noticeManyTitle(filedSlips.size),
+            body = text.noticeManyBody(filedSlips.fold(Satang(0L)) { sum, slip -> sum + slip.amount }.formatCompact()),
+        )
+    }
+}
+
+/** What a run left in To check; null when it queued none. */
+fun ImportSummary.toCheckNotice(): SlipNotice? =
+    queued.takeIf { it > 0 }?.let { SlipNotice(AppText.copy.slips.noticeToCheckTitle(it), AppText.copy.slips.noticeToCheckBody) }

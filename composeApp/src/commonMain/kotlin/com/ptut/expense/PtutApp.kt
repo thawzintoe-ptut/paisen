@@ -35,6 +35,7 @@ import com.ptut.expense.domain.dayPartAt
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.settings.AppSettings
+import com.ptut.expense.domain.settings.ReviewAsks
 import com.ptut.expense.domain.slip.SlipPictures
 import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
@@ -55,9 +56,11 @@ import com.ptut.expense.nav.settingsRoutes
 import com.ptut.expense.nav.sharedRoutes
 import com.ptut.expense.nav.switchTab
 import com.ptut.expense.nav.todayRoutes
+import com.ptut.expense.notify.SummaryOnResume
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingView
 import com.ptut.expense.onboarding.OnboardingViewModel
+import com.ptut.expense.platform.review.rememberReviewAsk
 import com.ptut.expense.recovery.RestoreAfterRecovery
 import com.ptut.expense.shared.SignedOutElsewhereSheet
 import com.ptut.expense.sync.InviteLinks
@@ -302,6 +305,8 @@ private fun LedgerShell() {
         when (link) {
             is TodayLink.Edit -> navController.editTransaction(link.transactionId)
             is TodayLink.Jar -> navController.pushSingle(PtutRoute.GoalJar(goalId = link.goalId))
+            TodayLink.Review -> navController.pushSingle(PtutRoute.Review)
+            TodayLink.Today -> navController.selectTab(BarDestination.Today)
         }
     }
 
@@ -322,6 +327,17 @@ private fun LedgerShell() {
     val sharedSync = remember(koin) { koin.getOrNull<SharedSync>() }
     SyncOnResume(sharedSync)
     PlayOnResume()
+    SummaryOnResume()
+
+    // #149: a good moment asked for a review; the dialog needs the screen, so it is raised here.
+    val askForReview = rememberReviewAsk()
+    val reviewDue by ReviewAsks.due.collectAsStateWithLifecycle()
+    LaunchedEffect(reviewDue) {
+        if (reviewDue) {
+            ReviewAsks.consume()
+            askForReview()
+        }
+    }
 
     // #123: the reader's Transparency switch, and whether this device can blur at all.
     val choices by koinInject<AppSettings>().choices.collectAsStateWithLifecycle()

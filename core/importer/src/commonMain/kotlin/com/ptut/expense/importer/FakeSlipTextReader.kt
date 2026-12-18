@@ -25,15 +25,15 @@ class FakeSlipTextReader : SlipTextReader {
  */
 object SlipTranscripts {
 
-    /** Reads in full, and its merchant repeats across four real slips. */
+    /** Reads in full. Its shop is not on #146's list, so its first slip is still a question. */
     val readable: String = """
         Payment Completed
         15 Aug 26  9:25 AM
         MR. SOMCHAI J
         KBank
         xxx-x-xxxxx-x
-        LAWSON108_P3793 THE LIVIN
-        SAHA LAWSON CO.,LTD.
+        KOPI BAR SUKHUMVIT 23
+        KOPI BAR CO.,LTD.
         Transaction ID:
         016200000007AQR00007
         Amount:
@@ -49,8 +49,8 @@ object SlipTranscripts {
         MR. SOMCHAI J
         KBank
         xxx-x-xxxxx-x
-        LAWSON108_P3793 THE LIVIN
-        SAHA LAWSON CO.,LTD.
+        KOPI BAR SUKHUMVIT 23
+        KOPI BAR CO.,LTD.
         Transaction ID:
         016200000011BQR00011
         Amount:

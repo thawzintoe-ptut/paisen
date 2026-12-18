@@ -8,8 +8,10 @@ import com.ptut.expense.domain.ImportFailureKind
 import com.ptut.expense.domain.ImportOutcome
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.ReviewReason
+import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.folders.FolderReadTally
+import com.ptut.expense.domain.rules.BuiltInShops
 import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.rules.RuleEngine
 import com.ptut.expense.domain.runSuspendCatching
@@ -69,7 +71,12 @@ data class ImportSummary(
     val unreadable: Int,
     /** #143: of [unreadable], the K PLUS slips saved in Thai. */
     val thaiSlips: Int = 0,
+    /** #141: what this run filed, oldest first, for the slip notification. */
+    val filedSlips: List<FiledNotice> = emptyList(),
 )
+
+/** #141: one slip this run filed, enough to name it in a notification and open it for a fix. */
+data class FiledNotice(val transactionId: String, val amount: Satang, val counterparty: String, val categoryId: String)
 
 /**
  * Where one picture went on a run (#219), so a slip shared in by hand can say so. [NotReadYet]: the
@@ -139,6 +146,9 @@ class SlipImporter(
     private val scanning = Mutex()
 
     private val running = MutableStateFlow(false)
+
+    /** #141: this run's filed slips. Only touched under [scanning]'s lock, one run at a time. */
+    private val filedNow = mutableListOf<FiledNotice>()
 
     /**
      * Whether a scan is happening right now, so the freshness chip can say so.
@@ -213,6 +223,7 @@ class SlipImporter(
         }
 
         val rules = store.rules()
+        filedNow.clear()
         var tally = Tally()
         val readPerFolder = mutableMapOf<String, Int>()
         // The folders this run's rows came from, for Activity's line (#170).
@@ -244,7 +255,7 @@ class SlipImporter(
                 thaiSlips = tally.thai,
             ),
         )
-        return tally.summarise(ImportOutcome.Success, candidates.size)
+        return tally.summarise(ImportOutcome.Success, candidates.size, filedNow.toList())
     }
 
     /**
@@ -354,6 +365,8 @@ class SlipImporter(
         direction: Direction,
     ): Outcome {
         val rule = RuleEngine.ruleFor(read.counterparty, rules, direction)
+            // #146: a shop everyone knows needs no question; the reader's own rule above still wins.
+            ?: BuiltInShops.ruleFor(read.counterparty, direction)?.takeIf { builtIn -> store.categoryIds()?.contains(builtIn.categoryId) != false }
             // FR-11: the first slip from a merchant is a question, not a guess. Every one after
             // it is filed without asking, because by then the reader has answered.
             ?: return queue(candidate, hash, read, ReviewReason.NewMerchant, direction)
@@ -367,9 +380,10 @@ class SlipImporter(
             ForeignAmount(read.currency, read.amount.toMinorUnits(), rate)
         }
 
+        val transactionId = newId()
         val written = store.file(
             FiledSlip(
-                newId(),
+                transactionId,
                 hash,
                 read,
                 rule.categoryId,
@@ -386,7 +400,10 @@ class SlipImporter(
         source.delete(candidate.id)
 
         land(candidate, if (written) SlipPlace.Filed else SlipPlace.AlreadyRecorded, read.occurredAtEpochMillis)
-        if (written) usage.log(UsageEvent.SlipFiled, mapOf(UsageFlag.Checked to false))
+        if (written) {
+            usage.log(UsageEvent.SlipFiled, mapOf(UsageFlag.Checked to false))
+            filedNow += FiledNotice(transactionId, read.amount, read.counterparty, rule.categoryId)
+        }
         return if (written) Outcome.Filed else Outcome.AlreadySeen
     }
 
@@ -509,8 +526,8 @@ class SlipImporter(
             Outcome.Gone -> this
         }
 
-        fun summarise(outcome: ImportOutcome, found: Int) =
-            ImportSummary(outcome, found, filed, queued, alreadySeen, unreadable, thai)
+        fun summarise(outcome: ImportOutcome, found: Int, filedSlips: List<FiledNotice> = emptyList()) =
+            ImportSummary(outcome, found, filed, queued, alreadySeen, unreadable, thai, filedSlips)
     }
 }
 

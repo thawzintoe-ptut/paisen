@@ -21,6 +21,7 @@ import com.ptut.expense.domain.home.ChooseHomeUseCase
 import com.ptut.expense.domain.home.ConvertHomeCurrencyUseCase
 import com.ptut.expense.domain.home.IsLedgerEmptyUseCase
 import com.ptut.expense.domain.home.PreviewConversionUseCase
+import com.ptut.expense.domain.usage.UsageLog
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -29,6 +30,9 @@ val settingsUseCases: Module = module {
     factory { SetMoodByTimeOfDayUseCase(get()) }
     factory { SetTransparencyUseCase(get()) }
     factory { SetWeeklyCheckInUseCase(get()) }
+    factory { SetSlipNoticesUseCase(get()) }
+    factory { SetEveningSummaryUseCase(get()) }
+    factory { ReviewMomentsUseCase(get(), getOrNull() ?: UsageLog.None) }
     factory { MarkExportedUseCase(get()) }
     factory { SetShareUsageUseCase(get()) }
     factory { SetSlipOwnerUseCase(get()) }

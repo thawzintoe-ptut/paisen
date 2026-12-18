@@ -99,6 +99,9 @@ interface ImportStore {
     /** Read once per run rather than held open: a rule added mid-run belongs to the next one. */
     suspend fun rules(): List<MerchantRule>
 
+    /** #146: the category ids that exist, so a built-in shop never files into a deleted one; null when unknown. */
+    suspend fun categoryIds(): Set<String>? = null
+
     /** F3 tier one, file identity. */
     suspend fun isImported(hash: String): Boolean
 

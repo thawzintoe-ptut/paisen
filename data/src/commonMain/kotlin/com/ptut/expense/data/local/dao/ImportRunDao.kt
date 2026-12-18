@@ -49,6 +49,7 @@ interface ImportRunDao {
      * row behind, and an unfinished row is evidence; writing only on success would leave nothing
      * at all and the UI would read the last good run as still current.
      */
+
     /** #143: an empty run every fifteen minutes is a log, not a record; the newest success stays for freshness. */
     @Query(
         """

@@ -49,7 +49,7 @@ data class TodayPlay(
     val challengeProgress: ChallengeProgress? = null,
     /** The shelf of ways in, each null or false while its part is off or has nothing to show. */
     val shelf: PlayShelf = PlayShelf(),
-    /** #102: the first seven days after first run. Games and stamps wait for day 8; a goal's jar does not. */
+    /** #102: the first seven days after first run. Games and stamps wait for day 8; the run and a goal's jar do not. */
     val firstWeek: Boolean = false,
     /** Which of the seven waiting days this is, 1 on the day of first run; 0 outside the first week. */
     val firstWeekDay: Int = 0,
@@ -113,7 +113,14 @@ class ObserveTodayPlayUseCase(
         val firstWeek = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY) && (parts.any || extras.anyButJar)
         if (firstWeek) {
             val goalId = goals.lastOrNull { it.archivedAtEpochMillis == null }?.id.takeIf { extras.jar }
-            return@combine TodayPlay(shelf = PlayShelf(jar = goalId != null, goalId = goalId), firstWeek = true, firstWeekDay = (welcomedOn.daysUntil(today) + 1).coerceIn(1, FIRST_WEEK_DAYS), jar = jar)
+            return@combine TodayPlay(
+                // #147 (ADR 0002): the To check streak shows from day 1; games and stamps still wait.
+                run = days.playRun(today).takeIf { parts.run },
+                shelf = PlayShelf(jar = goalId != null, goalId = goalId),
+                firstWeek = true,
+                firstWeekDay = (welcomedOn.daysUntil(today) + 1).coerceIn(1, FIRST_WEEK_DAYS),
+                jar = jar,
+            )
         }
         val thisMonday = mondayOfWeekOf(today)
         val lastMonday = thisMonday.minus(1, DateTimeUnit.WEEK)

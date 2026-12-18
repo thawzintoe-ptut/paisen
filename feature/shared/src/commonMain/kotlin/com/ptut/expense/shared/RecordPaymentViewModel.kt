@@ -110,6 +110,8 @@ class RecordPaymentViewModel(
     private val prefillAmount: String? = null,
     /** The half-typed payment, kept through Android killing the process. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
+    /** #149: a payment that settles the group is a good moment to ask for a review. */
+    private val goodMoment: () -> Unit = {},
 ) : ViewModel() {
 
     private val snapshot = observeSnapshot()
@@ -220,6 +222,8 @@ class RecordPaymentViewModel(
             }
             if (settlesGroup) haptics?.milestone() else haptics?.saved()
             usage.log(UsageEvent.PaymentRecorded)
+            // #149: a group settled up is a good moment to ask for a review.
+            if (settlesGroup) goodMoment()
             toasts?.show(
                 ToastMessage(
                     text = if (settlesGroup) AppText.copy.shared.payment.allSquareIn(group.name) else AppText.copy.shared.payment.recorded,

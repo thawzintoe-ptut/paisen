@@ -55,7 +55,11 @@ class FakeSlipSource(
  * The store, in memory, enforcing the same two keys SQLite does: the unique hash on
  * `imported_slip` and `queued_slip`, and the F3 content index on `transactions`.
  */
-class InMemoryImportStore(rules: List<MerchantRule> = emptyList()) : ImportStore {
+class InMemoryImportStore(
+    rules: List<MerchantRule> = emptyList(),
+    /** #146: the categories that exist; null files a common shop into any of them. */
+    private val categories: Set<String>? = null,
+) : ImportStore {
 
     private val rules = rules.toMutableList()
 
@@ -70,6 +74,8 @@ class InMemoryImportStore(rules: List<MerchantRule> = emptyList()) : ImportStore
     private val contentKeys = mutableSetOf<Triple<String, Long, Long>>()
 
     override suspend fun rules(): List<MerchantRule> = rules
+
+    override suspend fun categoryIds(): Set<String>? = categories
 
     override suspend fun rateFor(currency: String): Rate? = rates[currency]
 

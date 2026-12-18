@@ -46,6 +46,7 @@ import com.ptut.expense.domain.play.SkipJarDayUseCase
 import com.ptut.expense.domain.play.TodayPlay
 import com.ptut.expense.domain.rules.ShopNames
 import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.settings.ReviewMomentsUseCase
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.today.GetHomeSummaryUseCase
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
@@ -310,6 +311,8 @@ class HomeViewModel(
     /** #143: the import run whose Thai slips card got Not now. None where nothing binds it. */
     thaiSlipsDismissed: Flow<String?> = flowOf(null),
     private val dismissThaiSlips: (runId: String) -> Unit = {},
+    /** #149: a day Today opened, and a jar a slip filled, count toward a review ask. */
+    private val reviewMoments: ReviewMomentsUseCase? = null,
 ) : ViewModel() {
 
     /**
@@ -354,6 +357,7 @@ class HomeViewModel(
 
     init {
         usage.log(UsageEvent.TodayOpened)
+        reviewMoments?.todayOpened()
         watchDeposits(deposits, goals)
         // The first read only learns what is there, so a cold start or a new holder never replays a toast.
         viewModelScope.launch {
@@ -440,6 +444,7 @@ class HomeViewModel(
                     val name = names[deposit.goalId] ?: return@forEach
                     toasts?.show(ToastMessage(text = text.jarFilled(deposit.amount.formatCompact(), name), action = ToastAction(text.jarSee) { TodayLinks.offer(TodayLink.Jar(deposit.goalId)) }))
                 }
+                reviewMoments?.goodMoment()
             }
         }
     }

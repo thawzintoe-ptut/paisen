@@ -102,6 +102,7 @@ class PlaySettingsViewModel(
     }
 
     /** Every tip shows again, and tips come back on if they were skipped. */
+
     /** The first find's card and the Thai slips card are not tips, so they stay put away (#145, #143). */
     fun showTipsAgain() = setChoices {
         it.copy(tips = true, seenTips = it.seenTips.filterTo(HashSet()) { tip -> tip == FIRST_FIND_SEEN || tip.startsWith(THAI_SLIPS_SEEN) })

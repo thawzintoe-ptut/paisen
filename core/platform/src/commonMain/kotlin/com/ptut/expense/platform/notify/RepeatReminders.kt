@@ -33,10 +33,13 @@ expect fun rememberNotificationAsk(): NotificationAsk
  */
 expect fun repeatReminders(context: PtutDatabaseContext, kind: ReminderKind = ReminderKind.Repeat): RepeatReminders
 
-/** The two sets of local reminders, each replaced on its own. */
+/** The sets of local reminders, each replaced on its own. */
 enum class ReminderKind(val tag: String) {
     Repeat("repeat"),
 
     /** #83 (D15): Monday 09:00, while a guess is waiting. */
     Play("play"),
+
+    /** #142: iOS's evening summaries, set a week ahead. */
+    Evening("evening"),
 }

@@ -74,6 +74,7 @@ import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.sky.SkyBottomSheet
+import com.ptut.expense.ui.sky.SkyClockTimeDialog
 import com.ptut.expense.ui.sky.SkyGroupedCard
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -281,6 +282,7 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
     // The two rows that open a sheet over Settings: the account, and the small help list.
     var accountSheet by rememberSaveable { mutableStateOf(AccountSheet.None) }
     var helpOpen by rememberSaveable { mutableStateOf(false) }
+    var pickingEveningTime by rememberSaveable { mutableStateOf(false) }
     val account = koinViewModel<AccountViewModel>()
     val accountState by account.uiState.collectAsStateWithLifecycle()
     // Picked once at the tap, so signing out inside the card closes it instead of swapping in the sign-in sheet.
@@ -329,8 +331,17 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
 
             SettingsAction.Help -> helpOpen = true
 
+            SettingsAction.EveningTime -> pickingEveningTime = true
+
             else -> action.destination()?.let { nav.navigate(it) { launchSingleTop = true } }
         }
+    }
+    if (pickingEveningTime) {
+        SkyClockTimeDialog(
+            minutes = state.eveningMinutes,
+            onPick = { settings.setEveningTime(it) },
+            onDismiss = { pickingEveningTime = false },
+        )
     }
     if (helpOpen) {
         SkyBottomSheet(onDismissRequest = { helpOpen = false }) { sheet ->
@@ -373,6 +384,10 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
 
             SettingsAction.WeeklyCheckIn -> settings.setWeeklyCheckIn(on)
 
+            SettingsAction.SlipNotices -> settings.setSlipNotices(on)
+
+            SettingsAction.EveningSummary -> settings.setEveningSummary(on)
+
             SettingsAction.ShareUsage -> settings.setShareUsage(on)
 
             SettingsAction.Transparency -> settings.setTransparency(on)
@@ -388,7 +403,7 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
             // Rows with no switch.
             SettingsAction.SlipSource, SettingsAction.KeepFailedSlips, SettingsAction.SlipOwner,
             SettingsAction.Activity, SettingsAction.Categories, SettingsAction.ShopRules, SettingsAction.NoteTone,
-            SettingsAction.Language, SettingsAction.ExportLedger, SettingsAction.ImportLedger,
+            SettingsAction.EveningTime, SettingsAction.Language, SettingsAction.ExportLedger, SettingsAction.ImportLedger,
             SettingsAction.Timezone, SettingsAction.HomeCurrency,
             SettingsAction.Assistant, SettingsAction.Feedback, SettingsAction.RateApp,
             SettingsAction.ShareApp, SettingsAction.Licences,

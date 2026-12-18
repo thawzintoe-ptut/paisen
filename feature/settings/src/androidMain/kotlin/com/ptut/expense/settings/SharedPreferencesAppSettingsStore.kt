@@ -17,6 +17,12 @@ private const val MOOD_BY_TIME_OF_DAY = "mood-by-time-of-day"
 private const val TRANSPARENCY = "transparency"
 private const val APP_LOCK = "app-lock"
 private const val WEEKLY_CHECK_IN = "weekly-check-in"
+private const val SLIP_NOTICES = "slip-notices"
+private const val EVENING_SUMMARY = "evening-summary"
+private const val EVENING_MINUTES = "evening-summary-minutes"
+private const val REVIEW_OPEN_DAYS = "review-open-days"
+private const val REVIEW_LAST_OPEN_DAY = "review-last-open-day"
+private const val REVIEW_ASKED_AT = "review-asked-at"
 private const val TARGET_CATEGORY = "weekly-target-category"
 private const val TARGET_SATANG = "weekly-target-satang"
 private const val OWNER_NAME = "slip-owner-name"
@@ -69,6 +75,12 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             transparency = choices.getBoolean(TRANSPARENCY, shipped.transparency),
             appLock = choices.getBoolean(APP_LOCK, shipped.appLock),
             weeklyCheckIn = choices.getBoolean(WEEKLY_CHECK_IN, shipped.weeklyCheckIn),
+            slipNotices = choices.getBoolean(SLIP_NOTICES, shipped.slipNotices),
+            eveningSummary = choices.getBoolean(EVENING_SUMMARY, shipped.eveningSummary),
+            eveningSummaryMinutes = choices.getInt(EVENING_MINUTES, shipped.eveningSummaryMinutes),
+            reviewOpenDays = choices.getInt(REVIEW_OPEN_DAYS, 0),
+            reviewLastOpenDay = choices.getString(REVIEW_LAST_OPEN_DAY, null),
+            reviewAskedAt = choices.getLong(REVIEW_ASKED_AT, 0L),
             weeklyTarget = choices.getString(TARGET_CATEGORY, null)?.let { id ->
                 choices.getLong(TARGET_SATANG, 0L).takeIf { it > 0L }?.let { WeeklyTarget(id, Satang.ofMinorUnits(it)) }
             },
@@ -113,6 +125,12 @@ class SharedPreferencesAppSettingsStore(context: Context) : AppSettingsStore {
             .putBoolean(TRANSPARENCY, choices.transparency)
             .putBoolean(APP_LOCK, choices.appLock)
             .putBoolean(WEEKLY_CHECK_IN, choices.weeklyCheckIn)
+            .putBoolean(SLIP_NOTICES, choices.slipNotices)
+            .putBoolean(EVENING_SUMMARY, choices.eveningSummary)
+            .putInt(EVENING_MINUTES, choices.eveningSummaryMinutes)
+            .putInt(REVIEW_OPEN_DAYS, choices.reviewOpenDays)
+            .putString(REVIEW_LAST_OPEN_DAY, choices.reviewLastOpenDay)
+            .putLong(REVIEW_ASKED_AT, choices.reviewAskedAt)
             .putString(TARGET_CATEGORY, choices.weeklyTarget?.categoryId)
             .putLong(TARGET_SATANG, choices.weeklyTarget?.amount?.toMinorUnits() ?: 0L)
             .putString(OWNER_NAME, choices.slipOwner.name)

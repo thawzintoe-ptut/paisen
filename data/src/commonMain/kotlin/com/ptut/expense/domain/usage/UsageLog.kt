@@ -15,6 +15,9 @@ enum class UsageEvent(val wire: String) {
     /** Sent at most once a day, however often Today opens. */
     TodayOpened("today_opened"),
 
+    /** #149: the review dialog was asked for. A count only; whether it showed is the store's. */
+    ReviewAsked("review_asked"),
+
     /** #128: Reports opened from Today's category line, so the hero card's door can be counted. */
     ReportsOpened("reports_opened"),
     AppStarted("app_started"),

@@ -11,6 +11,12 @@ sealed interface TodayLink {
 
     /** J05: the jar toast's See. */
     data class Jar(val goalId: String) : TodayLink
+
+    /** #141: a notification's Check opens To check. */
+    data object Review : TodayLink
+
+    /** #141, #142: a notification's body opens Today, wherever the app was left. */
+    data object Today : TodayLink
 }
 
 /**

@@ -29,6 +29,17 @@ data class AppChoices(
     val appLock: Boolean = false,
     /** Monday's card on Today about last week (#20). On, so the check-in is there to find. */
     val weeklyCheckIn: Boolean = true,
+    /** #141: a notification when a slip is filed or waits in To check. Per phone, so not in backups. */
+    val slipNotices: Boolean = true,
+    /** #142, #148: the evening summary and Sunday's week recap. Per phone, so not in backups. */
+    val eveningSummary: Boolean = true,
+    /** #142: when the evening summary comes, in minutes after midnight home time. */
+    val eveningSummaryMinutes: Int = DEFAULT_EVENING_MINUTES,
+    /** #149: on how many days Today was opened, and the last of them (ISO date). Per phone. */
+    val reviewOpenDays: Int = 0,
+    val reviewLastOpenDay: String? = null,
+    /** #149: when the review dialog was last asked for, or 0 before the first ask. */
+    val reviewAskedAt: Long = 0L,
     /** #21: the one spend-less target, or null with none set. */
     val weeklyTarget: WeeklyTarget? = null,
     /** #26: your name as slips print it, learned from your own slips or set by hand. */
@@ -76,6 +87,10 @@ data class PlayChoices(
 
 /** #145: kept in [PlayChoices.seenTips] once the first find's card is put away, or a restore brought rows in. */
 const val FIRST_FIND_SEEN: String = "first_find"
+
+/** #142: 20:00. */
+const val DEFAULT_EVENING_MINUTES: Int = 20 * 60
+private const val MINUTES_IN_DAY = 24 * 60
 
 /** #143: kept in [PlayChoices.seenTips] as this prefix plus the import run whose Thai card got Not now. */
 const val THAI_SLIPS_SEEN: String = "thai_slips:"
@@ -128,6 +143,19 @@ class AppSettings(private val store: AppSettingsStore) {
     fun setAppLock(on: Boolean) = update { it.copy(appLock = on) }
 
     fun setWeeklyCheckIn(on: Boolean) = update { it.copy(weeklyCheckIn = on) }
+
+    fun setSlipNotices(on: Boolean) = update { it.copy(slipNotices = on) }
+
+    fun setEveningSummary(on: Boolean) = update { it.copy(eveningSummary = on) }
+
+    /** #149: counts [day] once, however often Today opens on it. */
+    fun recordOpenDay(day: String) = update {
+        if (it.reviewLastOpenDay == day) it else it.copy(reviewOpenDays = it.reviewOpenDays + 1, reviewLastOpenDay = day)
+    }
+
+    fun markReviewAsked(atEpochMillis: Long) = update { it.copy(reviewAskedAt = atEpochMillis) }
+
+    fun setEveningSummaryMinutes(minutes: Int) = update { it.copy(eveningSummaryMinutes = minutes.coerceIn(0, MINUTES_IN_DAY - 1)) }
 
     /** Null clears it. A target on another category replaces the old one: there is only ever one. */
     fun setWeeklyTarget(target: WeeklyTarget?) = update { it.copy(weeklyTarget = target) }

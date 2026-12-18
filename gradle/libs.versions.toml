@@ -45,6 +45,8 @@ guava = "33.7.2-android"
 # #207: FunctionGemma on the phone. LiteRT-LM runs it; Play's AI pack brings it, on Wi-Fi, when asked.
 litertlm = "0.20.0"
 playAiDelivery = "0.2.0-beta01"
+# #149: the in-app review dialog. The system decides whether it shows.
+playReview = "2.0.2"
 
 turbine = "1.2.1"
 
@@ -116,6 +118,7 @@ guava = { module = "com.google.guava:guava", version.ref = "guava" }
 # On-device assistant (#207)
 litertlm-android = { module = "com.google.ai.edge.litertlm:litertlm-android", version.ref = "litertlm" }
 play-ai-delivery = { module = "com.google.android.play:ai-delivery", version.ref = "playAiDelivery" }
+play-review = { module = "com.google.android.play:review-ktx", version.ref = "playReview" }
 
 # Test
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }

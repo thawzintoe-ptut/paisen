@@ -25,8 +25,8 @@ import com.ptut.expense.domain.play.GoalDay
 import com.ptut.expense.domain.play.StampKind
 import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.AppSettings
-import com.ptut.expense.domain.settings.FakeAppSettingsStore
 import com.ptut.expense.domain.settings.FIRST_FIND_SEEN
+import com.ptut.expense.domain.settings.FakeAppSettingsStore
 import com.ptut.expense.domain.settings.PlayChoices
 import com.ptut.expense.domain.slip.SlipOwner
 import com.ptut.expense.locale.AppText

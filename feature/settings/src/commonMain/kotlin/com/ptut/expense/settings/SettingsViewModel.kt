@@ -15,12 +15,15 @@ import com.ptut.expense.domain.importFix
 import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.settings.AppChoices
+import com.ptut.expense.domain.settings.DEFAULT_EVENING_MINUTES
 import com.ptut.expense.domain.settings.DisableAppLockUseCase
 import com.ptut.expense.domain.settings.EnableAppLockUseCase
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.settings.ObserveAssistantModelUseCase
+import com.ptut.expense.domain.settings.SetEveningSummaryUseCase
 import com.ptut.expense.domain.settings.SetMoodByTimeOfDayUseCase
 import com.ptut.expense.domain.settings.SetShareUsageUseCase
+import com.ptut.expense.domain.settings.SetSlipNoticesUseCase
 import com.ptut.expense.domain.settings.SetSlipOwnerUseCase
 import com.ptut.expense.domain.settings.SetTransparencyUseCase
 import com.ptut.expense.domain.settings.SetWeeklyCheckInUseCase
@@ -42,7 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /** Which row. It is the row's identity as well as the destination it opens. */
-enum class SettingsAction { GoalJar, Advanced, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
+enum class SettingsAction { GoalJar, Advanced, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, SlipNotices, EveningSummary, EveningTime, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
 
 /** Where Send feedback writes to. The same address PRIVACY.md and SECURITY.md give. */
 const val FEEDBACK_ADDRESS = "developer.ptut@gmail.com"
@@ -88,6 +91,8 @@ data class SettingsUiState(
     val help: List<SettingsRowUiModel> = emptyList(),
     /** The open goal the Goal jar row opens, or null to start one. */
     val goalId: String? = null,
+    /** #142: the evening summary's time, for the time picker to open on. */
+    val eveningMinutes: Int = DEFAULT_EVENING_MINUTES,
 ) {
     /** Every row on all three in screen order, for a reader that does not care which card holds it. */
     val rows: List<SettingsRowUiModel> get() = (groups + advanced).flatMap { it.rows } + help
@@ -113,6 +118,10 @@ class SettingsViewModel(
     private val saveWeeklyCheckIn: SetWeeklyCheckInUseCase,
     /** #115: the Share usage counts switch; null where no settings write is bound. */
     private val saveShareUsage: SetShareUsageUseCase? = null,
+    /** #141: the slip notification switch; null where no settings write is bound. */
+    private val saveSlipNotices: SetSlipNoticesUseCase? = null,
+    /** #142, #148: the evening summary switch and its time; null where no settings write is bound. */
+    private val saveEveningSummary: SetEveningSummaryUseCase? = null,
     private val saveSlipOwner: SetSlipOwnerUseCase,
     private val enableAppLock: EnableAppLockUseCase,
     private val disableAppLock: DisableAppLockUseCase,
@@ -166,6 +175,19 @@ class SettingsViewModel(
     }
 
     fun setWeeklyCheckIn(on: Boolean) = saveWeeklyCheckIn(on)
+
+    fun setSlipNotices(on: Boolean) {
+        saveSlipNotices?.invoke(on)
+    }
+
+    fun setEveningSummary(on: Boolean) {
+        saveEveningSummary?.invoke(on)
+    }
+
+    /** #142: minutes after midnight, home time. */
+    fun setEveningTime(minutes: Int) {
+        saveEveningSummary?.at(minutes)
+    }
 
     fun setShareUsage(on: Boolean) {
         saveShareUsage?.invoke(on)
@@ -224,7 +246,7 @@ class SettingsViewModel(
                 text.groupAccount,
             ),
         ).filter { it.rows.isNotEmpty() }
-        return SettingsUiState(groups = main, advanced = advanced, help = helpRows(text), goalId = goal?.id)
+        return SettingsUiState(groups = main, advanced = advanced, help = helpRows(text), goalId = goal?.id, eveningMinutes = choices.eveningSummaryMinutes)
     }
 
     private fun savingRows(choices: AppChoices, goal: Goal?, text: SettingsCopy) = listOfNotNull(
@@ -360,6 +382,28 @@ class SettingsViewModel(
             icon = "calendar_month",
             switchedOn = choices.weeklyCheckIn,
         ),
+        // #141: only a phone that imports in the background has a filed slip to tell about.
+        SettingsRowUiModel(
+            id = SettingsAction.SlipNotices,
+            name = text.slipNotices,
+            value = text.slipNoticesValue,
+            icon = "notifications",
+            switchedOn = choices.slipNotices,
+        ).takeIf { cadence.importIsAdjustable && saveSlipNotices != null },
+        // #142, #148: one switch for the evening summary and Sunday's week.
+        SettingsRowUiModel(
+            id = SettingsAction.EveningSummary,
+            name = text.eveningSummary,
+            value = text.eveningSummaryValue,
+            icon = "nightlight",
+            switchedOn = choices.eveningSummary,
+        ).takeIf { saveEveningSummary != null },
+        SettingsRowUiModel(
+            id = SettingsAction.EveningTime,
+            name = text.eveningTime,
+            value = choices.eveningSummaryMinutes.clockTime(),
+            icon = "schedule",
+        ).takeIf { saveEveningSummary != null && choices.eveningSummary },
         SettingsRowUiModel(
             id = SettingsAction.NoteTone,
             name = noteCopy().toneTitle,
@@ -459,3 +503,6 @@ internal fun backupValue(lastExport: LocalDate?, rowDays: List<LocalDate>, text:
 }
 
 private const val UNSAVED_FLOOR = 10
+
+/** 1200 → "20:00". */
+internal fun Int.clockTime(): String = "${(this / 60).toString().padStart(2, '0')}:${(this % 60).toString().padStart(2, '0')}"

@@ -1370,14 +1370,15 @@ class HomeViewModelTest : ViewModelTest() {
     private val jar = Goal(id = "g1", name = "A trip", target = Satang(500_000), currency = "THB", start = LocalDate(2026, 8, 10), createdAtEpochMillis = 1L)
 
     @Test
-    fun theFirstWeekHidesGamesAndStampsAndSaysWhenTheyJoin() = runTest {
+    fun theFirstWeekHidesGamesAndStampsButShowsTheRun() = runTest {
         val book = FakePlayBook(days = listOf(cleared(2026, 8, 12), cleared(2026, 8, 13)), goals = listOf(jar))
         val viewModel = viewModel(transactions = emptyList(), play = PlayFixture(book, PlayChoices(welcomedOn = "2026-08-10")))
 
         viewModel.uiState.test {
             assertEquals(HomeUiState.Loading, awaitItem())
             val state = awaitItem() as HomeUiState.Success
-            assertNull(state.play)
+            // #147: the To check streak counts from day 1.
+            assertNotNull(state.play)
             assertNull(state.question)
             assertNull(state.challenge)
             assertEquals(AppText.copy.play.extras.firstWeek, state.firstWeekLine)

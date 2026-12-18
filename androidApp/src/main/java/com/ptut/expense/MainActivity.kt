@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.ptut.expense.agent.receiveAgentShortcut
+import com.ptut.expense.platform.work.receiveSlipNotice
 import com.ptut.expense.sync.push.receivePushTap
 import com.ptut.expense.sync.receiveInviteLink
 
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
             receiveInviteLink(intent)
             receiveAgentShortcut(intent)
             receivePushTap(intent)
+            receiveSlipNotice(intent)
         }
     }
 
@@ -39,5 +41,6 @@ class MainActivity : ComponentActivity() {
         receiveInviteLink(intent)
         receiveAgentShortcut(intent)
         receivePushTap(intent)
+        receiveSlipNotice(intent)
     }
 }

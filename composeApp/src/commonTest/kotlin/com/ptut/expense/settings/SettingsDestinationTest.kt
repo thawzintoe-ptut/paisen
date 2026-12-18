@@ -27,7 +27,10 @@ class SettingsDestinationTest {
                 PtutRoute.Categories,
                 // S06: shop rules live under their categories.
                 PtutRoute.Categories,
-                // #121, #20, #22, #123, #25 and #115: rows with no screen behind them; the row's tap changes it.
+                // #121, #20, #141, #142, #22, #123, #25 and #115: rows with no screen behind them; the row's tap changes it.
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,

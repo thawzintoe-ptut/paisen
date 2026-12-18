@@ -26,6 +26,12 @@ private const val MOOD_BY_TIME_OF_DAY = "ptut-mood-by-time-of-day"
 private const val TRANSPARENCY = "ptut-transparency"
 private const val APP_LOCK = "ptut-app-lock"
 private const val WEEKLY_CHECK_IN = "ptut-weekly-check-in"
+private const val SLIP_NOTICES = "ptut-slip-notices"
+private const val EVENING_SUMMARY = "ptut-evening-summary"
+private const val EVENING_MINUTES = "ptut-evening-summary-minutes"
+private const val REVIEW_OPEN_DAYS = "ptut-review-open-days"
+private const val REVIEW_LAST_OPEN_DAY = "ptut-review-last-open-day"
+private const val REVIEW_ASKED_AT = "ptut-review-asked-at"
 private const val TARGET_CATEGORY = "ptut-weekly-target-category"
 private const val TARGET_SATANG = "ptut-weekly-target-satang"
 private const val OWNER_NAME = "ptut-slip-owner-name"
@@ -94,6 +100,14 @@ class UserDefaultsAppSettingsStore(
             weeklyCheckIn = defaults.objectForKey(WEEKLY_CHECK_IN)
                 ?.let { defaults.boolForKey(WEEKLY_CHECK_IN) }
                 ?: shipped.weeklyCheckIn,
+            slipNotices = defaults.objectForKey(SLIP_NOTICES)?.let { defaults.boolForKey(SLIP_NOTICES) } ?: shipped.slipNotices,
+            eveningSummary = defaults.objectForKey(EVENING_SUMMARY)?.let { defaults.boolForKey(EVENING_SUMMARY) } ?: shipped.eveningSummary,
+            eveningSummaryMinutes = defaults.objectForKey(EVENING_MINUTES)
+                ?.let { defaults.integerForKey(EVENING_MINUTES).toInt() }
+                ?: shipped.eveningSummaryMinutes,
+            reviewOpenDays = defaults.integerForKey(REVIEW_OPEN_DAYS).toInt(),
+            reviewLastOpenDay = defaults.stringForKey(REVIEW_LAST_OPEN_DAY),
+            reviewAskedAt = defaults.integerForKey(REVIEW_ASKED_AT),
             weeklyTarget = defaults.stringForKey(TARGET_CATEGORY)?.let { id ->
                 defaults.integerForKey(TARGET_SATANG).takeIf { it > 0L }?.let { WeeklyTarget(id, Satang.ofMinorUnits(it)) }
             },
@@ -138,6 +152,12 @@ class UserDefaultsAppSettingsStore(
         defaults.setBool(choices.transparency, TRANSPARENCY)
         defaults.setBool(choices.appLock, APP_LOCK)
         defaults.setBool(choices.weeklyCheckIn, WEEKLY_CHECK_IN)
+        defaults.setBool(choices.slipNotices, SLIP_NOTICES)
+        defaults.setBool(choices.eveningSummary, EVENING_SUMMARY)
+        defaults.setInteger(choices.eveningSummaryMinutes.toLong(), EVENING_MINUTES)
+        defaults.setInteger(choices.reviewOpenDays.toLong(), REVIEW_OPEN_DAYS)
+        writeOptional(choices.reviewLastOpenDay, REVIEW_LAST_OPEN_DAY)
+        defaults.setInteger(choices.reviewAskedAt, REVIEW_ASKED_AT)
         writeOwner(choices.slipOwner.name, choices.slipOwner.candidate)
         defaults.setInteger(choices.slipOwner.seen.toLong(), OWNER_SEEN)
         defaults.setObject(choices.noteTone.name, NOTE_TONE)

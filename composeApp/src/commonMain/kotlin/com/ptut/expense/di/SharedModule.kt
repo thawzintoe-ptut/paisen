@@ -3,6 +3,7 @@ package com.ptut.expense.di
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.play.PlayPart
+import com.ptut.expense.domain.settings.ReviewMomentsUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.shared.AccountViewModel
 import com.ptut.expense.shared.AddExpenseViewModel
@@ -143,6 +144,7 @@ val sharedModule: Module = module {
             prefillAmount = amount.ifEmpty { null },
             savedState = get(),
             usage = getOrNull() ?: UsageLog.None,
+            goodMoment = get<ReviewMomentsUseCase>()::goodMoment,
         )
     }
     viewModel { (groupId: String) -> WhoPaysWheelViewModel(groupId = groupId, observeSnapshot = get(), getWheel = get()) }

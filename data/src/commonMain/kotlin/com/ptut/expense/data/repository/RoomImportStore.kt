@@ -1,5 +1,6 @@
 package com.ptut.expense.data.repository
 
+import com.ptut.expense.data.local.dao.CategoryDao
 import com.ptut.expense.data.local.dao.ImportRunDao
 import com.ptut.expense.data.local.dao.ImportedSlipDao
 import com.ptut.expense.data.local.dao.QueuedSlipDao
@@ -44,6 +45,7 @@ class RoomImportStore(
     private val slipConfirmationDao: SlipConfirmationDao,
     /** #33: the app-wide last rate per currency, the same table shared groups write (#181). */
     private val sharedDao: SharedDao? = null,
+    private val categoryDao: CategoryDao? = null,
     private val clock: Clock = Clock.System,
 ) : ImportStore {
 
@@ -55,6 +57,8 @@ class RoomImportStore(
     private suspend fun writeRate(currency: String, rate: Rate, atEpochMillis: Long) {
         sharedDao?.upsertRate(CurrencyRateEntity(currency, rate.unscaled, rate.scale, atEpochMillis, Home.money.code))
     }
+
+    override suspend fun categoryIds(): Set<String>? = categoryDao?.ids()?.toSet()
 
     override suspend fun rules(): List<MerchantRule> =
         // A direction this build does not know is a rule it cannot place, so it files nothing rather than stop every run.

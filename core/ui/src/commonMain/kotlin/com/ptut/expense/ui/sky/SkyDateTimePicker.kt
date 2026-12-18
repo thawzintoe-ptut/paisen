@@ -140,3 +140,26 @@ private class NotAfter(private val last: LocalDate) : SelectableDates {
 }
 
 private fun Int.pad(): String = toString().padStart(2, '0')
+
+/** #142: a time of day alone, as minutes after midnight, for a reminder that comes every day. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SkyClockTimeDialog(minutes: Int, onPick: (minutes: Int) -> Unit, onDismiss: () -> Unit) {
+    val state = rememberTimePickerState(initialHour = minutes / MINUTES_IN_HOUR, initialMinute = minutes % MINUTES_IN_HOUR, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.skyDialogArrive(),
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onPick(state.hour * MINUTES_IN_HOUR + state.minute)
+                    onDismiss()
+                },
+            ) { Text(LocalCopy.current.common.done) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(LocalCopy.current.common.cancel) } },
+        text = { TimePicker(state = state) },
+    )
+}
+
+private const val MINUTES_IN_HOUR = 60

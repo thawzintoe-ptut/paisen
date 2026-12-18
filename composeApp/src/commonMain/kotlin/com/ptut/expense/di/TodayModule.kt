@@ -65,6 +65,7 @@ val todayModule: Module = module {
             firstFindDone = get<FirstFindUseCase>()::done,
             thaiSlipsDismissed = get<ThaiSlipsNoticeUseCase>().dismissedRun(),
             dismissThaiSlips = get<ThaiSlipsNoticeUseCase>()::dismiss,
+            reviewMoments = get(),
         )
     }
     // #220: Reports passes the slice it opened; Home's History passes nothing and gets the whole table.

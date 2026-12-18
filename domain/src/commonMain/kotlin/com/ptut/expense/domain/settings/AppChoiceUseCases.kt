@@ -26,6 +26,18 @@ class SetWeeklyCheckInUseCase(private val settings: AppSettings) {
     operator fun invoke(on: Boolean) = settings.setWeeklyCheckIn(on)
 }
 
+/** #141 */
+class SetSlipNoticesUseCase(private val settings: AppSettings) {
+    operator fun invoke(on: Boolean) = settings.setSlipNotices(on)
+}
+
+/** #142, #148: one switch for the evening summary and Sunday's recap. */
+class SetEveningSummaryUseCase(private val settings: AppSettings) {
+    operator fun invoke(on: Boolean) = settings.setEveningSummary(on)
+
+    fun at(minutes: Int) = settings.setEveningSummaryMinutes(minutes)
+}
+
 /** #26: your name as slips print it; null or blank starts learning it again. */
 class SetSlipOwnerUseCase(private val settings: AppSettings) {
     operator fun invoke(name: String?) = settings.setSlipOwner(name)

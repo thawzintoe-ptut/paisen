@@ -48,7 +48,7 @@ class DebugSlipViewModelTest : ViewModelTest() {
 
         assertEquals(emptyList(), store.filed)
         val queued = store.queued.single()
-        assertEquals("LAWSON108_P3793 THE LIVIN", queued.counterparty)
+        assertEquals("KOPI BAR SUKHUMVIT 23", queued.counterparty)
         assertEquals(ReviewReason.NewMerchant, queued.reason)
     }
 
@@ -94,7 +94,7 @@ class DebugSlipViewModelTest : ViewModelTest() {
         runCurrent()
 
         val filed = store.filed.single()
-        assertEquals("LAWSON108_P3793 THE LIVIN", filed.read.counterparty)
+        assertEquals("KOPI BAR SUKHUMVIT 23", filed.read.counterparty)
         assertEquals("groceries", filed.categoryId)
         assertEquals(Satang.ofMinorUnits(15_100), filed.read.amount)
         assertEquals(emptyList(), store.queued, "the reader was asked twice about one shop")

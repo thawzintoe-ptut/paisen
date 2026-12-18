@@ -41,6 +41,9 @@ import kotlin.time.Instant
 class SlipImporterTest {
 
     private companion object {
+        /** Not on #146's list, so its first slip is still a question. */
+        const val UNLISTED_SHOP = "KOPI BAR SUKHUMVIT 23"
+
         /** Split so no fixture line reads as an account number (NFR-5). */
         const val SAVINGS_LAST_FOUR = "48" + "21"
         const val OTHER_LAST_FOUR = "09" + "17"
@@ -145,10 +148,48 @@ class SlipImporterTest {
     // Classification — FR-11, FR-12
 
     @Test
-    fun `a merchant with no rule is asked about rather than filed`() = runTest {
+    fun `a common shop files its first slip into the list's category`() = runTest {
         val source = FakeSlipSource()
         val store = InMemoryImportStore()
         source.add("a.jpg", slip(), capturedAt())
+
+        val summary = importer(source, store).run()
+
+        assertEquals(1, summary.filed)
+        assertEquals("groceries", store.filed.single().categoryId)
+        assertEquals("builtin:lawson", store.filed.single().ruleId)
+        assertEquals(store.filed.single().id, summary.filedSlips.single().transactionId)
+        assertEquals(7_200L, summary.filedSlips.single().amount.raw)
+    }
+
+    @Test
+    fun `the reader's own rule wins over the common shop list`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore(listOf(MerchantRule("LAWSON108_P3793 THE LIVIN", "food", id = "mine")))
+        source.add("a.jpg", slip(), capturedAt())
+
+        importer(source, store).run()
+
+        assertEquals("food", store.filed.single().categoryId)
+    }
+
+    @Test
+    fun `a common shop whose category was deleted is asked about`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore(categories = setOf("food"))
+        source.add("a.jpg", slip(), capturedAt())
+
+        val summary = importer(source, store).run()
+
+        assertEquals(0, summary.filed)
+        assertEquals(1, summary.queued)
+    }
+
+    @Test
+    fun `a merchant with no rule is asked about rather than filed`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
 
         val summary = importer(source, store).run()
 
@@ -307,7 +348,7 @@ class SlipImporterTest {
     fun `a queued slip keeps its picture so the reader can still see it`() = runTest {
         val source = FakeSlipSource()
         val store = InMemoryImportStore()
-        source.add("a.jpg", slip(), capturedAt())
+        source.add("a.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
 
         importer(source, store).run()
 
@@ -319,7 +360,7 @@ class SlipImporterTest {
         val source = FakeSlipSource()
         val store = InMemoryImportStore()
         val clock = FixedClock(now)
-        source.add("old.jpg", slip(), capturedAt())
+        source.add("old.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
 
         importer(source, store, clock).run()
         assertContentEquals(listOf("old.jpg"), source.remaining.toList())
@@ -425,10 +466,10 @@ class SlipImporterTest {
     fun `a second picture of a slip already queued is not kept`() = runTest {
         val source = FakeSlipSource()
         val store = InMemoryImportStore()
-        source.add("from-the-folder.png", slip(), capturedAt())
+        source.add("from-the-folder.png", slip(merchant = UNLISTED_SHOP), capturedAt())
         importer(source, store).run()
 
-        source.add("shared-by-hand.png", slip(), capturedAt())
+        source.add("shared-by-hand.png", slip(merchant = UNLISTED_SHOP), capturedAt())
         importer(source, store).run()
 
         assertEquals(1, store.queued.size)

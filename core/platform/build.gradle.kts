@@ -10,6 +10,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.work.runtime)
+            implementation(libs.play.review)
         }
     }
 }

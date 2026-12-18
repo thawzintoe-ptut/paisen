@@ -45,6 +45,8 @@ import com.ptut.expense.importer.SlipImporter
 import com.ptut.expense.importer.SlipOwnerBook
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LanguageStore
+import com.ptut.expense.notify.PlanEveningSummaryUseCase
+import com.ptut.expense.notify.eveningSummarySchedule
 import com.ptut.expense.onboarding.OnboardingFlag
 import com.ptut.expense.platform.UnavailableSlipSource
 import com.ptut.expense.platform.UnavailableSlipTextReader
@@ -142,6 +144,7 @@ val ledgerModule: Module = module {
             ruleDao = database.ruleDao(),
             slipConfirmationDao = database.slipConfirmationDao(),
             sharedDao = database.sharedDao(),
+            categoryDao = database.categoryDao(),
         )
     }
 
@@ -278,6 +281,9 @@ fun dataModule(databaseContext: PtutDatabaseContext): Module = module {
             words = PlayReminderCopyWords,
         )
     }
+
+    // #142, #148: a single for its lock, like the play reminder above.
+    single { PlanEveningSummaryUseCase(schedule = eveningSummarySchedule(databaseContext), settings = get(), transactions = get()) }
 
     /**
      * First run's two platform halves: where the answer survives, and how the photo dialog is
