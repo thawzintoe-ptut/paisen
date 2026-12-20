@@ -156,7 +156,17 @@ After the GitHub release, each target runs only when its repository variable is 
 | Play track in `PLAY_BETA_TRACK` (`internal` or `alpha`) | beta | `PLAY_ENABLED` | secret `PLAY_SERVICE_ACCOUNT_JSON` in `release`, from an account that may only release to testing tracks; `PLAY_STATUS` is `draft` until the app is published |
 | Play production, 20% staged rollout | production | `PLAY_PRODUCTION_ENABLED` | environment `production` with you as required reviewer, holding its own `PLAY_SERVICE_ACCOUNT_JSON` from a separate production account |
 
-Play gets the notes cut to 500 characters, with a link to the full notes on GitHub.
+**Play's "What's new" is written by hand**, for the people who use the app, in
+`docs/whatsnew/whatsnew-en-US`: plain text, 500 characters at most. `whatsnew-my-MM` and
+`whatsnew-th` are optional. The name after `whatsnew-` is the language code in Play Console.
+
+- A text counts only when it changed since the last production release, so old news never ships
+  twice. A translation that did not change is left out.
+- **Production Tag** refuses a candidate without a new English text, before it makes the tag.
+- Commit the text before the last candidate, since production ships that candidate's own commit. A
+  commit with only the text starts no nightly candidate, so run **Beta Tag** after it.
+- A beta without the text tells testers the commit titles, cut to 500 characters, and warns in the run.
+
 `PLAY_BETA_TRACK` must be `internal`, `alpha` or `beta`; the workflow refuses anything else.
 
 1. **Candidates are nightly.** At 02:17 Bangkok time, **Nightly Beta Release** tags the next
@@ -164,9 +174,10 @@ Play gets the notes cut to 500 characters, with a link to the full notes on GitH
    **Beta Release**. Testers get at most one build a day. Only docs, tests or build changes wait
    for the next night. When a required check on the tip failed or is still running, the run fails
    and tags nothing.
-2. **Production is a button.** **Actions → Production Tag → Run workflow** tags the latest
-   candidate as `vX.Y.Z` on its own commit and starts **Production Release**. Play production still
-   waits for your approval in the `production` environment.
+2. **Production is a button.** Once the latest candidate holds a new `docs/whatsnew/whatsnew-en-US`,
+   **Actions → Production Tag → Run workflow** tags it as `vX.Y.Z` on its own commit and starts
+   **Production Release**. Play production still waits for your approval in the `production`
+   environment.
 3. **A candidate by hand**, for a build-only change, for `1.0.0`, or before the night:
    **Actions → Beta Tag → Run workflow**, with a bump if the commits cannot say it. It refuses a
    commit where a required check failed.
@@ -182,6 +193,7 @@ Play gets the notes cut to 500 characters, with a link to the full notes on GitH
 
    ```bash
    tag=$(scripts/release/next-version.sh --final)
+   scripts/release/play-notes.sh --check "$(scripts/release/next-version.sh --latest)"
    git tag -a "$tag" -m "$tag" "$(scripts/release/next-version.sh --latest)^{}"
    git push origin "$tag"
    ```

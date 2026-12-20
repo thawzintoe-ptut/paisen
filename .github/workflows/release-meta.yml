@@ -59,8 +59,9 @@ jobs:
         run: scripts/release/notes.sh "$KIND" "$VERSION_NAME" > notes.md
       - name: Play release notes
         env:
+          KIND: ${{ steps.version.outputs.kind }}
           URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}
-        run: scripts/release/play-notes.sh notes.md "$URL"
+        run: scripts/release/play-notes.sh "$KIND" notes.md "$URL"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notes

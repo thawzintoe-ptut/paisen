@@ -123,6 +123,8 @@ jobs:
               echo "::error::The latest candidate (${target:0:7}) predates Production Release. Cut a new candidate with Beta Tag first."
               exit 1
             fi
+            # Production Release needs the hand-written What's new; stop before a tag that cannot release.
+            scripts/release/play-notes.sh --check "$target"
           else
             target=$(git rev-parse HEAD)
           fi
