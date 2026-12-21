@@ -143,6 +143,7 @@ private fun FirstRun() {
         onChooseFolder = viewModel::chooseFolder,
         onSkip = viewModel::skip,
         onFinish = viewModel::finish,
+        onByHand = viewModel::byHand,
         onOpenSettings = viewModel::openPhoneSettings.takeIf { viewModel.canOpenSettings },
         onRestore = viewModel::restore,
         restoring = restoring,

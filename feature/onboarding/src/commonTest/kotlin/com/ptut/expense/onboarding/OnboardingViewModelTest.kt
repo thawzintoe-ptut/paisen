@@ -139,6 +139,131 @@ class OnboardingViewModelTest : ViewModelTest() {
         )
     }
 
+    // #156
+
+    @Test
+    fun `by hand on step one counts photos as skipped and then finishes`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+
+        vm.byHand()
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                UsageEvent.PhotoAccess to mapOf(UsageKey.Answer to UsageAnswer.Skipped),
+                UsageEvent.OnboardingFinished to emptyMap(),
+            ),
+            log.events.filter { it.first != UsageEvent.OnboardingStep },
+        )
+        assertTrue(onboarding.isFinished.value)
+        assertEquals(0, photoAccess.asks)
+    }
+
+    @Test
+    fun `two fast taps on by hand count one skip and finish once`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+
+        vm.byHand()
+        vm.byHand()
+        runCurrent()
+
+        assertEquals(1, log.count(UsageEvent.PhotoAccess))
+        assertEquals(1, log.count(UsageEvent.OnboardingFinished))
+    }
+
+    @Test
+    fun `by hand after skip on step two counts no second answer`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+        vm.next()
+        runCurrent()
+        vm.skip()
+        vm.back()
+        vm.back()
+        runCurrent()
+        assertEquals(OnboardingStep.Promise, vm.uiState.value.step)
+
+        vm.byHand()
+        runCurrent()
+
+        assertEquals(1, log.count(UsageEvent.PhotoAccess))
+    }
+
+    @Test
+    fun `by hand after allowing photos counts no second answer`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+        vm.requestPhotoAccess()
+        runCurrent()
+        vm.back()
+
+        vm.byHand()
+        runCurrent()
+
+        assertEquals(
+            listOf<Map<UsageKey, UsageValue>>(mapOf(UsageKey.Answer to UsageAnswer.Granted)),
+            log.events.filter { it.first == UsageEvent.PhotoAccess }.map { it.second },
+        )
+    }
+
+    @Test
+    fun `not now on step three after skip on step two counts no second answer`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+        vm.next()
+        runCurrent()
+        vm.skip()
+
+        vm.finish()
+        runCurrent()
+
+        assertEquals(1, log.count(UsageEvent.PhotoAccess))
+    }
+
+    @Test
+    fun `by hand while the photo dialog is open does nothing`() = runTest {
+        val log = EventLog()
+        val vm = OnboardingViewModel(onboarding, photoAccess, usage = log)
+        photoAccess.holdOpen()
+        vm.requestPhotoAccess()
+        runCurrent()
+
+        vm.byHand()
+        runCurrent()
+
+        assertEquals(0, log.count(UsageEvent.PhotoAccess))
+        assertFalse(onboarding.isFinished.value)
+    }
+
+    @Test
+    fun `only steps two and three offer skip`() = runTest {
+        val vm = OnboardingViewModel(onboarding, photoAccess)
+        assertFalse(vm.uiState.value.showsSkip)
+
+        vm.next()
+        assertTrue(vm.uiState.value.showsSkip)
+
+        vm.next()
+        assertTrue(vm.uiState.value.showsSkip)
+    }
+
+    /** Both [UsageLog] overloads, in the order they were called. */
+    private class EventLog : UsageLog {
+        val events = mutableListOf<Pair<UsageEvent, Map<UsageKey, UsageValue>>>()
+
+        override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) {
+            events += event to emptyMap()
+        }
+
+        override fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean>) {
+            events += event to values
+        }
+
+        fun count(event: UsageEvent): Int = events.count { it.first == event }
+    }
+
     // #41
 
     /** What a phone set to Yangon time gets on first run: baht, in its own zone. */
@@ -383,7 +508,7 @@ class OnboardingViewModelTest : ViewModelTest() {
     fun `by hand on step one opens Today without asking for photos`() = runTest {
         val viewModel = goalViewModel()
 
-        viewModel.finish()
+        viewModel.byHand()
         runCurrent()
 
         assertTrue(onboarding.isFinished.value)

@@ -70,6 +70,9 @@ data class OnboardingUiState(
     val stepNumber: Int get() = step.ordinal + 1
 
     val canStartJar: Boolean get() = goalTarget(goalAmount) != null
+
+    /** #156: step one has no Skip; I'll add expenses by hand and Restore are its other ways out. */
+    val showsSkip: Boolean get() = step != OnboardingStep.Promise
 }
 
 internal fun goalTarget(typed: String): Satang? = AmountEntry.ofText(typed)?.toSatang()?.takeIf { it > Satang.Zero }
@@ -200,7 +203,7 @@ class OnboardingViewModel(
                 photoAccess.ask()
                 readAccess()
                 val answer = if (state.value.access is SlipAccess.Granted) UsageAnswer.Granted else UsageAnswer.Denied
-                usage.log(UsageEvent.PhotoAccess, mapOf(UsageKey.Answer to answer))
+                logPhotoAnswer(answer)
                 state.update { if (it.step == OnboardingStep.Promise) it.copy(step = OnboardingStep.Slips) else it }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -249,8 +252,24 @@ class OnboardingViewModel(
 
     /** Slips to Goal, whatever the answer was: NFR-2's path for a reader who would rather type. */
     fun skip() {
-        if (state.value.access == SlipAccess.Unasked) usage.log(UsageEvent.PhotoAccess, mapOf(UsageKey.Answer to UsageAnswer.Skipped))
+        if (state.value.access == SlipAccess.Unasked) logPhotoAnswer(UsageAnswer.Skipped)
         state.update { it.copy(step = OnboardingStep.Goal) }
+    }
+
+    /** Step one's I'll add by hand (#156): no photo answer yet counts as skipped, then Today opens. */
+    fun byHand() {
+        // The open dialog will answer for the reader; skipping under it would count two answers.
+        if (asking) return
+        if (!photoAnswerLogged) logPhotoAnswer(UsageAnswer.Skipped)
+        finish()
+    }
+
+    /** Set once any photo answer is counted, so [byHand] never adds a second. */
+    private var photoAnswerLogged = false
+
+    private fun logPhotoAnswer(answer: UsageAnswer) {
+        photoAnswerLogged = true
+        usage.log(UsageEvent.PhotoAccess, mapOf(UsageKey.Answer to answer))
     }
 
     /** S03: one of the three is always picked; Not now is how a reader says none. */
@@ -275,10 +294,7 @@ class OnboardingViewModel(
         whileFinishing { save(goalId = null, name = now.goalName.trim().ifEmpty { preset.goalName() }, target = target) }
     }
 
-    /**
-     * Open Today, with no goal: Skip on step three, and step one's Skip and I'll add by hand. A
-     * skipped goal leaves no jar.
-     */
+    /** Open Today, with no goal: Not now and Skip on step three, and [byHand]. A skipped goal leaves no jar. */
     fun finish() {
         whileFinishing()
     }

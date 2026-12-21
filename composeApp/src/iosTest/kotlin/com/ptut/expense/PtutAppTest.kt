@@ -61,6 +61,7 @@ import org.koin.dsl.module
 import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -163,6 +164,19 @@ class PtutAppTest {
 
         onNode(pillSlot("Reports")).assertIsDisplayed()
         onNodeWithContentDescription("Add an expense by hand").assertIsDisplayed()
+    }
+
+    /** #156: step one's only exit past the photo ask is by hand, and step two opens without a jump. */
+    @Test
+    fun stepOneHasNoSkipAndStepTwoKeepsTheBarWhereItWas() = runComposeUiTest {
+        setContent { TestApp(firstRunAnswered = false) }
+        onNodeWithText("Skip").assertDoesNotExist()
+        val stepOneTop = onNodeWithContentDescription("Step 1 of 3").fetchSemanticsNode().boundsInRoot.top
+
+        onNodeWithContentDescription("Allow photos").performClick()
+
+        onNodeWithText("Skip").assertIsDisplayed()
+        assertEquals(stepOneTop, onNodeWithContentDescription("Step 2 of 3").fetchSemanticsNode().boundsInRoot.top)
     }
 
     /**

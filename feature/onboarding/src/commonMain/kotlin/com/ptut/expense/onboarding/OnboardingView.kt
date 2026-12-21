@@ -58,6 +58,7 @@ import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutBrandMark
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
@@ -92,6 +93,7 @@ fun OnboardingView(
     onChooseFolder: (String) -> Unit,
     onSkip: () -> Unit,
     onFinish: () -> Unit,
+    onByHand: () -> Unit,
     onRestore: () -> Unit,
     restoring: Boolean,
     restoreProblem: String?,
@@ -125,7 +127,7 @@ fun OnboardingView(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.md),
         ) {
-            // S02's Skip passes the setting and goes on to the goal; the other two open Today.
+            // S02's Skip passes the setting and goes on to the goal; S03's opens Today. S01 has none (#156).
             StepBar(state, onSkip = if (state.step == OnboardingStep.Slips) onSkip else onFinish)
             // Each step's words and picture fade and rise in; its buttons follow a beat later.
             key(state.step) {
@@ -156,7 +158,7 @@ fun OnboardingView(
                     // Allow photos asks, then step two shows the answer; by hand opens Today with no folder.
                     OnboardingStep.Promise -> {
                         SkyButton(label = text.allowPhotos, onClick = onAllowPhotoAccess, enabled = !restoring, modifier = Modifier.fillMaxWidth())
-                        SkyTextAction(label = text.byHand, onClick = onFinish, enabled = !restoring, modifier = Modifier.padding(top = Spacing.xs))
+                        SkyTextAction(label = text.byHand, onClick = onByHand, enabled = !restoring, modifier = Modifier.padding(top = Spacing.xs))
                         SkyTextAction(label = text.restore, onClick = onRestore, enabled = !restoring, ink = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
@@ -173,13 +175,14 @@ fun OnboardingView(
     restorePreview?.let { holds -> RestorePreviewSheet(holds, working = restoring, onImport = onConfirmRestore, onCancel = onCancelRestore) }
 }
 
-/** `.st-steps`: one segment per step, inked up to this one, and Skip. A screen reader hears "Step N of 3". */
+/** `.st-steps`: one segment per step, inked up to this one, and Skip from step two. A screen reader hears "Step N of 3". */
 @Composable
 private fun StepBar(state: OnboardingUiState, onSkip: () -> Unit) {
     val text = LocalCopy.current.onboarding
     val spoken = text.stepOf(state.stepNumber, OnboardingStep.entries.size)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
+        // Skip's touch height even on step one, which has no Skip, so step two does not jump.
+        modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs).heightIn(min = Sizes.minTouchTarget),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -206,7 +209,7 @@ private fun StepBar(state: OnboardingUiState, onSkip: () -> Unit) {
                 )
             }
         }
-        SkyTextAction(label = text.skip, onClick = onSkip, enabled = true)
+        if (state.showsSkip) SkyTextAction(label = text.skip, onClick = onSkip, enabled = true)
     }
 }
 
