@@ -229,8 +229,11 @@ data class JarSheetActions(
     val onDismiss: () -> Unit,
     val onPick: (Satang) -> Unit,
     val onMoved: () -> Unit,
-    /** J03: opens the bank app; nothing is recorded until the slip, or "I already moved it". */
-    val onOpenBank: () -> Unit = {},
+    /**
+     * J03: opens the bank app; nothing is recorded until the slip, or "I already moved it".
+     * Null leaves the button out, where this phone cannot open it.
+     */
+    val onOpenBank: (() -> Unit)? = null,
     val onPickAccount: (String) -> Unit = {},
     val onUseAccount: () -> Unit = {},
 )
@@ -326,12 +329,13 @@ private fun JarSheet(sheet: JarSheetUiModel, actions: JarSheetActions) {
                 Column(Modifier.padding(top = Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
                     sheet.steps.forEachIndexed { index, step -> StepLine(index + 1, step) }
                 }
-                sheet.openBank?.let { SkyButton(it, onClick = actions.onOpenBank, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) }
+                val openBank = actions.onOpenBank?.takeIf { sheet.openBank != null }
+                openBank?.let { SkyButton(sheet.openBank.orEmpty(), onClick = it, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) }
                 SkyButton(
                     sheet.moved,
                     onClick = actions.onMoved,
-                    kind = if (sheet.openBank == null) SkyButtonKind.Ink else SkyButtonKind.Outline,
-                    modifier = Modifier.fillMaxWidth().padding(top = if (sheet.openBank == null) Spacing.md else Spacing.xs),
+                    kind = if (openBank == null) SkyButtonKind.Ink else SkyButtonKind.Outline,
+                    modifier = Modifier.fillMaxWidth().padding(top = if (openBank == null) Spacing.md else Spacing.xs),
                 )
             }
 

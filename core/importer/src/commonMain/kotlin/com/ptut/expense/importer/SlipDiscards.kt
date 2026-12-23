@@ -1,7 +1,6 @@
 package com.ptut.expense.importer
 
 import com.ptut.expense.locale.AppText
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -56,7 +55,7 @@ class SlipDiscards(
                 text = AppText.copy.slips.slipRemoved,
                 tone = ToastTone.Deleted,
                 // Run by the shell after this screen has gone, so it holds only the id.
-                action = ToastAction(AppText.copy.common.undo) { undo(id) },
+                action = toasts.undo { undo(id) },
                 onGone = { left.complete(Unit) },
             ),
         )

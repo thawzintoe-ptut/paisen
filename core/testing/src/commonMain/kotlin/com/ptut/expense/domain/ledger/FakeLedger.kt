@@ -101,7 +101,7 @@ class FakeLedger(
     private var editedAt = 0L
 
     /** Refuses rather than quietly succeeding: a test that writes wants a ledger that records. */
-    override suspend fun record(draft: TransactionDraft): Unit =
+    override suspend fun record(draft: TransactionDraft): String =
         error("FakeLedger only reads. Use a ledger that records what it was given.")
 
     private fun List<Transaction>.newestFirst() =

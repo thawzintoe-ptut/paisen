@@ -60,6 +60,7 @@ import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyKeyValueRow
+import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkySharedKey
@@ -96,7 +97,10 @@ fun TransactionDetailView(
     val text = LocalCopy.current.record
     Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
         when (uiState) {
-            TransactionDetailUiState.Loading -> SkyTopBar(title = "", onBack = onBack)
+            TransactionDetailUiState.Loading -> Column {
+                SkyTopBar(title = "", onBack = onBack)
+                SkyLoadingRows(loading = true, rows = RECORD_LOADING_ROWS, modifier = Modifier.padding(top = Spacing.md))
+            }
 
             TransactionDetailUiState.Missing -> Column {
                 SkyTopBar(title = "", onBack = onBack)
@@ -129,6 +133,8 @@ fun TransactionDetailView(
         }
     }
 }
+
+private const val RECORD_LOADING_ROWS = 4
 
 @Composable
 private fun Record(

@@ -31,6 +31,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlinx.datetime.LocalDate
+import okio.ByteString.Companion.toByteString
 import kotlin.coroutines.ContinuationInterceptor
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
@@ -54,6 +55,9 @@ class SlipImporterTest {
         /** Split so no fixture line reads as an account number (NFR-5). */
         const val SAVINGS_LAST_FOUR = "48" + "21"
         const val OTHER_LAST_FOUR = "09" + "17"
+
+        const val THAI_SHOP = "ร้านกาแฟ บ้านสวน"
+        const val THAI_ID = "016230063832AQR20683"
 
         fun maskedAccount(lastFour: String) = "xxx-x-x" + lastFour + "-x"
     }
@@ -88,6 +92,7 @@ class SlipImporterTest {
         owner: SlipOwnerBook = SlipOwnerBook.Unknown,
         askedShops: Set<String> = emptySet(),
         usage: UsageLog = UsageLog.None,
+        readsThai: Boolean = false,
     ) = SlipImporter(
         source = source,
         reader = FakeSlipTextReader(),
@@ -96,6 +101,7 @@ class SlipImporterTest {
         owner = owner,
         askedShops = { askedShops },
         usage = usage,
+        readsThai = readsThai,
         // The test's own dispatcher, so the scanning flag and the journal are read in step.
         work = EmptyCoroutineContext,
         newId = { "id-${store.filed.size}-${store.runs.size}" },
@@ -309,6 +315,305 @@ class SlipImporterTest {
         assertTrue(store.queued.isEmpty())
     }
 
+    // #144 — K PLUS slips saved in Thai
+
+    /** What Vision returns on iOS for a made-up Thai slip. */
+    private fun thaiSlip(shop: String = THAI_SHOP, reference: String = THAI_ID, amount: String = "45.00 บาท") = """
+        โอนเงินสำเร็จ
+        18 ส.ค. 69 06:38 น.
+        MR. AUNG K
+        ธ.กสิกรไทย
+        xxx-x-xxxxx-x
+        $shop
+        ธ.กสิกรไทย
+        xxx-x-xxxxx-x
+        เลขที่รายการ:
+        $reference
+        จำนวน:
+        $amount
+        ค่าธรรมเนียม:
+        0.00 บาท
+    """.trimIndent()
+
+    /** The slip of the same payment as [thaiSlip], saved in English. */
+    private fun englishTwin() =
+        slip(merchant = "BAAN SUAN COFFEE", reference = THAI_ID, amount = "45.00", at = "18 Aug 26  6:38 AM")
+
+    @Test
+    fun `a Thai slip from a known shop files itself`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", thaiSlip(), capturedAt()) }
+        val store = InMemoryImportStore(listOf(MerchantRule(THAI_SHOP, "food")))
+
+        val summary = importer(source, store, readsThai = true).run()
+
+        assertEquals(1, summary.filed)
+        val filed = store.filed.single()
+        assertEquals("food", filed.categoryId)
+        assertEquals(THAI_SHOP, filed.read.counterparty)
+        assertEquals(Satang(4_500), filed.read.amount)
+    }
+
+    @Test
+    fun `a Thai slip from a new shop asks once and then files`() = runTest {
+        val source = FakeSlipSource().apply { add("first.jpg", thaiSlip(), capturedAt()) }
+        val store = InMemoryImportStore()
+        importer(source, store, readsThai = true).run()
+        val asked = store.queued.single()
+        assertEquals(ReviewReason.NewMerchant, asked.reason)
+
+        store.confirm(confirmation(of = asked, amount = Satang(4_500)))
+        source.add("second.jpg", thaiSlip(reference = "016230070000BQR00002"), capturedAt() + 1)
+        val second = importer(source, store, readsThai = true).run()
+
+        assertEquals(1, second.filed)
+        assertEquals("food", store.filed.single().categoryId)
+    }
+
+    @Test
+    fun `a Thai slip with no shop waits as a new shop with its amount`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", thaiSlip(shop = ""), capturedAt()) }
+        // A rule with no name must never catch it.
+        val store = InMemoryImportStore(listOf(MerchantRule("", "food")))
+
+        importer(source, store, readsThai = true).run()
+
+        val queued = store.queued.single()
+        assertEquals(ReviewReason.NewMerchant, queued.reason)
+        assertEquals("", queued.counterparty)
+        assertEquals(Satang(4_500), queued.amount)
+        assertTrue(store.filed.isEmpty())
+    }
+
+    @Test
+    fun `a Thai slip with no amount waits with the amount empty`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", thaiSlip(amount = "บาท"), capturedAt()) }
+        val store = InMemoryImportStore(listOf(MerchantRule(THAI_SHOP, "food")))
+
+        importer(source, store, readsThai = true).run()
+
+        val queued = store.queued.single()
+        assertEquals(ReviewReason.AmountUnclear, queued.reason)
+        assertNull(queued.amount)
+    }
+
+    @Test
+    fun `a Thai slip with only its labels waits as unread`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", "เลขที่รายการ:\nจำนวน:", capturedAt()) }
+        val store = InMemoryImportStore()
+
+        val summary = importer(source, store, readsThai = true).run()
+
+        assertEquals(ReviewReason.Unreadable, store.queued.single().reason)
+        assertEquals(0, summary.unreadable)
+        assertTrue("thai.jpg" in source.remaining, "the picture is all there is to check")
+    }
+
+    @Test
+    fun `the English copy of a filed Thai slip is already seen`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("thai.jpg", thaiSlip(), capturedAt())
+            add("english.jpg", englishTwin(), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore(listOf(MerchantRule(THAI_SHOP, "food")))
+        val importer = importer(source, store, readsThai = true)
+
+        importer.landings.test {
+            val summary = importer.run()
+
+            assertEquals(1, summary.filed)
+            assertEquals(1, summary.alreadySeen)
+            assertEquals(SlipPlace.Filed, awaitItem().place)
+            assertEquals(SlipPlace.AlreadyRecorded, awaitItem().place)
+        }
+        assertTrue(store.queued.isEmpty())
+        assertTrue(source.remaining.isEmpty(), "the copy has no job left")
+    }
+
+    @Test
+    fun `the English copy of a queued Thai slip is already seen even from a known shop`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("thai.jpg", thaiSlip(), capturedAt())
+            add("english.jpg", englishTwin(), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore(listOf(MerchantRule("BAAN SUAN COFFEE", "food")))
+        val importer = importer(source, store, readsThai = true)
+
+        importer.landings.test {
+            val summary = importer.run()
+
+            assertEquals(1, summary.alreadySeen)
+            assertEquals(SlipPlace.ToCheck, awaitItem().place)
+            assertEquals(SlipPlace.ToCheck, awaitItem().place)
+        }
+        assertTrue(store.filed.isEmpty(), "the payment would be in the ledger and in To check")
+        assertEquals("thai.jpg", store.queued.single().id)
+        assertEquals(setOf("thai.jpg"), source.remaining)
+    }
+
+    @Test
+    fun `a second English copy of a queued slip is already seen`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("one.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
+            add("two.jpg", slip(merchant = UNLISTED_SHOP) + " ", capturedAt() + 1)
+        }
+        val store = InMemoryImportStore()
+
+        val summary = importer(source, store, readsThai = true).run()
+
+        assertEquals(1, summary.queued)
+        assertEquals(1, summary.alreadySeen)
+        assertEquals("one.jpg", store.queued.single().id)
+    }
+
+    @Test
+    fun `a slip discarded from To check can be sent again`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("thai.jpg", thaiSlip(), capturedAt())
+            add("english.jpg", englishTwin(), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore()
+        val importer = importer(source, store, readsThai = true)
+        importer.run()
+
+        importer.discard("thai.jpg")
+        source.add("again.jpg", englishTwin(), capturedAt() + 2)
+        importer.run()
+
+        assertEquals("again.jpg", store.queued.single().id)
+    }
+
+    @Test
+    fun `a queued slip scanned again keeps its picture`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", thaiSlip(), capturedAt()) }
+        val store = InMemoryImportStore()
+        val importer = importer(source, store, readsThai = true)
+
+        importer.run()
+        val again = importer.run()
+
+        assertEquals(1, again.alreadySeen)
+        assertEquals(setOf("thai.jpg"), source.remaining)
+        assertEquals(1, store.queued.size)
+    }
+
+    /** Both queued while Thai was off, when nothing compared their ids. */
+    @Test
+    fun `two queued copies of one payment both keep their pictures once Thai is on`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("one.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
+            add("two.jpg", slip(merchant = UNLISTED_SHOP) + " ", capturedAt() + 1)
+        }
+        val store = InMemoryImportStore()
+        importer(source, store).run()
+
+        importer(source, store, readsThai = true).run()
+
+        assertEquals(2, store.queued.size)
+        assertEquals(setOf("one.jpg", "two.jpg"), source.remaining)
+    }
+
+    @Test
+    fun `a clearer copy takes the place of a queued slip that read no amount`() = runTest {
+        val source = FakeSlipSource().apply { add("blurred.jpg", thaiSlip(amount = "บาท"), capturedAt()) }
+        val store = InMemoryImportStore()
+        val importer = importer(source, store, readsThai = true)
+        importer.run()
+        assertNull(store.queued.single().amount)
+
+        source.add("clear.jpg", thaiSlip(), capturedAt() + 1)
+        importer.run()
+
+        val queued = store.queued.single()
+        assertEquals("clear.jpg", queued.id)
+        assertEquals(Satang(4_500), queued.amount)
+        assertEquals(setOf("clear.jpg"), source.remaining)
+    }
+
+    @Test
+    fun `a slip with its own row stays in To check when its shop becomes known`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("blurred.jpg", thaiSlip(amount = "บาท"), capturedAt())
+            add("clear.jpg", thaiSlip(), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore(listOf(MerchantRule(THAI_SHOP, "food")))
+        listOf("blurred.jpg" to null, "clear.jpg" to Satang(4_500)).forEach { (id, amount) ->
+            store.queue(queuedCopy(id, source.bytesOf(id)!!.toByteString().sha256().hex(), amount))
+        }
+
+        importer(source, store, readsThai = true).run()
+
+        assertTrue(store.filed.isEmpty(), "the payment would be in the ledger and in To check")
+        assertEquals(setOf("blurred.jpg", "clear.jpg"), source.remaining)
+    }
+
+    private fun queuedCopy(id: String, hash: String, amount: Satang?) = QueuedSlipEntry(
+        id = id,
+        hash = hash,
+        counterparty = THAI_SHOP,
+        amount = amount,
+        occurredAtEpochMillis = capturedAt(),
+        reference = THAI_ID,
+        capturedAtEpochMillis = capturedAt(),
+        reason = ReviewReason.NewMerchant,
+    )
+
+    @Test
+    fun `two slips that lost their ids are two payments`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("one.jpg", slip(reference = "Fee:", amount = "72.00"), capturedAt())
+            add("two.jpg", slip(reference = "Fee:", amount = "90.00"), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore(listOf(lawson))
+
+        val summary = importer(source, store, readsThai = true).run()
+
+        assertEquals(2, store.filed.size + store.queued.size)
+        assertEquals(0, summary.alreadySeen)
+    }
+
+    @Test
+    fun `every Thai slip is counted when Thai is on`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("known.jpg", thaiSlip(), capturedAt())
+            add("new.jpg", thaiSlip(shop = "ข้าวมันไก่ ประตูน้ำ", reference = "016230070000BQR00002"), capturedAt() + 1)
+        }
+        val store = InMemoryImportStore(listOf(MerchantRule(THAI_SHOP, "food")))
+        val usage = CountedUsage()
+
+        val summary = importer(source, store, usage = usage, readsThai = true).run()
+
+        assertEquals(2, summary.thaiSlips)
+        assertEquals(0, summary.unreadable)
+        assertEquals(2, store.runs.single().thaiSlips)
+        assertEquals(UsageCount(2), usage.sent.single { it.first == UsageEvent.ImportFound }.second[UsageKey.Thai])
+    }
+
+    /** Today and the journal keep a run that met a Thai slip, so a slip still waiting must not count each time. */
+    @Test
+    fun `a Thai slip still waiting is not counted again by the next run`() = runTest {
+        val source = FakeSlipSource().apply { add("thai.jpg", thaiSlip(), capturedAt()) }
+        val store = InMemoryImportStore()
+        val importer = importer(source, store, readsThai = true)
+
+        importer.run()
+        importer.run()
+
+        assertEquals(listOf(1, 0), store.runs.map { it.thaiSlips })
+    }
+
+    @Test
+    fun `with Thai off two copies of a queued slip are still two rows`() = runTest {
+        val source = FakeSlipSource().apply {
+            add("one.jpg", slip(merchant = UNLISTED_SHOP), capturedAt())
+            add("two.jpg", slip(merchant = UNLISTED_SHOP) + " ", capturedAt() + 1)
+        }
+        val store = InMemoryImportStore()
+
+        importer(source, store).run()
+
+        assertEquals(2, store.queued.size)
+    }
+
     // #26 — money in
 
     @Test
@@ -462,6 +767,83 @@ class SlipImporterTest {
         assertTrue(store.filed.isEmpty(), "the rule the reader made filed the same slip a second time")
     }
 
+    @Test
+    fun `an undone confirm puts the slip and its picture and its old rule back`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore(listOf(lawson))
+        source.add("a.jpg", slip(amount = "1S5.00"), capturedAt())
+        val importer = importer(source, store)
+        importer.run()
+        val asked = store.queued.single()
+
+        importer.confirmUndoable(confirmation(of = asked, amount = Satang(15_500)).copy(categoryId = "food"))
+        importer.undoConfirm(asked.id)
+        importer.settleConfirm(asked.id)
+
+        assertEquals(listOf(asked), store.queued)
+        assertTrue(store.confirmed.isEmpty())
+        assertEquals(listOf(lawson), store.rules())
+        assertContentEquals(listOf("a.jpg"), source.remaining.toList())
+    }
+
+    @Test
+    fun `a scan while Undo is offered leaves the confirmed slip's picture`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(amount = "1S5.00"), capturedAt())
+        val importer = importer(source, store)
+        importer.run()
+
+        importer.confirmUndoable(confirmation(of = store.queued.single(), amount = Satang(15_500)))
+        importer.run()
+
+        assertContentEquals(listOf("a.jpg"), source.remaining.toList())
+    }
+
+    @Test
+    fun `a confirmed slip loses its picture once its Undo has gone`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(amount = "1S5.00"), capturedAt())
+        val importer = importer(source, store)
+        importer.run()
+        val asked = store.queued.single()
+
+        importer.confirmUndoable(confirmation(of = asked, amount = Satang(15_500)))
+        assertContentEquals(listOf("a.jpg"), source.remaining.toList())
+        importer.settleConfirm(asked.id)
+
+        assertTrue(source.remaining.isEmpty())
+        assertEquals(1, store.confirmed.size)
+    }
+
+    @Test
+    fun `a slip confirmed while a scan is reading it is not filed again`() = runTest {
+        val source = FakeSlipSource()
+        val store = InMemoryImportStore()
+        source.add("a.jpg", slip(merchant = UNLISTED_SHOP, amount = "15.50"), capturedAt())
+        importer(source, store).run()
+        lateinit var importer: SlipImporter
+        importer = SlipImporter(
+            source = source,
+            reader = object : SlipTextReader {
+                override suspend fun read(bytes: ByteArray): List<String> {
+                    importer.confirmUndoable(confirmation(of = store.queued.single(), amount = Satang(15_500)))
+                    return FakeSlipTextReader().read(bytes)
+                }
+            },
+            store = store,
+            clock = FixedClock(now),
+            work = EmptyCoroutineContext,
+        )
+
+        val summary = importer.run()
+
+        assertEquals(1, summary.alreadySeen)
+        assertTrue(store.filed.isEmpty(), "the rule the confirm made filed the same slip again")
+        assertEquals(setOf("a.jpg"), source.remaining, "Undo has no picture to bring back")
+    }
+
     // F5 / US-8 — the journal
 
     @Test
@@ -581,7 +963,7 @@ class SlipImporterTest {
             store,
             FixedClock(now),
             work = EmptyCoroutineContext,
-            parse = { lines, wallets -> if ("BAD1" in lines) error("a parser bug") else SlipParser.parse(lines, wallets) },
+            parse = { lines, wallets, thai -> if ("BAD1" in lines) error("a parser bug") else SlipParser.parse(lines, wallets, thai) },
         ) { "one" }
 
         val summary = throwing.run()
@@ -622,7 +1004,7 @@ class SlipImporterTest {
     fun `a run that crashes is journaled as failed and the crash still surfaces`() = runTest {
         val source = FakeSlipSource().apply { add("a.jpg", slip(), capturedAt()) }
         val store = InMemoryImportStore(listOf(lawson))
-        val crashing = SlipImporter(source, FakeSlipTextReader(), store, FixedClock(now), work = EmptyCoroutineContext, parse = { _, _ -> TODO("a crash") }) { "one" }
+        val crashing = SlipImporter(source, FakeSlipTextReader(), store, FixedClock(now), work = EmptyCoroutineContext, parse = { _, _, _ -> TODO("a crash") }) { "one" }
 
         assertFailsWith<NotImplementedError> { crashing.run() }
 
@@ -646,7 +1028,7 @@ class SlipImporterTest {
             store = InMemoryImportStore(listOf(lawson)),
             clock = FixedClock(now),
             work = EmptyCoroutineContext,
-            parse = { _, _ -> error("a parser bug") },
+            parse = { _, _, _ -> error("a parser bug") },
         ) { "one" }
 
         failing.run()
@@ -676,7 +1058,9 @@ class SlipImporterTest {
             store,
             FixedClock(now),
             work = EmptyCoroutineContext,
-            parse = { lines, wallets -> (SlipParser.parse(lines, wallets) as SlipRead.Complete).copy(lowConfidence = setOf(SlipField.Amount)) },
+            parse = { lines, wallets, thai ->
+                (SlipParser.parse(lines, wallets, thai) as SlipRead.Complete).copy(lowConfidence = setOf(SlipField.Amount))
+            },
         ) { "one" }
 
         guessed.run()

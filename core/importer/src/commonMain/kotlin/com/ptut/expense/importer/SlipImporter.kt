@@ -16,14 +16,17 @@ import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.rules.RuleEngine
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Rate
+import com.ptut.expense.domain.slip.ConfirmUndo
 import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.FiledSlip
 import com.ptut.expense.domain.slip.ImportStore
+import com.ptut.expense.domain.slip.KPlusThaiSlip
 import com.ptut.expense.domain.slip.QueuedSlipEntry
 import com.ptut.expense.domain.slip.SlipField
 import com.ptut.expense.domain.slip.SlipParser
 import com.ptut.expense.domain.slip.SlipRead
 import com.ptut.expense.domain.slip.direction
+import com.ptut.expense.domain.slip.isPaymentId
 import com.ptut.expense.domain.usage.UsageCount
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
@@ -43,6 +46,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -69,10 +73,10 @@ data class ImportSummary(
     val alreadySeen: Int,
     /**
      * Images that read as no slip at all, and were skipped. An unread slip is in [queued] (#113).
-     * Includes [thaiSlips], so adding the two counts a Thai slip twice.
+     * With Thai off it includes [thaiSlips], so adding the two counts a Thai slip twice.
      */
     val unreadable: Int,
-    /** #143: of [unreadable], the K PLUS slips saved in Thai. */
+    /** K PLUS slips saved in Thai: skipped and in [unreadable] with Thai off (#143), else new in [filed] or [queued] (#144). */
     val thaiSlips: Int = 0,
     /** #141: what this run filed, oldest first, for the slip notification. */
     val filedSlips: List<FiledNotice> = emptyList(),
@@ -128,12 +132,14 @@ class SlipImporter(
     private val usage: UsageLog = UsageLog.None,
     /** #33: Myanmar wallet receipts, debug builds only until one real receipt per wallet has read. */
     private val readsWallets: Boolean = true,
+    /** #144: K PLUS slips saved in Thai, and one payment known by its bank id. Off reads every slip as before. */
+    private val readsThai: Boolean = false,
     /** #146: keys of listed shops the reader forgot; their slips ask again instead of filing. */
     private val askedShops: () -> Set<String> = { emptySet() },
     /** Where a run hashes and parses: off the main thread, since Check now starts one from a screen. */
     private val work: CoroutineContext = Dispatchers.Default,
     /** [SlipParser.parse], named so a test can stand a parser that fails in its place. */
-    private val parse: (lines: List<String>, readsWallets: Boolean) -> SlipRead = SlipParser::parse,
+    private val parse: (lines: List<String>, readsWallets: Boolean, readsThai: Boolean) -> SlipRead = SlipParser::parse,
     /**
      * Injected so a test can name the row it wrote. Random everywhere else, and last so the tests
      * that name one keep reading it as a trailing lambda.
@@ -155,6 +161,9 @@ class SlipImporter(
     /** #141: this run's filed slips. Only touched under [scanning]'s lock, one run at a time. */
     private val filedNow = mutableListOf<FiledNotice>()
 
+    /** #144: the Thai slips this run filed or queued. One already waiting was counted by the run that queued it. */
+    private var thaiNow = 0
+
     /** #146: the categories the reader holds, read once a run rather than once a slip; null until asked. */
     private var categoriesThisRun: Result<Set<String>?>? = null
 
@@ -170,6 +179,9 @@ class SlipImporter(
      * on another is still a scan running.
      */
     val isScanning: StateFlow<Boolean> = running.asStateFlow()
+
+    /** Confirmed slips whose Undo is still offered, by picture id. */
+    private val undoable = MutableStateFlow<Map<String, ConfirmUndo>>(emptyMap())
 
     private val left = MutableStateFlow(0)
 
@@ -245,6 +257,7 @@ class SlipImporter(
 
         val rules = store.rules()
         filedNow.clear()
+        thaiNow = 0
         categoriesThisRun = null
         var tally = Tally()
         val readPerFolder = mutableMapOf<String, Int>()
@@ -260,6 +273,7 @@ class SlipImporter(
             }
             if (outcome.wroteARow) candidate.folderName?.let(folderNames::add)
         }
+        tally = tally.copy(thai = tally.thai + thaiNow)
         // Once per folder rather than once per slip: a run over a folder of three hundred is one
         // write, and the counter the badge reads never sees a half-finished run.
         readPerFolder.forEach { (id, read) -> folders.addSlipsRead(id, read) }
@@ -291,6 +305,36 @@ class SlipImporter(
         store.confirm(slip)
         // The row is filed and its hash kept, so a picture that would not delete is not a failed save.
         runSuspendCatching { source.delete(slip.queuedSlipId) }
+    }
+
+    /** [confirm] with its picture kept until [settleConfirm], so [undoConfirm] can put the slip back whole. */
+    suspend fun confirmUndoable(slip: ConfirmedSlip) {
+        val id = slip.queuedSlipId
+        // Held before the write: a scan that meets the new hash in between would delete the picture.
+        undoable.update { it + (id to ConfirmUndo {}) }
+        try {
+            val undo = store.confirm(slip)
+            undoable.update { it + (id to undo) }
+        } catch (failed: Throwable) {
+            undoable.update { it - id }
+            throw failed
+        }
+    }
+
+    suspend fun undoConfirm(queuedSlipId: String) {
+        val undo = undoable.value[queuedSlipId] ?: return
+        try {
+            undo()
+        } finally {
+            undoable.update { it - queuedSlipId }
+        }
+    }
+
+    /** The Undo has gone, so the picture can go too. If the app dies first, the next scan deletes it by its hash. */
+    suspend fun settleConfirm(queuedSlipId: String) {
+        if (queuedSlipId !in undoable.value) return
+        undoable.update { it - queuedSlipId }
+        runSuspendCatching { source.delete(queuedSlipId) }
     }
 
     /**
@@ -325,12 +369,7 @@ class SlipImporter(
         val bytes = source.bytesOf(candidate.id) ?: return Outcome.Gone.also { land(candidate, SlipPlace.Gone) }
         val hash = bytes.toByteString().sha256().hex()
 
-        if (store.isImported(hash)) {
-            // Seen before, so the picture has no job left. Deleting one already gone is not an error.
-            source.delete(candidate.id)
-            land(candidate, SlipPlace.AlreadyRecorded)
-            return Outcome.AlreadySeen
-        }
+        if (store.isImported(hash)) return alreadyFiled(candidate)
 
         val lines = runSuspendCatching { reader.read(bytes) }.getOrElse {
             // One unreadable slip does not fail the run. The picture stays, and the scan lists it again.
@@ -339,13 +378,17 @@ class SlipImporter(
 
         // The text is the reader's guess at a picture anyone can share in, so a parser that throws on it stops this slip only.
         // A parser that throws on this text throws every time, so it does not hold the folder's floor.
-        val read = runSuspendCatching { parse(lines, readsWallets) }.getOrElse { return notReadYet(candidate, retry = false) }
+        val read = runSuspendCatching { parse(lines, readsWallets, readsThai) }.getOrElse { return notReadYet(candidate, retry = false) }
+        // Asked again: the reader can confirm this slip from To check while its text is being read.
+        if (store.isImported(hash)) return alreadyFiled(candidate)
         // #26: the bank app's own folder holds only your payments, so its sender is you.
         if (read is SlipRead.Readable && candidate.isBankFolder()) read.sender?.let(owner::learnFrom)
         // #33: a wallet receipt that shows its own direction (a minus sign, a "To") is believed first.
         val direction = (read as? SlipRead.Readable)?.let { it.knownDirection ?: it.direction(owner.name()) } ?: Direction.Expense
+        val unreadCopy = unreadCopyOf(hash, read)
+        if (unreadCopy == null) knownPayment(candidate, hash, read)?.let { return it }
 
-        return when (read) {
+        val outcome = when (read) {
             // FR-7: an amount the reader had to guess at is checked against the picture before it is filed.
             is SlipRead.Complete if SlipField.Amount in read.lowConfidence ->
                 queue(candidate, hash, read.seenFrom(direction), ReviewReason.AmountUnclear, direction)
@@ -356,7 +399,7 @@ class SlipImporter(
             is SlipRead.Partial -> queue(candidate, hash, read.seenFrom(direction), ReviewReason.AmountUnclear, direction)
 
             // #113: a slip that read no shop becomes a hand entry. An image with no slip labels is not a slip.
-            SlipRead.Unreadable -> if (SlipParser.hasSlipLabels(lines, readsWallets)) {
+            SlipRead.Unreadable -> if (SlipParser.hasSlipLabels(lines, readsWallets, readsThai)) {
                 queueUnread(candidate, hash)
             } else {
                 // Not a slip, so the picture has no job left: a shared copy would otherwise be read every run.
@@ -367,6 +410,46 @@ class SlipImporter(
                 if (thai) Outcome.ThaiSlip else Outcome.Unreadable
             }
         }
+        // After the write, as with a picture: this copy says all the other did, and the amount.
+        if (unreadCopy != null && outcome.wroteARow) discard(unreadCopy)
+        if (readsThai && outcome.wroteARow && KPlusThaiSlip.recognises(lines)) thaiNow++
+        return outcome
+    }
+
+    private suspend fun alreadyFiled(candidate: SlipCandidate): Outcome {
+        // Seen before, so the picture has no job left. Deleting one already gone is not an error.
+        if (candidate.id !in undoable.value) source.delete(candidate.id)
+        land(candidate, SlipPlace.AlreadyRecorded)
+        return Outcome.AlreadySeen
+    }
+
+    /** #144: a copy of this payment waiting in To check with no amount, which [read] has. */
+    private suspend fun unreadCopyOf(hash: String, read: SlipRead): String? {
+        val reference = (read as? SlipRead.Complete)?.reference?.takeIf { readsThai && it.isPaymentId() } ?: return null
+        // A picture with a row of its own is not a new copy.
+        if (store.isReferenceFiled(reference) || store.queuedPictureFor(hash) != null) return null
+        return store.queuedWithoutAmount(reference, hash)
+    }
+
+    /**
+     * #144: the same payment from another picture, or in the other language, or null when it is new.
+     * Only the bank's id says so: two copies can differ in shop, and in the minute their date reads as.
+     */
+    private suspend fun knownPayment(candidate: SlipCandidate, hash: String, read: SlipRead): Outcome? {
+        val slip = read as? SlipRead.Readable ?: return null
+        val reference = slip.reference?.takeIf { readsThai && it.isPaymentId() } ?: return null
+        val filed = store.isReferenceFiled(reference)
+        if (!filed && !store.isReferenceQueued(reference, hash)) return null
+        // Its own row in To check still shows this picture, so it stays until the reader answers.
+        if (store.queuedPictureFor(hash) == candidate.id) {
+            land(candidate, SlipPlace.ToCheck)
+            return Outcome.AlreadySeen
+        }
+        // A queued copy's hash is not kept: a slip discarded from To check can be sent again (FR-8).
+        if (filed) store.recordImported(hash, slip.occurredAtEpochMillis ?: candidate.capturedAtEpochMillis)
+        source.delete(candidate.id)
+        land(candidate, if (filed) SlipPlace.AlreadyRecorded else SlipPlace.ToCheck)
+        return Outcome.AlreadySeen
     }
 
     private suspend fun notReadYet(candidate: SlipCandidate, retry: Boolean = true): Outcome {
@@ -389,6 +472,9 @@ class SlipImporter(
         rules: List<MerchantRule>,
         direction: Direction,
     ): Outcome {
+        // #144: no name to look a rule up by. NewMerchant and not Unreadable, whose rows go after seven days.
+        if (read.counterparty.isBlank()) return queue(candidate, hash, read, ReviewReason.NewMerchant, direction)
+
         val rule = RuleEngine.ruleFor(read.counterparty, rules, direction)
             // #146: a shop everyone knows needs no question; the reader's own rule above still wins.
             ?: BuiltInShops.ruleFor(read.counterparty, direction)?.takeIf { builtIn ->

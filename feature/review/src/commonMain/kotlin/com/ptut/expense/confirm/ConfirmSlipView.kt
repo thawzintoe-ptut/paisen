@@ -135,6 +135,16 @@ fun ConfirmSlipView(
             onBack = onClose,
             backIcon = PtutIcon.Close,
             backLabel = text.closeWithoutSaving,
+            trailing = {
+                if (uiState.left > 1) {
+                    Text(
+                        text.slipsLeft(uiState.left),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = Spacing.s12),
+                    )
+                }
+            },
         )
         when (uiState.phase) {
             // 21b: the form keeps its shape while the slip is read, so nothing jumps when it arrives.

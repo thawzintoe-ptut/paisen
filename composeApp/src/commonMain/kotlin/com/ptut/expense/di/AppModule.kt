@@ -64,6 +64,7 @@ import com.ptut.expense.platform.photos.PhotoAccessRequest
 import com.ptut.expense.platform.photos.SlipSource
 import com.ptut.expense.play.PlayReminderCopyWords
 import com.ptut.expense.shared.RepeatReminderWords
+import com.ptut.expense.sync.flags.Flag
 import com.ptut.expense.sync.syncModule
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastMessages
@@ -182,6 +183,7 @@ val ledgerModule: Module = module {
                 override fun learnFrom(sender: String) = settings.learnSlipOwner(sender)
             },
             readsWallets = isDebug(),
+            readsThai = flagOn(Flag.ThaiSlips),
             usage = getOrNull() ?: UsageLog.None,
             askedShops = { settings.choices.value.askedShops },
         )

@@ -8,8 +8,9 @@ import com.ptut.expense.domain.rules.ShopNames
 fun String.isReaderNoise(): Boolean =
     COLON_IN_WORD.containsMatchIn(this) || count { it.isLetter() && it in ACCENTED_LATIN } >= ACCENTS_IN_NOISE
 
-/** The slip-read [name] to show: the reader's own name for it, else as read, and [unknown] for noise. */
-fun shownShop(name: String, unknown: String): String = ShopNames.of(name) ?: if (name.isReaderNoise()) unknown else name
+/** The slip-read [name] to show: the reader's own name for it, else as read, and [unknown] for noise or no name. */
+fun shownShop(name: String, unknown: String): String =
+    ShopNames.of(name) ?: if (name.isBlank() || name.isReaderNoise()) unknown else name
 
 private val COLON_IN_WORD = Regex("""\p{L}[:;]\p{L}""")
 

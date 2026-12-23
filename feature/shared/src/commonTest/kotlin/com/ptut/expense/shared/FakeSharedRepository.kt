@@ -164,7 +164,14 @@ internal class FakeSharedRepository(group: SharedGroup = flat12) : SharedReposit
         deletedGroups += groupId
     }
 
-    override suspend fun setPersonArchived(personId: String, archived: Boolean) = notThisTest<Unit>()
+    /** The next setPersonArchived throws, as a failed write would. */
+    var failNextArchive = false
+
+    override suspend fun setPersonArchived(personId: String, archived: Boolean) {
+        if (!failNextArchive) notThisTest<Unit>()
+        failNextArchive = false
+        error("write failed")
+    }
 
     val removedMembers = mutableListOf<String>()
 

@@ -33,6 +33,14 @@ interface QueuedSlipDao {
     @Query("SELECT id FROM queued_slip WHERE slipHash = :hash LIMIT 1")
     suspend fun idHoldingSlip(hash: String): String?
 
+    /** #144: another picture of the same payment. `note` holds the reference the slip printed. */
+    @Query("SELECT EXISTS(SELECT 1 FROM queued_slip WHERE note = :reference AND slipHash != :hash)")
+    suspend fun hasReferenceUnderAnotherHash(reference: String, hash: String): Boolean
+
+    /** #144: the same, for a copy whose amount did not read, so a clearer one can take its place. */
+    @Query("SELECT id FROM queued_slip WHERE note = :reference AND slipHash != :hash AND amountMinor IS NULL LIMIT 1")
+    suspend fun idWithoutAmountUnderAnotherHash(reference: String, hash: String): String?
+
     /** FR-8: the reader said this one is not worth filing, so nothing about it is kept. */
     @Query("DELETE FROM queued_slip WHERE id = :id")
     suspend fun discard(id: String)

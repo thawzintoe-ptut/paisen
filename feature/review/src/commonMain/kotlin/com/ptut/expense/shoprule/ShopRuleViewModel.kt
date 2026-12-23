@@ -11,9 +11,14 @@ import com.ptut.expense.domain.slip.ForgetShopUseCase
 import com.ptut.expense.domain.slip.ObserveShopRuleUseCase
 import com.ptut.expense.domain.slip.RecategoriseShopUseCase
 import com.ptut.expense.domain.slip.RenameShopUseCase
+import com.ptut.expense.domain.slip.UndoForgetShopUseCase
 import com.ptut.expense.domain.slip.isReaderNoise
 import com.ptut.expense.domain.slip.shownShop
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -41,6 +46,9 @@ class ShopRuleViewModel(
     private val recategoriseShop: RecategoriseShopUseCase,
     private val renameShop: RenameShopUseCase,
     private val forgetShop: ForgetShopUseCase,
+    private val undoForget: UndoForgetShopUseCase,
+    private val toasts: ToastMessages,
+    private val haptics: Haptics = Haptics(),
     private val categories: List<Category> = Category.seed(),
     /** Rows filed per category id, counted once for the app; none offers the categories in their own order. */
     private val categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
@@ -61,7 +69,11 @@ class ShopRuleViewModel(
 
     /** The shop keeps its history. Only its next slip lands somewhere new. */
     fun recategorise(categoryId: String) = viewModelScope.launch {
+        val rule = uiState.value as? ShopRuleUiState.Loaded ?: return@launch
+        if (rule.chosenCategoryId == categoryId) return@launch
         recategoriseShop(shop, categoryId)
+        haptics.saved()
+        rule.categories.firstOrNull { it.id == categoryId }?.let { toasts.show(ToastMessage(AppText.copy.slips.shopFilesUnder(it.name))) }
     }
 
     /** A name for a shop read as noise. Its rows show it at once; which slips it files does not change. */
@@ -71,7 +83,17 @@ class ShopRuleViewModel(
 
     /** The past stays filed. The shop is simply asked about again the next time it appears. */
     fun forget() = viewModelScope.launch {
-        if (forgetShop(shop)) forgotten.value = true
+        val gone = forgetShop(shop) ?: return@launch
+        haptics.deleted()
+        val text = AppText.copy.slips
+        toasts.show(
+            ToastMessage(
+                text = text.shopForgotten(shownShop(gone.rule.counterparty, text.unknownShop)),
+                tone = ToastTone.Deleted,
+                action = toasts.undo { undoForget(gone) },
+            ),
+        )
+        forgotten.value = true
     }
 
     /**

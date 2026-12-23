@@ -179,11 +179,13 @@ class PutMoneyInUseCase(
     /** #115: one count per tap that put money in. */
     private val usage: UsageLog = UsageLog.None,
 ) {
-    suspend operator fun invoke(goal: Goal, amount: Satang) {
-        if (amount <= Satang.Zero) return
+    /** The Saving row's id, for Undo; null when there was nothing to put in. */
+    suspend operator fun invoke(goal: Goal, amount: Satang): String? {
+        if (amount <= Satang.Zero) return null
         val category = goal.categoryId ?: SAVINGS_CATEGORY.also { book.saveGoal(goal.copy(categoryId = it)) }
-        record(TransactionDraft(amount = amount, direction = Direction.Saving, categoryId = category, memo = goal.name))
+        val id = record(TransactionDraft(amount = amount, direction = Direction.Saving, categoryId = category, memo = goal.name))
         usage.log(UsageEvent.JarMoneyIn, mapOf(UsageFlag.FromSlip to false))
+        return id
     }
 }
 

@@ -81,8 +81,14 @@ class FeatureFlagsTest {
     }
 
     @Test
-    fun `every switch ships on and Remote Config can turn each off`() {
-        Flag.entries.forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
+    fun `Thai slips ship off and Remote Config can turn them on`() {
+        assertFalse(FeatureFlags.Defaults.isOn(Flag.ThaiSlips, debug = false))
+        assertTrue(FeatureFlags(mapOf("thai_slips_on" to "true")).isOn(Flag.ThaiSlips, debug = false))
+    }
+
+    @Test
+    fun `every other switch ships on and Remote Config can turn each off`() {
+        (Flag.entries - Flag.ThaiSlips).forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
         assertFalse(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.V2, debug = false))
         assertTrue(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.Later, debug = false))
     }

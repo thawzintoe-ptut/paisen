@@ -8,6 +8,7 @@ import com.ptut.expense.domain.ledger.GetLastRateUseCase
 import com.ptut.expense.domain.ledger.ImportStoreRates
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
 import com.ptut.expense.domain.ledger.UndoDeleteTransactionUseCase
+import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.record.GetDeleteImpactUseCase
 import com.ptut.expense.domain.record.ObserveFilingRulesUseCase
 import com.ptut.expense.domain.record.ObserveShareOptionsUseCase
@@ -36,9 +37,11 @@ val recordUseCases: Module = module {
     factory { RecategoriseShopUseCase(get()) }
     factory { RenameShopUseCase(get()) }
     factory { ForgetShopUseCase(get(), settings = getOrNull(), usage = getOrNull() ?: UsageLog.None) }
+    factory { UndoForgetShopUseCase(get(), settings = getOrNull()) }
 
     factory { GetLastRateUseCase(getOrNull<ImportStore>()?.let(::ImportStoreRates)) }
     factory { RecordTransactionUseCase(get(), getOrNull<ImportStore>()?.let(::ImportStoreRates)) }
+    factory { UndoRecordTransactionUseCase(get()) }
     factory { EditTransactionUseCase(get(), shared = getOrNull(), rules = getOrNull(), usage = getOrNull() ?: UsageLog.None) }
     factory { DeleteTransactionUseCase(get(), shared = getOrNull()) }
     factory { DeleteFromListUseCase(get(), shared = getOrNull(), delete = get()) }
@@ -47,6 +50,10 @@ val recordUseCases: Module = module {
     factory {
         val shared = getOrNull<SharedRepository>()
         PaySlipDebtUseCase { draft -> shared?.recordPayment(draft) }
+    }
+    factory {
+        val shared = getOrNull<SharedRepository>()
+        UndoSlipDebtUseCase { paymentId -> shared?.removePayment(paymentId) }
     }
     factory { DiscardSlipUseCase(get()) }
 }

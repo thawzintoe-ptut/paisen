@@ -125,6 +125,7 @@ data class SharedJoinCopy(
     val joinAsAsk: (String) -> String = { name -> "Join as $name?" },
     val joinAsBody: (String) -> String = { name -> "What is already split to $name becomes yours. Pick only your own name." },
     val joinAs: (String) -> String = { name -> "Join as $name" },
+    val joined: (String) -> String = { group -> "You joined $group" },
     val pickAgain: String = "Pick again",
 )
 
@@ -145,6 +146,7 @@ val BurmeseSharedJoin = SharedJoinCopy(
     joinAsAsk = { name -> "$name အဖြစ် ဝင်မလား။" },
     joinAsBody = { name -> "$name နဲ့ ခွဲထားပြီးသားတွေ သင့်ဟာ ဖြစ်သွားမယ်။ ကိုယ့်နာမည်ကိုပဲ ရွေးပါ။" },
     joinAs = { name -> "$name အဖြစ် ဝင်မယ်" },
+    joined = { group -> "$group ထဲ ဝင်ပြီးပြီ" },
     pickAgain = "ပြန်ရွေးမယ်",
 )
 
@@ -217,5 +219,6 @@ val ThaiSharedJoin = SharedJoinCopy(
     joinAsAsk = { name -> "เข้าร่วมในชื่อ $name ไหม" },
     joinAsBody = { name -> "สิ่งที่หารให้ $name อยู่แล้วจะเป็นของคุณ เลือกเฉพาะชื่อของคุณเอง" },
     joinAs = { name -> "เข้าร่วมในชื่อ $name" },
+    joined = { group -> "เข้าร่วม $group แล้ว" },
     pickAgain = "เลือกใหม่",
 )

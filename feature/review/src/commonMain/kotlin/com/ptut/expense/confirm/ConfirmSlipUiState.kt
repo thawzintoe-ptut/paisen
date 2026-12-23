@@ -55,6 +55,8 @@ data class ConfirmSlipUiState(
     val subCategory: SubCategory? = null,
     /** False for a slip that read no shop (#113): it is saved by hand and no rule is made. */
     val shopRead: Boolean = true,
+    /** False for a slip that read nothing. A Thai slip can read its amount and time and no shop (#144). */
+    val slipRead: Boolean = true,
     /** Research finding 2: the shop read as noise (a Thai name), so the screen says why it asks. */
     val nameable: Boolean = false,
     /** The name rows will carry: the slip's own when it read, empty for noise or no shop at all. */
@@ -81,6 +83,10 @@ data class ConfirmSlipUiState(
     val homeLine: String? = null,
     /** Confirm was pressed on a foreign slip with no rate. Cleared by typing one. */
     val askForRate: Boolean = false,
+    /** The slip Confirm goes on to, or null when this is the last one in To check. */
+    val nextSlipId: String? = null,
+    /** Slips in To check, this one included. */
+    val left: Int = 0,
 ) {
     val saving: Boolean get() = phase == ConfirmSlipPhase.Saving
 
@@ -110,7 +116,7 @@ data class ConfirmSlipUiState(
     }
 
     /** An unread slip has no date of its own, so the photo's time stands in and says so. */
-    val whenLabel: String get() = if (shopRead) AppText.copy.slips.whenLabel else AppText.copy.slips.whenPhotoTime
+    val whenLabel: String get() = if (slipRead) AppText.copy.slips.whenLabel else AppText.copy.slips.whenPhotoTime
 
     /**
      * The badge beside the read amount (p13), from the parser's own flags (#161). It says "read

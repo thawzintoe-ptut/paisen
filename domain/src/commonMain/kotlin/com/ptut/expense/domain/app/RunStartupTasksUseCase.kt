@@ -1,6 +1,7 @@
 package com.ptut.expense.domain.app
 
 import com.ptut.expense.domain.folders.FirstRunFolders
+import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.importer.SlipImporter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
@@ -15,8 +16,9 @@ class RunStartupTasksUseCase(
 ) {
     suspend operator fun invoke() {
         supervisorScope {
-            launch { importer.sweep() }
-            launch { firstRun?.seed() }
+            // Each runs again on the next start, so a failed one must not end this one.
+            launch { runSuspendCatching { importer.sweep() } }
+            launch { runSuspendCatching { firstRun?.seed() } }
         }
     }
 }

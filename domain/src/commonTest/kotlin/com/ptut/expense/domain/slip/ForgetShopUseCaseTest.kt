@@ -13,6 +13,7 @@ class ForgetShopUseCaseTest {
 
     private class OneRule(shop: String) : RuleRepository {
         val forgotten = mutableListOf<String>()
+        val restored = mutableListOf<RememberedMerchant>()
         override val rules: StateFlow<List<RememberedMerchant>> =
             MutableStateFlow(listOf(RememberedMerchant(id = "r1", counterparty = shop, categoryId = "food", slipCount = 1)))
 
@@ -20,6 +21,10 @@ class ForgetShopUseCaseTest {
 
         override suspend fun forget(id: String) {
             forgotten += id
+        }
+
+        override suspend fun restore(rule: RememberedMerchant) {
+            restored += rule
         }
 
         override suspend fun rename(id: String, displayName: String?) = Unit
@@ -33,6 +38,30 @@ class ForgetShopUseCaseTest {
         ForgetShopUseCase(rules, settings)("LAWSON108_P3793 THE LIVIN")
 
         assertEquals(listOf("r1"), rules.forgotten)
+        assertEquals(setOf("lawson"), settings.choices.value.askedShops)
+    }
+
+    @Test
+    fun undoPutsTheRuleBackAndTheListedShopFilesItselfAgain() = runTest {
+        val settings = appSettings()
+        val rules = OneRule("LAWSON108_P3793 THE LIVIN")
+        val forgotten = ForgetShopUseCase(rules, settings)("LAWSON108_P3793 THE LIVIN")!!
+
+        UndoForgetShopUseCase(rules, settings)(forgotten)
+
+        assertEquals(rules.rules.value, rules.restored)
+        assertEquals(emptySet(), settings.choices.value.askedShops)
+    }
+
+    /** The shop was already set to ask before this rule went, so Undo must not switch that off. */
+    @Test
+    fun undoLeavesAShopThatAlreadyAskedAsking() = runTest {
+        val settings = appSettings().apply { askShop("lawson") }
+        val rules = OneRule("LAWSON108_P3793 THE LIVIN")
+        val forgotten = ForgetShopUseCase(rules, settings)("LAWSON108_P3793 THE LIVIN")!!
+
+        UndoForgetShopUseCase(rules, settings)(forgotten)
+
         assertEquals(setOf("lawson"), settings.choices.value.askedShops)
     }
 

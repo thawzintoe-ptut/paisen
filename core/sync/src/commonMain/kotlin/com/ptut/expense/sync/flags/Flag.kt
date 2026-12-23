@@ -1,6 +1,6 @@
 package com.ptut.expense.sync.flags
 
-/** The switches Firebase Remote Config can turn off in a release build, each with its key and default. */
+/** The switches Firebase Remote Config can turn on or off in a release build, each with its key and default. */
 enum class Flag(val key: String, val default: Boolean) {
     Currencies("currencies_on", default = true),
     Assistant("assistant_on", default = true),
@@ -23,6 +23,9 @@ enum class Flag(val key: String, val default: Boolean) {
 
     /** Stamps, guesses and challenges (with the run that earns stamps) on from the beta, ahead of [Later]. */
     PlayBeta("play_beta_on", default = true),
+
+    /** #144: K PLUS slips saved in Thai. Off in release until three real ones have read right. */
+    ThaiSlips("thai_slips_on", default = false),
 }
 
 /**

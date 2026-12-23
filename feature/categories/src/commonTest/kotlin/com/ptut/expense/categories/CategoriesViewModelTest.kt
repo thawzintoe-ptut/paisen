@@ -318,7 +318,7 @@ internal class StaticLedger(transactions: List<Transaction>) : LedgerRepository 
     override val importRuns: StateFlow<List<ImportRun>> = MutableStateFlow(emptyList())
     override val queuedSlips: StateFlow<List<QueuedSlip>> = MutableStateFlow(emptyList())
 
-    override suspend fun record(draft: TransactionDraft) = Unit
+    override suspend fun record(draft: TransactionDraft) = "row"
     override suspend fun delete(transactionId: String): Unit = error("Categories never delete a row")
     override suspend fun restore(transaction: Transaction): Unit = error("Categories never delete a row")
     override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =
@@ -333,7 +333,7 @@ internal class UnansweredLedger : LedgerRepository {
     override val importRuns: StateFlow<List<ImportRun>> = MutableStateFlow(emptyList())
     override val queuedSlips: StateFlow<List<QueuedSlip>> = MutableStateFlow(emptyList())
 
-    override suspend fun record(draft: TransactionDraft) = Unit
+    override suspend fun record(draft: TransactionDraft) = "row"
     override suspend fun delete(transactionId: String): Unit = error("Categories never delete a row")
     override suspend fun restore(transaction: Transaction): Unit = error("Categories never delete a row")
     override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =

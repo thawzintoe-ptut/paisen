@@ -76,6 +76,10 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfNew(row: TransactionEntity): Long
 
+    /** #144: the content index leads with the reference, so this stays a lookup on a long ledger. */
+    @Query("SELECT EXISTS(SELECT 1 FROM transactions WHERE reference = :reference)")
+    suspend fun hasReference(reference: String): Boolean
+
     /** FR-21. Deleting an id that is already gone affects no rows, which is the right answer. */
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: String)

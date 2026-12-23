@@ -12,6 +12,7 @@ import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.dayLabel
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatCompactParts
+import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.longName
 import com.ptut.expense.domain.minorPerWhole
 import com.ptut.expense.domain.play.ArchiveGoalUseCase
@@ -35,7 +36,6 @@ import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -148,6 +148,7 @@ class GoalJarViewModel(
     private val saveGoal: SaveGoalUseCase,
     private val archiveGoal: ArchiveGoalUseCase,
     private val putMoneyIn: PutMoneyInUseCase? = null,
+    private val undoRecord: UndoRecordTransactionUseCase? = null,
     private val removeSaidDeposit: RemoveSaidDepositUseCase? = null,
     /** In the app's language; the saving ones are offered under Fill from and name the jar's category. */
     categories: Flow<List<Category>> = flowOf(Category.seed()),
@@ -301,7 +302,7 @@ class GoalJarViewModel(
                 .onSuccess {
                     haptics?.deleted()
                     // The shell runs the Undo, so it holds the deposit, not this screen.
-                    val undo = if (deposit != null && putBack != null) ToastAction(AppText.copy.common.undo) { putBack(deposit) } else null
+                    val undo = if (deposit != null && putBack != null) toasts?.undo { putBack(deposit) } else null
                     toasts?.show(ToastMessage(AppText.copy.play.extras.jarDepositRemoved, tone = ToastTone.Deleted, action = undo))
                 }
                 .onFailure { failed() }
@@ -324,12 +325,16 @@ class GoalJarViewModel(
         val fills = jar.pace.saved < jar.goal.target && jar.pace.saved + amount >= jar.goal.target
         viewModelScope.launch {
             runSuspendCatching { put(jar.goal, amount) }
-                .onSuccess {
+                .onSuccess { rowId ->
                     dismissSheet()
                     // The same milestone a saving from Add gives when it fills the jar.
                     if (fills) {
                         haptics?.milestone()
                         toasts?.show(ToastMessage(AppText.copy.add.jarFull(jar.goal.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(jar.goal.name, jar.goal.target)))
+                    } else if (rowId != null) {
+                        haptics?.saved()
+                        val undo = undoRecord?.let { undo -> toasts?.undo { undo(rowId) } }
+                        toasts?.show(ToastMessage(AppText.copy.play.extras.jarFilled(amount.formatCompact(), jar.goal.name), action = undo))
                     }
                 }
                 .onFailure { failed() }

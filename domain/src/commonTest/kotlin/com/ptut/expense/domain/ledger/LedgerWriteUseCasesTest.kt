@@ -284,8 +284,9 @@ class LedgerWriteUseCasesTest {
 private class RecordingLedger(rows: List<Transaction> = emptyList(), private val base: FakeLedger = FakeLedger(rows)) : LedgerRepository by base {
     val recorded = mutableListOf<TransactionDraft>()
 
-    override suspend fun record(draft: TransactionDraft) {
+    override suspend fun record(draft: TransactionDraft): String {
         recorded += draft
+        return "row${recorded.size}"
     }
 
     fun rows(): List<Transaction> = (base.allTransactions.value as LedgerSnapshot.Rows).transactions

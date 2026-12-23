@@ -72,7 +72,10 @@ class PeopleViewModel(
     }
 
     fun setArchived(personId: String, archived: Boolean) {
-        viewModelScope.launch { setPersonArchived(personId, archived) }
+        viewModelScope.launch {
+            runSuspendCatching { setPersonArchived(personId, archived) }
+                .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
+        }
     }
 
     /** The dashed ADD PERSON row: a one-off bill, a group of two named after them, like Shared's. */

@@ -34,18 +34,30 @@ class RenameShopUseCase(private val rules: RuleRepository) {
     }
 }
 
-/** FR-12: the past stays filed, and the shop is asked about again next time. False when it had no rule. */
+/** What forgetting a shop took away: its rule, and the listed shop newly marked to ask, if any. */
+data class ForgottenShop(val rule: RememberedMerchant, val askedKey: String?)
+
+/** FR-12: the past stays filed, and the shop is asked about again next time. Null when it had no rule. */
 class ForgetShopUseCase(
     private val rules: RuleRepository,
     private val settings: AppSettings? = null,
     private val usage: UsageLog = UsageLog.None,
 ) {
-    suspend operator fun invoke(shop: String): Boolean {
-        val rule = rules.rules.value.forShop(shop) ?: return false
+    suspend operator fun invoke(shop: String): ForgottenShop? {
+        val rule = rules.rules.value.forShop(shop) ?: return null
         rules.forget(rule.id)
         // #146: a listed shop would otherwise file itself again; forgetting it means being asked.
-        BuiltInShops.keyFor(shop)?.let { settings?.askShop(it) }
+        val key = BuiltInShops.keyFor(shop)?.takeUnless { settings == null || it in settings.choices.value.askedShops }
+        key?.let { settings?.askShop(it) }
         usage.log(UsageEvent.ShopForgotten)
-        return true
+        return ForgottenShop(rule, key)
+    }
+}
+
+/** Undo on Forget: the rule is back, and a listed shop files itself again if it did before. */
+class UndoForgetShopUseCase(private val rules: RuleRepository, private val settings: AppSettings? = null) {
+    suspend operator fun invoke(forgotten: ForgottenShop) {
+        rules.restore(forgotten.rule)
+        forgotten.askedKey?.let { settings?.stopAskingShop(it) }
     }
 }

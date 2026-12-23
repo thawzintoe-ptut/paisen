@@ -18,6 +18,7 @@ import com.ptut.expense.domain.rules.forShop
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
+import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.edit.EditTransactionViewModel
 import com.ptut.expense.review.ReviewViewModel
@@ -60,6 +61,9 @@ val recordModule: Module = module {
             .stateIn(appScope(), SharingStarted.WhileSubscribed(5_000), emptyList())
     }
 
+    // App scope: the toast that settles these outlives the screen that raised it.
+    factory { UndoConfirmSlipUseCase(get(), appScope()) }
+
     // "A slip closes the debt", behind its own switch until it has been tried with real groups.
     factory { FindSlipDebtsUseCase(enabled = flagOn(Flag.SlipGroupDebt), shared = getOrNull()) }
 
@@ -81,6 +85,7 @@ val recordModule: Module = module {
             categories = stored,
             findDebts = get(),
             confirmSlip = get(),
+            undoConfirm = get(),
             toasts = get(),
             usageLog = getOrNull() ?: UsageLog.None,
         )
@@ -104,8 +109,11 @@ val recordModule: Module = module {
             getLastRate = get(),
             confirmSlip = get(),
             paySlipDebt = get(),
+            undoSlipDebt = get(),
             discardSlip = get(),
             discardWithUndo = get(),
+            undoConfirm = get(),
+            observeQueue = get(),
             usageLog = getOrNull() ?: UsageLog.None,
         )
     }
@@ -168,6 +176,7 @@ val recordModule: Module = module {
             offersCurrencies = currenciesOn(),
             getLastRate = get(),
             recordTransaction = get(),
+            undoRecord = get(),
             savedState = get(),
             usageLog = getOrNull() ?: UsageLog.None,
         )
@@ -180,6 +189,9 @@ val recordModule: Module = module {
             recategoriseShop = get(),
             renameShop = get(),
             forgetShop = get(),
+            undoForget = get(),
+            toasts = get(),
+            haptics = get(),
             categories = storedCategories(),
             categoryUsage = categoryUsage(),
         )

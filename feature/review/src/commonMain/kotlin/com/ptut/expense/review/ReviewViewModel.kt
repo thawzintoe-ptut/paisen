@@ -27,6 +27,7 @@ import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.slip.GetSoonestEvidenceExpiryUseCase
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.SlipConfirmation
+import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
 import com.ptut.expense.domain.slip.isReaderNoise
 import com.ptut.expense.domain.slip.shownShop
 import com.ptut.expense.domain.usage.UsageCount
@@ -78,6 +79,7 @@ class ReviewViewModel(
     private val categories: List<Category> = Category.seed(),
     private val findDebts: FindSlipDebtsUseCase = FindSlipDebtsUseCase(),
     private val confirmSlip: ConfirmSlipUseCase? = null,
+    private val undoConfirm: UndoConfirmSlipUseCase? = null,
     private val toasts: ToastMessages = ToastMessages(),
     private val usageLog: UsageLog = UsageLog.None,
 ) : ViewModel() {
@@ -129,7 +131,7 @@ class ReviewViewModel(
         if (known.isEmpty()) return
         filing = true
         viewModelScope.launch {
-            var filed = 0
+            val filed = mutableListOf<String>()
             known.forEach { (slip, category) ->
                 val amount = slip.amount ?: return@forEach
                 val done = confirm(
@@ -146,17 +148,29 @@ class ReviewViewModel(
                     ),
                 )
                 if (done.isSuccess) {
-                    filed++
+                    filed += slip.id
                     usageLog.log(UsageEvent.SlipFiled, mapOf(UsageFlag.Checked to false))
                 }
             }
             filing = false
-            if (filed > 0) {
-                haptics.saved()
-                toasts.show(ToastMessage(AppText.copy.slips.filedKnown(filed)))
-            }
-            if (filed < known.size) toasts.show(ToastMessage(AppText.copy.slips.knownNotFiled(known.size - filed), tone = ToastTone.Error))
+            if (filed.isNotEmpty()) haptics.saved()
+            toasts.show(filedToast(filed, failed = known.size - filed.size))
         }
+    }
+
+    /** One line for both halves: a second toast would replace the first and take its Undo with it. */
+    private fun filedToast(filed: List<String>, failed: Int): ToastMessage {
+        val text = AppText.copy.slips
+        val undo = undoConfirm?.takeIf { filed.isNotEmpty() }
+        return ToastMessage(
+            text = listOfNotNull(
+                text.filedKnown(filed.size).takeIf { filed.isNotEmpty() },
+                text.knownNotFiled(failed).takeIf { failed > 0 },
+            ).joinToString(" "),
+            tone = if (failed > 0) ToastTone.Error else ToastTone.Success,
+            action = undo?.let { toasts.undo { it(filed) } },
+            onGone = undo?.let { { it.settle(filed) } },
+        )
     }
 
     private fun QueuedSlip.knownCategory(): Category? {

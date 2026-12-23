@@ -221,6 +221,28 @@ class AddExpenseViewModelTest : ViewModelTest() {
         assertEquals(listOf("expense-1"), repository.removedExpenses)
     }
 
+    /** The group can leave this phone while the Undo still shows, and the shell runs the Undo. */
+    @Test
+    fun `an Undo that fails says so instead of throwing`() = runTest {
+        val repository = FakeSharedRepository()
+        val toasts = ToastMessages()
+        val viewModel = addExpenseViewModel(groupId = "g1", expenseId = null, repository = repository, categories = Category.seed(), toasts = toasts)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        viewModel.setAmount("240")
+        viewModel.setDescription("Groceries")
+        runCurrent()
+        repository.gate.complete(Unit)
+        viewModel.save {}
+        runCurrent()
+        val undo = assertNotNull(toasts.messages.first().action)
+
+        repository.failNextRemove = true
+        undo.onAction()
+
+        assertEquals(AppText.copy.common.notDone, toasts.messages.first().text)
+    }
+
     @Test
     fun `a failed save brings Save back and says so and the next tap saves`() = runTest {
         val repository = FakeSharedRepository()

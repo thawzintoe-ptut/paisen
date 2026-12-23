@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import com.ptut.expense.data.local.entity.ImportedSlipEntity
+import com.ptut.expense.data.local.entity.QueuedSlipEntity
 import com.ptut.expense.data.local.entity.RuleEntity
 import com.ptut.expense.data.local.entity.TransactionEntity
 
@@ -44,21 +45,43 @@ abstract class SlipConfirmationDao {
     )
     protected abstract suspend fun clearRuleFor(counterparty: String, direction: String)
 
+    /** The rules [clearRuleFor] is about to replace, kept for Undo. */
+    @Query(
+        """
+        SELECT * FROM rule WHERE counterparty = :counterparty AND (
+            direction = :direction OR (:direction IN ('Expense', 'Saving') AND direction IN ('Expense', 'Saving'))
+        )
+        """,
+    )
+    protected abstract suspend fun rulesFor(counterparty: String, direction: String): List<RuleEntity>
+
     @Insert
     protected abstract suspend fun insertRule(row: RuleEntity)
 
-    @Query("SELECT slipHash FROM queued_slip WHERE id = :id")
-    protected abstract suspend fun hashOf(id: String): String?
+    @Query("SELECT * FROM queued_slip WHERE id = :id")
+    protected abstract suspend fun queuedSlip(id: String): QueuedSlipEntity?
 
     /**
      * Neither platform may delete a picture K PLUS wrote, so the next scan meets this one again,
      * and the hash is the only thing that tells it the reader already answered.
      */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    protected abstract suspend fun recordAsRead(row: ImportedSlipEntity)
+    protected abstract suspend fun recordAsRead(row: ImportedSlipEntity): Long
 
     @Query("DELETE FROM queued_slip WHERE id = :id")
     protected abstract suspend fun removeFromQueue(id: String)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    protected abstract suspend fun removeTransaction(id: String)
+
+    @Query("DELETE FROM rule WHERE id = :id")
+    protected abstract suspend fun removeRule(id: String)
+
+    @Query("DELETE FROM imported_slip WHERE hash = :hash")
+    protected abstract suspend fun forgetAsRead(hash: String)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    protected abstract suspend fun putBackInQueue(row: QueuedSlipEntity)
 
     /** [rule] is null for a slip that read no shop: there is nothing to remember it by (#113). */
     @Transaction
@@ -66,20 +89,48 @@ abstract class SlipConfirmationDao {
         transaction: TransactionEntity,
         rule: RuleEntity?,
         queuedSlipId: String,
-    ) {
+    ): SlipConfirmationReceipt {
         insertTransaction(transaction)
+        val replaced = if (rule != null) rulesFor(rule.counterparty, rule.direction) else emptyList()
         if (rule != null) {
             clearRuleFor(rule.counterparty, rule.direction)
             insertRule(rule)
         }
-        hashOf(queuedSlipId)?.let { hash ->
+        val slip = queuedSlip(queuedSlipId)
+        val newHash = slip?.slipHash?.takeIf { hash ->
             recordAsRead(
                 ImportedSlipEntity(
                     hash = hash,
                     importedAtEpochMillis = transaction.occurredAtEpochMillis,
                 ),
-            )
+            ) != IGNORED
         }
         removeFromQueue(queuedSlipId)
+        return SlipConfirmationReceipt(transaction.id, rule?.id, replaced, slip, newHash)
+    }
+
+    /** Undo of [confirm]. A clash with a rule made since rolls all of it back, so the slip stays filed. */
+    @Transaction
+    open suspend fun undo(receipt: SlipConfirmationReceipt) {
+        removeTransaction(receipt.transactionId)
+        receipt.ruleId?.let { removeRule(it) }
+        receipt.replacedRules.forEach { insertRule(it) }
+        receipt.newHash?.let { forgetAsRead(it) }
+        receipt.slip?.let { putBackInQueue(it) }
+    }
+
+    private companion object {
+        /** What Room returns from an IGNORE insert that hit the index. */
+        const val IGNORED = -1L
     }
 }
+
+/** What one confirm wrote and what it replaced, so [SlipConfirmationDao.undo] puts back exactly that. */
+data class SlipConfirmationReceipt(
+    val transactionId: String,
+    val ruleId: String?,
+    val replacedRules: List<RuleEntity>,
+    val slip: QueuedSlipEntity?,
+    /** Null when the picture was already known before this confirm, so Undo leaves it known. */
+    val newHash: String?,
+)

@@ -28,7 +28,6 @@ import com.ptut.expense.domain.shared.money
 import com.ptut.expense.domain.shared.splitMembersFor
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.Haptics
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -326,7 +325,7 @@ class AddExpenseViewModel(
                                 listOfNotNull(text.added(result.title), state.meaning).joinToString(Separators.DOT)
                             },
                             // #66: Undo takes back only a new expense; an edit has no version to step back to here.
-                            action = if (expenseId == null) ToastAction(AppText.copy.common.undo) { removeExpense(result.expenseId) } else null,
+                            action = if (expenseId == null) toasts.undo { removeExpense(result.expenseId) } else null,
                         ),
                     )
                     saved.value = true
@@ -357,7 +356,7 @@ class AddExpenseViewModel(
                 ToastMessage(
                     text = AppText.copy.shared.expense.removed(name),
                     tone = ToastTone.Deleted,
-                    action = ToastAction(AppText.copy.common.undo) { restoreExpense(id) },
+                    action = toasts.undo { restoreExpense(id) },
                 ),
             )
             onRemoved()

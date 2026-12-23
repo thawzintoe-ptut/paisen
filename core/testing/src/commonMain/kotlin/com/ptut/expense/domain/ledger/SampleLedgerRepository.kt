@@ -143,7 +143,7 @@ class SampleLedgerRepository(
         }
     }
 
-    override suspend fun record(draft: TransactionDraft) {
+    override suspend fun record(draft: TransactionDraft): String {
         val row = Transaction(
             id = "manual-${++written}",
             occurredAtEpochMillis = clock.now().toEpochMilliseconds(),
@@ -157,6 +157,7 @@ class SampleLedgerRepository(
         today_.add(row)
         recent.add(row)
         all.add(row)
+        return row.id
     }
 
     private fun snapshotOf(rows: List<Transaction>): MutableStateFlow<LedgerSnapshot> =

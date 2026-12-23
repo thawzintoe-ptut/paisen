@@ -45,7 +45,6 @@ import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.MetaField
 import com.ptut.expense.ui.MetaGlyph
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -360,7 +359,7 @@ class TransactionDetailViewModel(
                     tone = ToastTone.Deleted,
                     // The action outlives this holder: the screen pops as soon as the row goes,
                     // so the shell runs it and the receipt travels in the lambda rather than in here.
-                    action = ToastAction(AppText.copy.common.undo) { undoDelete(receipt) },
+                    action = toasts.undo { undoDelete(receipt) },
                 ),
             )
             gone.value = true

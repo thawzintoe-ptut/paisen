@@ -6,6 +6,9 @@ import com.ptut.expense.domain.shared.GetPeopleBalancesUseCase
 import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.shared.SetPersonArchivedUseCase
 import com.ptut.expense.domain.shared.SharedSnapshot
+import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.ToastMessages
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -38,5 +41,23 @@ class PeopleViewModelTest : ViewModelTest() {
         assertEquals(listOf("name:aye:MMK", "name:aye:THB"), rows.map { it.key })
         assertEquals(listOf("Yangon trip" to "K24,000", "Flat 12" to "฿240.00"), rows.map { it.detail to it.amount })
         assertEquals(listOf(BalanceTone.Owed, BalanceTone.Owe), rows.map { it.tone })
+    }
+
+    @Test
+    fun `an archive that fails says so`() = runTest {
+        val repository = FakeSharedRepository().apply { failNextArchive = true }
+        val toasts = ToastMessages()
+        val viewModel = PeopleViewModel(
+            observeSnapshot = ObserveSharedSnapshotUseCase(repository),
+            getPeopleBalances = GetPeopleBalancesUseCase(),
+            setPersonArchived = SetPersonArchivedUseCase(repository),
+            createPersonGroup = CreatePersonGroupUseCase(repository),
+            toasts = toasts,
+        )
+
+        viewModel.setArchived("aye", archived = true)
+        runCurrent()
+
+        assertEquals(AppText.copy.common.notDone, toasts.messages.first().text)
     }
 }

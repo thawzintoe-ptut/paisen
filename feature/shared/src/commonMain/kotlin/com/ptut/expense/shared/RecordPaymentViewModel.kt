@@ -27,7 +27,6 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.Haptics
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -228,7 +227,7 @@ class RecordPaymentViewModel(
                 ToastMessage(
                     text = if (settlesGroup) AppText.copy.shared.payment.allSquareIn(group.name) else AppText.copy.shared.payment.recorded,
                     tone = if (settlesGroup) ToastTone.Milestone else ToastTone.Success,
-                    action = ToastAction(AppText.copy.common.undo) { removePayment(id) },
+                    action = toasts.undo { removePayment(id) },
                 ),
             )
             saved.value = true

@@ -8,6 +8,7 @@ import com.ptut.expense.platform.photos.SharedSlipInbox
 import com.ptut.expense.platform.share.SharedSlipReceiver
 import com.ptut.expense.platform.work.BackgroundImport
 import com.ptut.expense.platform.work.WorkManagerBackgroundImport
+import com.ptut.expense.sync.flags.Flag
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -44,7 +45,7 @@ actual fun platformSlipModule(context: PtutDatabaseContext): Module = module {
                     SHARED_SLIPS to get<SharedSlipInbox>(),
                 ),
             ),
-            reader = MlKitSlipTextReader(),
+            reader = MlKitSlipTextReader(readsThai = flagOn(Flag.ThaiSlips)),
         )
     }
 

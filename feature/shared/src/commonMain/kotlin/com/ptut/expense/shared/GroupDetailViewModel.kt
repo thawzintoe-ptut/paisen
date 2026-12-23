@@ -26,7 +26,6 @@ import com.ptut.expense.sync.GroupSyncStatus
 import com.ptut.expense.sync.RefusedChange
 import com.ptut.expense.sync.SyncHealth
 import com.ptut.expense.ui.Haptics
-import com.ptut.expense.ui.ToastAction
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -170,7 +169,7 @@ class GroupDetailViewModel(
                 ToastMessage(
                     text = AppText.copy.shared.payment.removed,
                     tone = ToastTone.Deleted,
-                    action = ToastAction(AppText.copy.common.undo) { putBackPayment(paymentId) },
+                    action = toasts.undo { putBackPayment(paymentId) },
                 ),
             )
         }

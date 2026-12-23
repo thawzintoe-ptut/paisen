@@ -26,6 +26,7 @@ import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.shared.Rate
+import com.ptut.expense.domain.slip.ConfirmUndo
 import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.FiledSlip
 import com.ptut.expense.domain.slip.ImportStore
@@ -92,24 +93,34 @@ class RoomImportStore(
     override suspend fun queuedPictureFor(hash: String): String? =
         queuedSlipDao.idHoldingSlip(hash)
 
-    override suspend fun confirm(slip: ConfirmedSlip) = slipConfirmationDao.confirm(
-        transaction = transactionDao.withCheckedSubCategory(slip.toEntity()),
-        rule = slip.counterparty?.let { counterparty ->
-            RuleEntity(
-                id = slip.ruleId,
-                counterparty = counterparty,
-                categoryId = slip.categoryId,
-                createdAtEpochMillis = slip.confirmedAtEpochMillis,
-                displayName = slip.displayName?.trim()?.takeIf { it.isNotEmpty() },
-                direction = slip.direction.name,
-            )
-        },
-        queuedSlipId = slip.queuedSlipId,
-    ).also {
+    override suspend fun isReferenceFiled(reference: String): Boolean = transactionDao.hasReference(reference)
+
+    override suspend fun isReferenceQueued(reference: String, hash: String): Boolean =
+        queuedSlipDao.hasReferenceUnderAnotherHash(reference, hash)
+
+    override suspend fun queuedWithoutAmount(reference: String, hash: String): String? =
+        queuedSlipDao.idWithoutAmountUnderAnotherHash(reference, hash)
+
+    override suspend fun confirm(slip: ConfirmedSlip): ConfirmUndo {
+        val receipt = slipConfirmationDao.confirm(
+            transaction = transactionDao.withCheckedSubCategory(slip.toEntity()),
+            rule = slip.counterparty?.let { counterparty ->
+                RuleEntity(
+                    id = slip.ruleId,
+                    counterparty = counterparty,
+                    categoryId = slip.categoryId,
+                    createdAtEpochMillis = slip.confirmedAtEpochMillis,
+                    displayName = slip.displayName?.trim()?.takeIf { it.isNotEmpty() },
+                    direction = slip.direction.name,
+                )
+            },
+            queuedSlipId = slip.queuedSlipId,
+        )
         // #33: the rate typed on Check slip becomes the next kyat slip's, in a group or here.
         slip.foreign?.let { foreign ->
             writeRate(foreign.currency, foreign.rate, slip.confirmedAtEpochMillis)
         }
+        return ConfirmUndo { slipConfirmationDao.undo(receipt) }
     }
 
     private fun ConfirmedSlip.toEntity() = TransactionEntity(

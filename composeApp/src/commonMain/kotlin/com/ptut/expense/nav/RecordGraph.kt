@@ -4,6 +4,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -46,9 +47,15 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
         val state by confirm.uiState.collectAsStateWithLifecycle()
 
         // The row is durable, or the slip gone, before the screen goes, so leaving cannot cancel it.
-        // A save lands on Today, where the row it made shows; Not mine goes back to the list.
+        // A save goes on to the next slip in To check, and after the last one lands on Today, where
+        // the row it made shows; Not mine goes back to the list.
         LaunchedEffect(state.saved, state.dismissed) {
+            val next = state.nextSlipId
             when {
+                state.saved && next != null -> nav.navigate(PtutRoute.ConfirmSlip(next)) {
+                    popUpTo<PtutRoute.ConfirmSlip> { inclusive = true }
+                }
+
                 state.saved -> if (!nav.popBackStack<PtutRoute.Today>(inclusive = false)) {
                     nav.openTabAt(PtutRoute.Today)
                 }
@@ -62,7 +69,8 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
             onType = confirm::type,
             onCategory = confirm::choose,
             onSubCategory = confirm::chooseSubCategory,
-            onSave = confirm::save,
+            // The next slip slides in under the same button, so a double tap must not file it unread.
+            onSave = dropUnlessResumed { confirm.save() },
             onNotMine = confirm::notMine,
             onClose = { nav.popFrom(entry) },
             onShopName = confirm::nameShop,

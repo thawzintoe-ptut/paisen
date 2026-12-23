@@ -159,7 +159,10 @@ class SharedViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SharedUiState.Loading)
 
     fun dismissLost(id: String) {
-        viewModelScope.launch { dismissRefused(id) }
+        viewModelScope.launch {
+            runSuspendCatching { dismissRefused(id) }
+                .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
+        }
     }
 
     private fun RefusedChange.lostLine(): LostChangeUiModel {

@@ -11,6 +11,7 @@ import com.ptut.expense.domain.ledger.FakeLedger
 import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
+import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.play.ArchiveGoalUseCase
 import com.ptut.expense.domain.play.CASH_ACCOUNT
 import com.ptut.expense.domain.play.ChooseJarAccountUseCase
@@ -70,6 +71,7 @@ class GoalJarViewModelTest : ViewModelTest() {
             saveGoal = SaveGoalUseCase(book, homeToday, clockAt(today)),
             archiveGoal = ArchiveGoalUseCase(book, clockAt(today)),
             putMoneyIn = PutMoneyInUseCase(book, RecordTransactionUseCase(recorder)),
+            undoRecord = UndoRecordTransactionUseCase(recorder),
             removeSaidDeposit = RemoveSaidDepositUseCase(book),
             categories = flowOf(categories),
             openPutIn = putIn,
@@ -168,6 +170,21 @@ class GoalJarViewModelTest : ViewModelTest() {
         assertEquals(Satang(50_000), draft.amount)
         assertEquals("Chiang Mai", draft.memo)
         assertNull(assertIs<GoalJarUiState.Jar>(jar.uiState.value).sheet)
+    }
+
+    @Test
+    fun `money put in is said with an Undo that takes the row out`() = runTest {
+        val recorder = Recorder(FakeLedger(emptyList()))
+        val toasts = ToastMessages()
+        val jar = jar(FakePlayBook(goals = listOf(goal.copy(categoryId = "savings"))), putIn = true, recorder = recorder, toasts = toasts)
+
+        jar.moved()
+        runCurrent()
+
+        val toast = toasts.messages.first()
+        assertEquals("฿500 went into your Chiang Mai jar", toast.text)
+        toast.action!!.onAction()
+        assertEquals(listOf("row1"), recorder.deleted)
     }
 
     @Test
@@ -308,8 +325,15 @@ class GoalJarViewModelTest : ViewModelTest() {
     private class Recorder(private val inner: FakeLedger) : LedgerRepository by inner {
         val drafts = mutableListOf<TransactionDraft>()
 
-        override suspend fun record(draft: TransactionDraft) {
+        val deleted = mutableListOf<String>()
+
+        override suspend fun record(draft: TransactionDraft): String {
             drafts += draft
+            return "row${drafts.size}"
+        }
+
+        override suspend fun delete(transactionId: String) {
+            deleted += transactionId
         }
     }
 

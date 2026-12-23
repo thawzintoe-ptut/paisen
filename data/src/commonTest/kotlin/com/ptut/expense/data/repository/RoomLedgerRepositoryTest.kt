@@ -326,6 +326,8 @@ private class FakeTransactionDao(
         all.value = all.value.map { if (it.id == id) it.copy(direction = direction) else it }
     }
 
+    override suspend fun hasReference(reference: String): Boolean = all.value.any { it.reference == reference }
+
     val rows: List<TransactionEntity> get() = all.value
 
     var lastWindow: Pair<Long, Long>? = null
@@ -422,6 +424,12 @@ private class FakeQueuedSlipDao(rows: List<QueuedSlipEntity>) : QueuedSlipDao {
 
     override suspend fun idHoldingSlip(hash: String): String? =
         all.value.firstOrNull { it.slipHash == hash }?.id
+
+    override suspend fun hasReferenceUnderAnotherHash(reference: String, hash: String): Boolean =
+        all.value.any { it.note == reference && it.slipHash != hash }
+
+    override suspend fun idWithoutAmountUnderAnotherHash(reference: String, hash: String): String? =
+        all.value.firstOrNull { it.note == reference && it.slipHash != hash && it.amountMinor == null }?.id
 
     override suspend fun idsWithEvidenceOlderThan(cutoff: Long): List<String> =
         all.value.filter { it.capturedAtEpochMillis < cutoff && !it.evidenceExpired }.map { it.id }

@@ -5,6 +5,7 @@ import com.ptut.expense.domain.ForeignAmount
 import com.ptut.expense.domain.QueuedSlip
 import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.shared.PaymentDraft
 import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.domain.shared.Rate
@@ -63,6 +64,21 @@ class SlipWriteUseCasesTest {
     }
 
     @Test
+    fun undoOfABatchPutsBackTheRuleFromBeforeItsFirstSlip() = runTest {
+        val before = MerchantRule("MK Restaurant", "groceries")
+        val store = InMemoryImportStore(rules = listOf(before))
+        val importer = SlipImporter(FakeSlipSource(), FakeSlipTextReader(), store)
+        val confirm = ConfirmSlipUseCase(importer, clock) { "id${++ids}" }
+        confirm(confirmation()).getOrThrow()
+        confirm(confirmation(slip.copy(id = "q2", note = "ref 0143K9"))).getOrThrow()
+
+        UndoConfirmSlipUseCase(importer, backgroundScope)(listOf("q1", "q2"))
+
+        assertEquals(emptyList(), store.confirmed)
+        assertEquals(listOf(before), store.rules())
+    }
+
+    @Test
     fun aNameTypedOverAReadShopIsWhatRowsShow() = runTest {
         val filed = confirm(confirmation(typedShop = "  MK Rama 9  ")).getOrThrow()
 
@@ -100,7 +116,12 @@ class SlipWriteUseCasesTest {
         val recorded = mutableListOf<PaymentDraft>()
         val debt = SlipDebt("g1", "Flat 12", "me", "aye", "Aye", Satang(48_500))
 
-        assertTrue(PaySlipDebtUseCase { recorded += it }(slip, debt).isSuccess)
+        val paid = PaySlipDebtUseCase {
+            recorded += it
+            "p1"
+        }
+
+        assertEquals("p1", paid(slip, debt).getOrThrow())
         assertEquals(listOf(PaymentDraft("g1", "me", "aye", Satang(48_500), PaymentMethod.BankTransfer, 1_000)), recorded)
     }
 

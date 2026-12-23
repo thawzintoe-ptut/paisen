@@ -25,9 +25,13 @@ import com.ptut.expense.domain.settings.AppChoices
 import com.ptut.expense.domain.settings.ObserveAppChoicesUseCase
 import com.ptut.expense.domain.settings.appSettings
 import com.ptut.expense.domain.slip.ConfirmSlipUseCase
+import com.ptut.expense.domain.slip.ConfirmUndo
+import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
+import com.ptut.expense.domain.slip.ImportStore
 import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.QueuedSlipEntry
+import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.importer.FakeSlipSource
 import com.ptut.expense.importer.FakeSlipTextReader
@@ -36,10 +40,12 @@ import com.ptut.expense.importer.SlipDiscards
 import com.ptut.expense.importer.SlipImporter
 import com.ptut.expense.ui.DisplayAmount
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -233,23 +239,76 @@ class ReviewViewModelTest : ViewModelTest() {
         assertTrue(store.confirmed.all { it.categoryId == "food" })
     }
 
+    @Test
+    fun `one Undo takes back every slip filed together`() = runTest {
+        val store = InMemoryImportStore()
+        val toasts = ToastMessages()
+        val vm = viewModel(
+            queued = listOf(slip("q1", Satang(6_000), merchant = "Kopi Bar"), slip("q2", Satang(4_500), merchant = "Kopi Bar")),
+            store = store,
+            knownShops = mapOf("Kopi Bar" to "food"),
+            toasts = toasts,
+        )
+        backgroundScope.launch { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.fileKnown()
+        runCurrent()
+        assertEquals(2, store.confirmed.size)
+        toasts.messages.first().action!!.onAction()
+
+        assertEquals(emptyList(), store.confirmed)
+    }
+
+    /** A second toast would replace the first and take its Undo with it. */
+    @Test
+    fun `a batch that filed only some says both in one toast with Undo`() = runTest {
+        val store = InMemoryImportStore()
+        val refusing = object : ImportStore by store {
+            override suspend fun confirm(slip: ConfirmedSlip): ConfirmUndo =
+                if (slip.queuedSlipId == "q2") error("disk full") else store.confirm(slip)
+        }
+        val toasts = ToastMessages()
+        val vm = viewModel(
+            queued = listOf(slip("q1", Satang(6_000), merchant = "Kopi Bar"), slip("q2", Satang(4_500), merchant = "Kopi Bar")),
+            store = refusing,
+            knownShops = mapOf("Kopi Bar" to "food"),
+            toasts = toasts,
+        )
+        backgroundScope.launch { vm.uiState.collect {} }
+        runCurrent()
+
+        vm.fileKnown()
+        runCurrent()
+
+        val toast = toasts.messages.first()
+        assertEquals("1 slip filed. Change any in History. 1 slip was not saved. They are still in the list.", toast.text)
+        assertEquals(ToastTone.Error, toast.tone)
+        toast.action!!.onAction()
+        assertEquals(emptyList(), store.confirmed)
+    }
+
     private fun viewModel(
         queued: List<QueuedSlip>,
         source: FakeSlipSource = FakeSlipSource(),
-        store: InMemoryImportStore = InMemoryImportStore(),
+        store: ImportStore = InMemoryImportStore(),
         filed: List<Transaction> = emptyList(),
         play: FakePlayBook? = null,
         knownShops: Map<String, String> = emptyMap(),
+        toasts: ToastMessages = ToastMessages(),
     ): ReviewViewModel {
         val ledger = FakeLedger(queued, filed)
-        val discards = SlipDiscards(SlipImporter(source, FakeSlipTextReader(), store), ToastMessages(), CoroutineScope(Dispatchers.Main)) { Duration.ZERO }
+        val importer = SlipImporter(source, FakeSlipTextReader(), store)
+        val discards = SlipDiscards(importer, ToastMessages(), CoroutineScope(Dispatchers.Main)) { Duration.ZERO }
         return ReviewViewModel(
             observeQueuedSlips = ObserveQueuedSlipsUseCase(ledger, discards.pending),
             observeTransactions = ObserveTransactionsUseCase(ledger),
             discardSlip = DiscardSlipWithUndoUseCase(discards),
             clock = fixedClock,
             suggestCategory = { shop -> knownShops[shop]?.let { id -> Category.seed().first { it.id == id } } },
-            confirmSlip = ConfirmSlipUseCase(SlipImporter(source, FakeSlipTextReader(), store), fixedClock),
+            confirmSlip = ConfirmSlipUseCase(importer, fixedClock),
+            undoConfirm = UndoConfirmSlipUseCase(importer, CoroutineScope(Dispatchers.Main)),
+            toasts = toasts,
             observeTodayPlay = play?.let { book ->
                 ObserveTodayPlayUseCase(
                     playOn = ObservePlayOnUseCase(ObserveAppChoicesUseCase(appSettings(AppChoices())), PlayGate(flagOn = true, debug = true)),
@@ -326,6 +385,6 @@ class ReviewViewModelTest : ViewModelTest() {
         override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =
             error("The review queue never edits")
 
-        override suspend fun record(draft: TransactionDraft) = Unit
+        override suspend fun record(draft: TransactionDraft) = "row"
     }
 }

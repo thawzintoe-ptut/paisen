@@ -46,7 +46,7 @@ class AppViewModel(
             // collectLatest: a second save inside the window replaces the line and restarts the
             // clock. Queueing would leave a toast about a row the reader saved five seconds ago.
             toasts.messages.collectLatest { message ->
-                shown.value?.takeIf { it !== message }?.let(::leave)
+                shown.value?.takeIf { it != message }?.let(::leave)
                 shown.value = message
                 shownAt = TimeSource.Monotonic.markNow()
                 // An Undo stays longer than a plain line, longer still while it is read aloud, and leaves
@@ -58,7 +58,8 @@ class AppViewModel(
                         else -> motion.toastHold
                     },
                 )
-                if (shown.value === message) {
+                // Equal, not the same: the flow keeps the first of two equal messages.
+                if (shown.value == message) {
                     shown.value = null
                     leave(message)
                 }

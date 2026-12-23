@@ -32,6 +32,7 @@ import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.ledger.GetLastRateUseCase
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
+import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.play.JarFilledByUseCase
 import com.ptut.expense.domain.record.DraftGap
 import com.ptut.expense.domain.record.priceForeignAmount
@@ -279,6 +280,7 @@ class AddViewModel(
     /** The last rate saved for a currency, shared with slips and groups. */
     private val getLastRate: GetLastRateUseCase = GetLastRateUseCase(),
     private val recordTransaction: RecordTransactionUseCase,
+    private val undoRecord: UndoRecordTransactionUseCase,
     /** The half-typed sheet, kept through Android killing the process. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
     /** #115: a count per row added by hand. */
@@ -763,7 +765,7 @@ class AddViewModel(
             // Asked before the write: afterwards the jar already reads as full.
             val filled = jarFilledBy?.invoke(direction, category.id, amount)
             val first = nothingFiledYet()
-            recordTransaction(
+            val rowId = recordTransaction(
                 TransactionDraft(
                     amount = amount,
                     direction = direction,
@@ -789,7 +791,7 @@ class AddViewModel(
                         action = ToastAction(text.addAnother) { addAnother.send(Unit) },
                     )
                 } else {
-                    ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name))
+                    ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name), action = toasts.undo { undoRecord(rowId) })
                 },
             )
             state.update { it.copy(saving = false, saved = true) }

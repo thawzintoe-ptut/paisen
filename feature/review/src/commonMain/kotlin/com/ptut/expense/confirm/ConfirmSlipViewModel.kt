@@ -30,9 +30,12 @@ import com.ptut.expense.domain.slip.DiscardSlipUseCase
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
 import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.slip.GetQueuedSlipUseCase
+import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.ObserveSlipInQueueUseCase
 import com.ptut.expense.domain.slip.PaySlipDebtUseCase
 import com.ptut.expense.domain.slip.SlipConfirmation
+import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
+import com.ptut.expense.domain.slip.UndoSlipDebtUseCase
 import com.ptut.expense.domain.slip.isReaderNoise
 import com.ptut.expense.domain.slip.shownShop
 import com.ptut.expense.domain.under
@@ -91,9 +94,13 @@ class ConfirmSlipViewModel(
     private val confirmSlip: ConfirmSlipUseCase,
     /** Records a group debt the slip paid. Does nothing in a build with no shared groups. */
     private val paySlipDebt: PaySlipDebtUseCase = PaySlipDebtUseCase(),
+    private val undoSlipDebt: UndoSlipDebtUseCase = UndoSlipDebtUseCase(),
     private val discardSlip: DiscardSlipUseCase,
     /** Not mine: the slip goes once its Undo has left the screen (#219). */
     private val discardWithUndo: DiscardSlipWithUndoUseCase,
+    private val undoConfirm: UndoConfirmSlipUseCase,
+    /** The rest of To check, so Confirm can go straight to the next slip. */
+    observeQueue: ObserveQueuedSlipsUseCase,
     /** #115: a count per slip confirmed, and whether its amount or shop was changed. */
     private val usageLog: UsageLog = UsageLog.None,
 ) : ViewModel() {
@@ -105,6 +112,9 @@ class ConfirmSlipViewModel(
     private var debts: List<SlipDebt> = slip?.let(findDebts::invoke).orEmpty()
     private var chosenDebt = 0
 
+    /** The group payment this slip made while it stayed in spending, so Undo takes both back. */
+    private var debtPaymentId: String? = null
+
     private val state = MutableStateFlow(
         slip.toUiState().copy(phase = if (slip == null) ConfirmSlipPhase.Loading else ConfirmSlipPhase.Ready, debtMatch = debtMatch()),
     )
@@ -115,6 +125,12 @@ class ConfirmSlipViewModel(
         viewModelScope.launch {
             observeSlip(slipId).collectLatest { found -> if (found != null) arrive(found) else leave() }
         }
+        viewModelScope.launch {
+            observeQueue().collect { queue ->
+                // Held from the tap on Confirm: once this slip leaves the queue, the one after it cannot be told.
+                state.update { if (it.done) it else it.copy(nextSlipId = queue.after(slipId), left = queue.size) }
+            }
+        }
         // A cold start can open this before the ledger answered, so the chips reorder when it does.
         viewModelScope.launch {
             categoryUsage.collect { counted ->
@@ -122,6 +138,12 @@ class ConfirmSlipViewModel(
                 state.update { it.copy(categoryUsage = counted) }
             }
         }
+    }
+
+    /** The next slip down the list, or the first one left when this is the last. */
+    private fun List<QueuedSlip>.after(id: String): String? {
+        val here = indexOfFirst { it.id == id }
+        return (getOrNull(here + 1) ?: firstOrNull())?.id?.takeIf { it != id }
     }
 
     /** The first sight fills the form. A later one keeps what the reader has typed. */
@@ -132,7 +154,7 @@ class ConfirmSlipViewModel(
             debts = findDebts(found)
             // 21b: a category picked while the slip was read is the reader's, so it stays.
             val picked = state.value.category
-            val read = found.toUiState().copy(debtMatch = debtMatch())
+            val read = found.toUiState().copy(debtMatch = debtMatch(), nextSlipId = state.value.nextSlipId, left = state.value.left)
             state.value = if (picked == null) read else read.copy(category = picked, subCategories = subCategories.under(picked.id), suggestedFromShop = false)
             if (found.isForeign) viewModelScope.launch { loadRate(found.currency) }
         } else {
@@ -247,7 +269,14 @@ class ConfirmSlipViewModel(
             usageLog.log(UsageEvent.SlipFiled, mapOf(UsageFlag.Checked to true))
             val shown = typed.ifEmpty { null } ?: filed.getOrNull()?.counterparty?.let { shownShop(it, AppText.copy.slips.unknownShop) }
             val saved = AppText.copy.slips.saved(amount.formatCompact(), slip.occurredAtEpochMillis.filedDay(), category.name, shown)
-            toasts.show(ToastMessage(saved))
+            // Run by the shell after this screen has gone, so it holds only the ids.
+            val filedIds = listOf(slip.id)
+            val paymentId = debtPaymentId
+            val undo = toasts.undo {
+                undoConfirm(filedIds)
+                paymentId?.let { undoSlipDebt(it) }
+            }
+            toasts.show(ToastMessage(saved, action = undo, onGone = { undoConfirm.settle(filedIds) }))
             state.update { it.copy(phase = ConfirmSlipPhase.Saved) }
         }
     }
@@ -294,7 +323,7 @@ class ConfirmSlipViewModel(
         if (state.value.saving) return
         state.update { it.copy(phase = ConfirmSlipPhase.Saving) }
         viewModelScope.launch {
-            if (paySlipDebt(slip, debt).isFailure) {
+            debtPaymentId = paySlipDebt(slip, debt).getOrElse {
                 // As save: the debt card stays and unlocks, so a second tap can try again.
                 toasts.show(ToastMessage(AppText.copy.shared.payment.didntSave(debt.amount.formatCompact()), tone = ToastTone.Error))
                 state.update { it.copy(phase = ConfirmSlipPhase.Ready) }
@@ -329,7 +358,7 @@ class ConfirmSlipViewModel(
         val suggested = this?.merchant?.takeUnless { it.isReaderNoise() }?.let(suggestCategory)?.takeIf { it in offered }
         return ConfirmSlipUiState(
             // Saving still hands the shop rule `slip.merchant`, noise and all; only the screen says "Unknown shop".
-            merchant = this?.merchant?.let { shownShop(it, AppText.copy.slips.unknownShop) }.orEmpty(),
+            merchant = this?.merchant?.takeUnless { it.isBlank() }?.let { shownShop(it, AppText.copy.slips.unknownShop) }.orEmpty(),
             date = this?.occurredAtEpochMillis?.slipDate().orEmpty(),
             reference = this?.note.orEmpty(),
             // An amount the parser lifted off the slip is what the reader is here to check. One it
@@ -347,7 +376,8 @@ class ConfirmSlipViewModel(
             subCategories = subCategories.under(suggested?.id),
             moneyIn = this?.direction == Direction.Income,
             offersPlanned = offersPlanned && (this?.direction ?: Direction.Expense) == Direction.Expense,
-            shopRead = this?.reason != ReviewReason.Unreadable,
+            shopRead = this == null || (reason != ReviewReason.Unreadable && merchant.isNotBlank()),
+            slipRead = this?.reason != ReviewReason.Unreadable,
             nameable = this?.merchant?.isReaderNoise() == true,
             shopName = this?.merchant?.takeUnless { it.isReaderNoise() }?.let { ShopNames.of(it) ?: it }.orEmpty(),
             slipId = this?.id.orEmpty(),

@@ -8,6 +8,7 @@ import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.ptut.expense.domain.slip.KPlusThaiSlip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -29,7 +30,10 @@ private const val UPRIGHT = 0
  * The recognizer is never closed. It is a `single` for the life of the process, and a reader closed
  * after one slip would reload the model for the next one.
  */
-class MlKitSlipTextReader : SlipTextReader {
+class MlKitSlipTextReader(
+    /** #144: takes the noise out of a Thai slip's shop lines, so it is never filed as a shop. */
+    private val readsThai: Boolean = false,
+) : SlipTextReader {
 
     private val recognizer: TextRecognizer by lazy {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -46,7 +50,8 @@ class MlKitSlipTextReader : SlipTextReader {
             throw failed
         }
         try {
-            reading.await().linesTopToBottom()
+            val lines = reading.await().linesTopToBottom()
+            if (readsThai) KPlusThaiSlip.withoutNameNoise(lines) else lines
         } finally {
             // A cancelled read may still be in ML Kit, so the bitmap is freed once the task settles.
             if (reading.isComplete) slip.recycle() else reading.addOnCompleteListener { slip.recycle() }

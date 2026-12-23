@@ -84,6 +84,11 @@ data class ConfirmedSlip(
     val foreign: ForeignAmount? = null,
 )
 
+/** Takes one [ImportStore.confirm] back in one write: the row goes, and the slip, its hash and the rule it replaced are as before. */
+fun interface ConfirmUndo {
+    suspend operator fun invoke()
+}
+
 /**
  * Everything the importer persists. Room sits behind this, so the importer never sees a DAO and
  * every dedupe and retention rule can be driven from the host suite.
@@ -133,6 +138,15 @@ interface ImportStore {
      */
     suspend fun queuedPictureFor(hash: String): String?
 
+    /** #144: the ledger holds a payment with this bank id, whatever language or picture it came from. */
+    suspend fun isReferenceFiled(reference: String): Boolean
+
+    /** #144: another picture of this payment waits in To check. The picture being read ([hash]) never counts. */
+    suspend fun isReferenceQueued(reference: String, hash: String): Boolean
+
+    /** #144: the queued slip [isReferenceQueued] means, when it read no amount; null when it did. */
+    suspend fun queuedWithoutAmount(reference: String, hash: String): String?
+
     /**
      * FR-11, FR-13. All three writes land together or none does: a rule for a slip that was never
      * filed, or a queue entry for money already in the ledger, are both states the reader has no
@@ -141,7 +155,7 @@ interface ImportStore {
      * FR-4: the picture's hash is recorded with them. The picture usually survives a confirm, so
      * without the hash the next scan would queue or file the same slip again.
      */
-    suspend fun confirm(slip: ConfirmedSlip)
+    suspend fun confirm(slip: ConfirmedSlip): ConfirmUndo
 
     /**
      * FR-8. The file hash is not kept: discarding says this picture is not worth filing, and a

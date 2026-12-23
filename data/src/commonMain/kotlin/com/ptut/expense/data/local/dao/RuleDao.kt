@@ -27,7 +27,7 @@ interface RuleDao {
                (SELECT COUNT(*) FROM transactions t WHERE t.counterparty = r.counterparty) AS slipCount,
                r.createdAtEpochMillis AS createdAtEpochMillis,
                (SELECT COUNT(*) FROM transactions t WHERE t.ruleId = r.id) AS filedByRule,
-               r.displayName AS displayName
+               r.displayName AS displayName, r.direction AS direction
         FROM rule r
         ORDER BY r.counterparty
         """,
@@ -73,4 +73,5 @@ data class RememberedMerchantRow(
     val createdAtEpochMillis: Long,
     val filedByRule: Int,
     val displayName: String? = null,
+    val direction: String,
 )

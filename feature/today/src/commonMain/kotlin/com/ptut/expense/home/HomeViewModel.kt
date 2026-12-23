@@ -327,7 +327,7 @@ class HomeViewModel(
         when (val result = runSuspendCatching { delete(transactionId) }.getOrNull()) {
             is ListDelete.Deleted -> {
                 haptics?.deleted()
-                val undo = undoDelete?.let { putBack -> ToastAction(AppText.copy.common.undo) { putBack(result.receipt) } }
+                val undo = undoDelete?.let { putBack -> toasts?.undo { putBack(result.receipt) } }
                 toasts?.show(ToastMessage(AppText.copy.record.deleted(name), tone = ToastTone.Deleted, action = undo))
                 true
             }

@@ -32,10 +32,17 @@ class RecordTransactionUseCase(
     private val ledger: LedgerRepository,
     private val rates: RateBook? = null,
 ) {
-    suspend operator fun invoke(draft: TransactionDraft) {
-        ledger.record(draft)
+    /** The new row's id, for [UndoRecordTransactionUseCase]. */
+    suspend operator fun invoke(draft: TransactionDraft): String {
+        val id = ledger.record(draft)
         draft.foreign?.let { foreign -> runSuspendCatching { rates?.saveRate(foreign.currency, foreign.rate) } }
+        return id
     }
+}
+
+/** Undo on a save just made. The row is seconds old, so no shared group can hold it yet. */
+class UndoRecordTransactionUseCase(private val ledger: LedgerRepository) {
+    suspend operator fun invoke(transactionId: String) = ledger.delete(transactionId)
 }
 
 /**

@@ -78,6 +78,10 @@ struct SpendSummaryIntent: AppIntent {
         let amount = await withCheckedContinuation { done in
             AgentIntentsKt.spendSummary(period: period.rawValue) { done.resume(returning: $0) }
         }
+        guard let amount else {
+            let unopened = AgentIntentsKt.ledgerUnopenedLine()
+            return .result(value: unopened, dialog: IntentDialog(stringLiteral: unopened))
+        }
         let sentence: String
         switch period {
         case .today: sentence = String(localized: "You spent \(amount) today.")

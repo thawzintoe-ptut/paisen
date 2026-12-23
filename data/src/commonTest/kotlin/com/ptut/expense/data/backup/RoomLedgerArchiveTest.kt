@@ -577,6 +577,8 @@ private class TransactionsOnDisk(
 
     override suspend fun insertIfNew(row: TransactionEntity): Long = never()
 
+    override suspend fun hasReference(reference: String): Boolean = never()
+
     override suspend fun deleteById(id: String) = never<Unit>()
 
     override suspend fun applyEdit(

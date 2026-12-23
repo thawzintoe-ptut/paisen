@@ -26,6 +26,9 @@ interface BankApps {
 
     fun installed(): List<BankApp>
 
+    /** The bank app called [name], or null when [open] could not open it. */
+    fun find(name: String): BankApp? = installed().firstOrNull { it.name == name }
+
     fun open(app: BankApp)
 
     /** Saves [png] to the photo library; false where this phone can't without a new permission. */

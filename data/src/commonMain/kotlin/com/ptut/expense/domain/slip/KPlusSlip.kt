@@ -68,12 +68,15 @@ object KPlusSlip : SlipFormat {
      */
     fun readsAsThaiSlip(lines: List<String>): Boolean {
         val trimmed = lines.map { it.trim() }
-        // An English slip whose labels were lost to glare still prints its amount in Baht.
-        if (hasSlipLabels(lines) || trimmed.any { it.endsWith(BAHT_SUFFIX, ignoreCase = true) }) return false
+        if (printsInEnglish(lines)) return false
         // The reader can put the Thai label's noise on the id's line, so the id need not fill it.
         return trimmed.any { KPLUS_ID_SHAPE.containsMatchIn(it.replace(" ", "")) } ||
             trimmed.count { line -> THAI_LABELS.any(line::startsWith) } >= MIN_THAI_LABELS
     }
+
+    /** An English slip whose labels were lost to glare still prints its amount in Baht. */
+    internal fun printsInEnglish(lines: List<String>): Boolean =
+        hasSlipLabels(lines) || lines.any { it.trim().endsWith(BAHT_SUFFIX, ignoreCase = true) }
 
     /**
      * Where this parser had to choose, rather than where an image was poor.
@@ -86,7 +89,7 @@ object KPlusSlip : SlipFormat {
      * So this marks only what the text can prove: two rules, both pointing at a decision made
      * above. Eight of the nineteen come back with nothing marked, which is the intended shape.
      */
-    private fun unsureFields(name: ReadName, amount: Satang?): Set<SlipField> = buildSet {
+    internal fun unsureFields(name: ReadName, amount: Satang?): Set<SlipField> = buildSet {
         // FR-9's own trap. A misread decimal on `.00` is still `.00`; on `28.25` it is a
         // different number, and satang is where this app has promised to be exact.
         if (amount != null && amount.toMinorUnits() % SATANG_PER_BAHT != 0L) add(SlipField.Amount)
@@ -142,6 +145,11 @@ object KPlusSlip : SlipFormat {
         val block = subList(senderAccount + 1, size)
             .takeWhile { !it.equals(REFERENCE_LABEL, ignoreCase = true) }
             .let { it.drop(it.bannerLines()) }
+        return shopIn(block)
+    }
+
+    /** The shop in the recipient's own lines. [KPlusThaiSlip] asks too, so both languages file under one name. */
+    internal fun shopIn(block: List<String>): ReadName? {
         // #23: a Thai trade name often sits above the English company name. The English one stays the
         // shop, so a reader that sees Thai files under the same rule as one that does not.
         val names = block.take(NAME_RUN_DEPTH).takeWhile { it.readsAsName() || it.readsAsThaiName() }
@@ -205,7 +213,7 @@ object KPlusSlip : SlipFormat {
     }
 
     /** [wrapped] records that the name came from two lines, so the caller can say it is unsure. */
-    private data class ReadName(val value: String, val wrapped: Boolean)
+    internal data class ReadName(val value: String, val wrapped: Boolean)
 
     /**
      * A company name that ran out of width continues on the next line — `FORTH SMART SERVICE
@@ -285,10 +293,10 @@ object KPlusSlip : SlipFormat {
     }
 
     /** `016231184545BPM04321`: twelve digits, the rail's three letters, five digits. */
-    private val KPLUS_ID_SHAPE = Regex("""(?<![A-Za-z0-9])\d{12}[A-Z]{3}\d{5}(?![A-Za-z0-9])""")
+    internal val KPLUS_ID_SHAPE = Regex("""(?<![A-Za-z0-9])\d{12}[A-Z]{3}\d{5}(?![A-Za-z0-9])""")
 
     /** The Thai slip's transaction id, amount and fee labels. Two of them, so one Thai word on a chat is not enough. */
-    private val THAI_LABELS = listOf("เลขที่รายการ", "จำนวน", "ค่าธรรมเนียม")
+    internal val THAI_LABELS = listOf("เลขที่รายการ", "จำนวน", "ค่าธรรมเนียม")
     private const val MIN_THAI_LABELS = 2
 
     private const val REFERENCE_LABEL = "Transaction ID:"
@@ -330,7 +338,7 @@ object KPlusSlip : SlipFormat {
      * An account, PromptPay phone or national id, masked or not. Loose on purpose: the reader adds
      * or drops a mask character (`XXX-X-X0415-xX`), and only the line's position matters.
      */
-    private val MASKED_ID_SHAPE = Regex("""[\dxX*]+(?:-[\dxX*]+)+""")
+    internal val MASKED_ID_SHAPE = Regex("""[\dxX*]+(?:-[\dxX*]+)+""")
 
     /** A transaction id once its spaces are gone; the caller also wants a digit, which words lack. */
     private val REFERENCE_SHAPE = Regex("""[A-Za-z0-9]{8,}""")
@@ -339,6 +347,6 @@ object KPlusSlip : SlipFormat {
     private val CODE_SHAPE = Regex("""[A-Z0-9._\-]*\d[A-Z0-9._\-]*""")
 
     /** Only these join to the line above. Anything else under a name is a different thing. */
-    private val LEGAL_SUFFIX =
+    internal val LEGAL_SUFFIX =
         Regex("""(co\.,?\s*ltd\.?|company\s+limited|limited|ltd\.?|pcl\.?|inc\.?)""", RegexOption.IGNORE_CASE)
 }

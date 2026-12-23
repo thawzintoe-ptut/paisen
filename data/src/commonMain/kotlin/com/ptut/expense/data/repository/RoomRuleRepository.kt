@@ -2,6 +2,7 @@ package com.ptut.expense.data.repository
 
 import com.ptut.expense.data.local.dao.RuleDao
 import com.ptut.expense.data.local.entity.RuleEntity
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.rules.RememberedMerchant
 import com.ptut.expense.domain.rules.RuleRepository
 import com.ptut.expense.domain.rules.ShopNames
@@ -34,6 +35,7 @@ class RoomRuleRepository(
                     createdAtEpochMillis = it.createdAtEpochMillis,
                     filedByRule = it.filedByRule,
                     displayName = it.displayName,
+                    direction = Direction.valueOf(it.direction),
                 )
             }
         }
@@ -46,6 +48,17 @@ class RoomRuleRepository(
         ruleDao.recategorise(id, categoryId)
 
     override suspend fun forget(id: String) = ruleDao.forget(id)
+
+    override suspend fun restore(rule: RememberedMerchant) = ruleDao.insert(
+        RuleEntity(
+            id = rule.id,
+            counterparty = rule.counterparty,
+            categoryId = rule.categoryId,
+            createdAtEpochMillis = rule.createdAtEpochMillis,
+            displayName = rule.displayName,
+            direction = rule.direction.name,
+        ),
+    )
 
     override suspend fun remember(counterparty: String, categoryId: String, atEpochMillis: Long) =
         ruleDao.insert(RuleEntity(id = newId(), counterparty = counterparty, categoryId = categoryId, createdAtEpochMillis = atEpochMillis))

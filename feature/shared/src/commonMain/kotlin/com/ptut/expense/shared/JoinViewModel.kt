@@ -6,8 +6,12 @@ import com.ptut.expense.domain.shared.GetSyncAccessUseCase
 import com.ptut.expense.domain.shared.JoinGroupUseCase
 import com.ptut.expense.domain.shared.OpenInviteUseCase
 import com.ptut.expense.domain.shared.PreviewInviteUseCase
+import com.ptut.expense.locale.AppText
 import com.ptut.expense.sync.JoinChoice
 import com.ptut.expense.sync.syncMessage
+import com.ptut.expense.ui.Haptics
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -45,6 +49,8 @@ class JoinViewModel(
     private val openInvite: OpenInviteUseCase,
     private val joinGroup: JoinGroupUseCase,
     private val previewInvite: PreviewInviteUseCase = PreviewInviteUseCase(),
+    private val toasts: ToastMessages = ToastMessages(),
+    private val haptics: Haptics = Haptics(),
 ) : ViewModel() {
 
     private val state = MutableStateFlow<JoinUiState>(JoinUiState.Loading)
@@ -81,7 +87,7 @@ class JoinViewModel(
         // A second tap before the button greys out would claim a second name.
         val current = (state.value as? JoinUiState.Choose)?.takeUnless { it.joining } ?: return
         state.value = current.copy(joining = true)
-        join(memberId)
+        join(memberId, joined = current.groupName)
     }
 
     /** Already in the group: claiming the same name again changes nothing and brings the group here. */
@@ -92,11 +98,17 @@ class JoinViewModel(
         join(mine.first)
     }
 
-    private fun join(memberId: String?) {
+    /** [joined] names the group for the toast; null opens one this account was in already. */
+    private fun join(memberId: String?, joined: String? = null) {
         if (!access.available) return
         val choice = choice ?: return
         viewModelScope.launch {
-            state.value = joinGroup(choice, memberId).fold(
+            val result = joinGroup(choice, memberId)
+            if (joined != null && result.isSuccess) {
+                haptics.saved()
+                toasts.show(ToastMessage(AppText.copy.shared.join.joined(joined)))
+            }
+            state.value = result.fold(
                 onSuccess = { groupId -> JoinUiState.Done(groupId) },
                 onFailure = { failure -> JoinUiState.Failed(failure.syncMessage()) },
             )

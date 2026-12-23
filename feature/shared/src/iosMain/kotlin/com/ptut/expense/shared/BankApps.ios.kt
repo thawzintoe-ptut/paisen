@@ -28,6 +28,9 @@ private class IosBankApps(private val share: ShareSheet) : BankApps {
 
     override fun installed(): List<BankApp> = emptyList()
 
+    /** Not listed, but [open] knows it, with the App Store behind it. */
+    override fun find(name: String): BankApp? = BankApp(K_PLUS_SCHEME, K_PLUS_NAME).takeIf { it.name == name }
+
     /**
      * #113, J03: iOS cannot list apps, so K PLUS is asked for by its URL scheme, and its App Store
      * page opens where the scheme does not answer. Other banks are never asked for by name here.

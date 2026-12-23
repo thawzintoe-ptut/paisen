@@ -32,6 +32,7 @@ import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.RateBook
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
+import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.ui.AmountEntry
@@ -631,7 +632,40 @@ class AddViewModelTest : ViewModelTest() {
         viewModel.save()
         runCurrent()
 
-        assertEquals(ToastMessage("Saved ฿485 · Food & drink"), said.single())
+        assertEquals("Saved ฿485 · Food & drink", said.single().text)
+    }
+
+    @Test
+    fun `Undo on the saved toast takes that row out`() = runTest {
+        val toasts = ToastMessages()
+        val said = collect(toasts)
+        val ledger = RecordingLedger()
+        val viewModel = AddViewModel(ledger = ledger, toasts = toasts)
+
+        viewModel.type(entryOf("485"))
+        viewModel.choose(Food)
+        viewModel.save()
+        runCurrent()
+        assertEquals("Undo", said.single().action?.label)
+        said.single().action?.onAction?.invoke()
+
+        assertEquals(listOf("row1"), ledger.deleted)
+    }
+
+    @Test
+    fun `an Undo that cannot delete says so rather than ending the app`() = runTest {
+        val toasts = ToastMessages()
+        val said = collect(toasts)
+        val viewModel = AddViewModel(ledger = RecordingLedger(refusesDeletes = true), toasts = toasts)
+
+        viewModel.type(entryOf("485"))
+        viewModel.choose(Food)
+        viewModel.save()
+        runCurrent()
+        said.single().action?.onAction?.invoke()
+        runCurrent()
+
+        assertEquals(ToastTone.Error, said.last().tone)
     }
 
     @Test
@@ -1114,6 +1148,7 @@ private fun AddViewModel(
     offersCurrencies = offersCurrencies,
     getLastRate = GetLastRateUseCase(rates),
     recordTransaction = RecordTransactionUseCase(ledger, rates),
+    undoRecord = UndoRecordTransactionUseCase(ledger),
 )
 
 /** A recogniser whose packs the test sets. A finished download moves the language into `heard`. */
@@ -1161,8 +1196,11 @@ private class FakeSpeech(
 }
 
 /** A ledger with nothing in it that remembers what it was asked to write. */
-private class RecordingLedger : LedgerRepository {
+private class RecordingLedger(private val refusesDeletes: Boolean = false) : LedgerRepository {
     val recorded = mutableListOf<TransactionDraft>()
+
+    /** Only Undo deletes from the add sheet. */
+    val deleted = mutableListOf<String>()
 
     override val todaysTransactions: StateFlow<LedgerSnapshot> = MutableStateFlow(LedgerSnapshot.Rows(emptyList()))
     override val recentTransactions: StateFlow<LedgerSnapshot> = MutableStateFlow(LedgerSnapshot.Rows(emptyList()))
@@ -1173,17 +1211,19 @@ private class RecordingLedger : LedgerRepository {
 
     override val queuedSlips: StateFlow<List<QueuedSlip>> = MutableStateFlow(emptyList())
 
-    /** The add sheet never deletes, so a call here is a screen reaching past its job. */
-
-    override suspend fun delete(transactionId: String): Unit = error("The add sheet never deletes")
+    override suspend fun delete(transactionId: String) {
+        check(!refusesDeletes) { "disk full" }
+        deleted += transactionId
+    }
 
     override suspend fun restore(transaction: Transaction): Unit = error("The add sheet never deletes")
 
     override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =
         error("The add sheet never edits")
 
-    override suspend fun record(draft: TransactionDraft) {
+    override suspend fun record(draft: TransactionDraft): String {
         recorded += draft
+        return "row${recorded.size}"
     }
 }
 

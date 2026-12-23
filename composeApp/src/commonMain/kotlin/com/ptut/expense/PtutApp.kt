@@ -24,6 +24,7 @@ import com.ptut.expense.agent.AgentInbox
 import com.ptut.expense.agent.ProposedAction
 import com.ptut.expense.design.LocalMoneyCrew
 import com.ptut.expense.design.PtutTheme
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
@@ -373,7 +374,9 @@ private fun LedgerShell() {
                 // The moment already says it, so its toast stays out of the way.
                 message = toast.takeUnless { it === celebrating },
                 onAction = app::runToastAction,
-                modifier = Modifier.padding(horizontal = Spacing.sm),
+                // Check slip opens under the last slip's Undo, which must not sit on Confirm.
+                modifier = Modifier.padding(horizontal = Spacing.sm)
+                    .padding(bottom = if (currentDestination?.hasRoute(PtutRoute.ConfirmSlip::class) == true) SkySizes.button + Spacing.md * 2 else Spacing.none),
             )
         },
         frosted = frosted,

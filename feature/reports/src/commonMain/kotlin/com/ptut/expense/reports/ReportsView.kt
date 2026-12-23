@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -74,6 +75,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -107,6 +109,7 @@ import com.ptut.expense.locale.ReportsCopy
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyPageSheet
 import com.ptut.expense.ui.sky.SkyPlaceholderBlock
+import com.ptut.expense.ui.sky.SkyRollingNumber
 import com.ptut.expense.ui.sky.SkySectionHeader
 import com.ptut.expense.ui.sky.skyArrive
 
@@ -181,7 +184,8 @@ private fun LoadedReports(
                 PeriodTabs(period = state.period, onChoosePeriod = onChoosePeriod, modifier = Modifier.padding(horizontal = Spacing.sm))
                 TrendGrid(
                     state = state,
-                    onSelectBar = tapBar,
+                    onTapBar = tapBar,
+                    onScrubBar = onSelectBar,
                     modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.md, bottom = Spacing.md),
                 )
             }
@@ -244,7 +248,7 @@ private fun PeriodTabs(
  * the biggest category beside the change on the period before, then Income beside Net.
  */
 @Composable
-private fun TrendGrid(state: ReportsUiState.Success, onSelectBar: (Int) -> Unit, modifier: Modifier = Modifier) {
+private fun TrendGrid(state: ReportsUiState.Success, onTapBar: (Int) -> Unit, onScrubBar: (Int) -> Unit, modifier: Modifier = Modifier) {
     val copy = LocalCopy.current
     val ink = MaterialTheme.ptut.heroOn
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s10)) {
@@ -253,20 +257,12 @@ private fun TrendGrid(state: ReportsUiState.Success, onSelectBar: (Int) -> Unit,
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(state.caption, style = MaterialTheme.typography.labelLarge, color = ink)
-                    Text(
-                        text = state.total.format(),
-                        style = MaterialTheme.ptutType.report,
-                        color = ink,
-                        maxLines = 1,
-                        // A long total gets smaller; a cut one would read as another amount.
-                        autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_AMOUNT, maxFontSize = MaterialTheme.ptutType.report.fontSize),
-                        modifier = Modifier.padding(top = Spacing.s6),
-                    )
+                    ReportTotal(state.total.format(), Modifier.padding(top = Spacing.s6))
                 }
                 // Bank owns the period's total: proud of a smaller one, worried by a bigger one.
                 if (ptutCrewOn) MoneyCrew(kind = CrewKind.Bank, mood = reportsMood(state.delta?.direction), width = SkySizes.crewTile)
             }
-            SpendChart(state = state, onSelectBar = onSelectBar, modifier = Modifier.padding(top = Spacing.sm))
+            SpendChart(state = state, onTapBar = onTapBar, onScrubBar = onScrubBar, modifier = Modifier.padding(top = Spacing.sm))
         }
         val top = state.categories.firstOrNull()
         if (top != null || state.delta != null) {
@@ -282,6 +278,26 @@ private fun TrendGrid(state: ReportsUiState.Success, onSelectBar: (Int) -> Unit,
         }
         if (state.putAside > Satang.Zero) {
             FieldTile(copy.reports.putAside, state.putAside.format(), Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** The period's total, whose digits roll when the period changes. One too long for its tile is drawn smaller instead. */
+@Composable
+private fun ReportTotal(total: String, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.ptutType.report
+    val ink = MaterialTheme.ptut.heroOn
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        // The reels round each character up to a whole pixel, so they need that much more room.
+        val rolls = remember(total, style, constraints.maxWidth, measurer) {
+            measurer.measure(total, style, softWrap = false, maxLines = 1).size.width + total.length <= constraints.maxWidth
+        }
+        if (rolls) {
+            SkyRollingNumber(total, style, ink, Modifier.semantics { contentDescription = total }, startFrom = total)
+        } else {
+            // A long total gets smaller; a cut one would read as another amount.
+            Text(total, style = style, color = ink, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_AMOUNT, maxFontSize = style.fontSize))
         }
     }
 }
@@ -381,11 +397,13 @@ private fun barGrown(wave: Float, total: Int, delay: Int, grow: Int, easing: Eas
  * The bars, the dashed average and the axis (p14). The selected bar wears an ink edge and a
  * hatch, and its own figure sits over it. Tapping anywhere in a bar's column selects it: the
  * month's 31 columns are too narrow to be targets of their own, so the chart is the one target.
+ * A drag across it selects each bar it passes and never opens History.
  */
 @Composable
 private fun SpendChart(
     state: ReportsUiState.Success,
-    onSelectBar: (Int) -> Unit,
+    onTapBar: (Int) -> Unit,
+    onScrubBar: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val bars = state.bars
@@ -401,7 +419,8 @@ private fun SpendChart(
     val step = minOf(motion.chartStagger.orStill(), grow / 2 / maxOf(bars.size - 1, 1))
     val wave = grow + step * (bars.size - 1)
     // The tap gesture outlives a recomposition, and the tap now depends on which bar is selected.
-    val tap by rememberUpdatedState(onSelectBar)
+    val tap by rememberUpdatedState(onTapBar)
+    val scrub by rememberUpdatedState(onScrubBar)
     // Grows off the axis once per period, left to right, never on scroll (page 03).
     val grown = remember(state.period) { Animatable(0f) }
     LaunchedEffect(state.period) { grown.animateTo(1f, tween(wave, easing = LinearEasing)) }
@@ -412,7 +431,19 @@ private fun SpendChart(
                 .fillMaxWidth()
                 .height(SkySizes.reportChart)
                 .pointerInput(bars.size) {
-                    detectTapGestures { at -> tap((at.x / size.width * bars.size).toInt().coerceIn(0, bars.lastIndex)) }
+                    detectTapGestures { at -> tap(barAt(at.x, size.width, bars.size)) }
+                }
+                .pointerInput(bars.size) {
+                    var under = NO_BAR
+                    fun select(x: Float) {
+                        val bar = barAt(x, size.width, bars.size)
+                        if (bar != under) scrub(bar)
+                        under = bar
+                    }
+                    detectHorizontalDragGestures(onDragStart = {
+                        under = NO_BAR
+                        select(it.x)
+                    }) { change, _ -> select(change.position.x) }
                 },
         ) {
             Row(
@@ -425,7 +456,7 @@ private fun SpendChart(
                         ChartBar(
                             bar = bar,
                             grown = { barGrown(grown.value, wave, step * index, grow, motion.emphasized) },
-                            onTap = { onSelectBar(index) },
+                            onTap = { onTapBar(index) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -448,6 +479,11 @@ private fun SpendChart(
         }
     }
 }
+
+/** The bar whose column holds [x]; past either end it is the end bar. */
+private fun barAt(x: Float, width: Int, bars: Int): Int = (x / width * bars).toInt().coerceIn(0, bars - 1)
+
+private const val NO_BAR = -1
 
 /** What the axis line shows for the chart's first or last bar: its own label, or its name where that is blank. */
 private val BarUiModel.edgeLabel: String get() = axis.ifBlank { name }

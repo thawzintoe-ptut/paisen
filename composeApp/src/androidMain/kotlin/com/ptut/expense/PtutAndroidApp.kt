@@ -15,6 +15,7 @@ import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.data.local.LedgerGate
 import com.ptut.expense.data.local.LedgerOpen
 import com.ptut.expense.data.local.PtutDatabase
+import com.ptut.expense.di.ledgerOpened
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.platform.files.LedgerFileStore
@@ -134,7 +135,10 @@ private fun SlipImportOnOpen() {
  * already reachable. It is the same seam `initKoin` is, one level up.
  */
 fun receiveSharedSlip(intent: Intent) {
-    GlobalContext.get().get<SharedSlipReceiver>().accept(intent)
+    val koin = GlobalContext.get()
+    // Every launch comes through here, and making the receiver opens the ledger. One that Room
+    // refused would throw before the recovery screen could show.
+    if (koin.ledgerOpened()) koin.get<SharedSlipReceiver>().accept(intent)
 }
 
 @Composable

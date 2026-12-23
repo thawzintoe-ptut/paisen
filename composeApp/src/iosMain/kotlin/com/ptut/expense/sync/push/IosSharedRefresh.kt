@@ -1,5 +1,6 @@
 package com.ptut.expense.sync.push
 
+import com.ptut.expense.di.ledgerOpened
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedRepository
@@ -38,6 +39,11 @@ private var running: Job? = null
 fun runSharedRefresh(done: () -> Unit) {
     graphStarted
     val koin = KoinPlatform.getKoin()
+    // Room refused the file, so making the repository would throw.
+    if (!koin.ledgerOpened()) {
+        done()
+        return
+    }
     val sync = koin.getOrNull<SharedSync>()
     val repository = koin.getOrNull<SharedRepository>()
     val account = koin.getOrNull<AuthRepository>()?.account?.value as? Account.SignedIn
@@ -69,6 +75,10 @@ enum class PushSyncResult { NewData, NoData, Failed }
 fun runPushSync(userInfo: Map<Any?, *>, done: (PushSyncResult) -> Unit) {
     graphStarted
     val koin = KoinPlatform.getKoin()
+    if (!koin.ledgerOpened()) {
+        done(PushSyncResult.NoData)
+        return
+    }
     val sync = koin.getOrNull<SharedSync>()
     val repository = koin.getOrNull<SharedRepository>()
     val account = koin.getOrNull<AuthRepository>()?.account?.value as? Account.SignedIn

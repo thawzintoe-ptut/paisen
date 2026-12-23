@@ -1,5 +1,6 @@
 package com.ptut.expense.domain.rules
 
+import com.ptut.expense.domain.Direction
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -21,6 +22,8 @@ data class RememberedMerchant(
     val filedByRule: Int = 0,
     /** The reader's name for a shop the slip reader reads as noise; shown in its place. */
     val displayName: String? = null,
+    /** #26: money out, saving or money in; a person you pay and who pays you has one rule each way. */
+    val direction: Direction = Direction.Expense,
 )
 
 /**
@@ -39,6 +42,9 @@ interface RuleRepository {
 
     /** The past stays filed. The merchant is simply asked about again next time it appears. */
     suspend fun forget(id: String)
+
+    /** Undo of [forget]: the same rule under the same id. A rule the shop was given since keeps its place. */
+    suspend fun restore(rule: RememberedMerchant) {}
 
     /** A name for a shop read as noise. Nothing filed changes; every row shows the name from now on. */
     suspend fun rename(id: String, displayName: String?)

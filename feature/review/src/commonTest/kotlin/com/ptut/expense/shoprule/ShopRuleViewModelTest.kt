@@ -8,10 +8,14 @@ import com.ptut.expense.domain.slip.ForgetShopUseCase
 import com.ptut.expense.domain.slip.ObserveShopRuleUseCase
 import com.ptut.expense.domain.slip.RecategoriseShopUseCase
 import com.ptut.expense.domain.slip.RenameShopUseCase
+import com.ptut.expense.domain.slip.UndoForgetShopUseCase
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -105,6 +109,35 @@ class ShopRuleViewModelTest {
         assertTrue(rules.ledgerWrites.isEmpty())
     }
 
+    @Test
+    fun `forgetting a shop offers an Undo that brings its rule back`() = runTest {
+        val rules = FakeRules(listOf(sevenEleven))
+        val toasts = ToastMessages()
+        val model = watching(ShopRuleViewModel("7-Eleven", rules, toasts = toasts))
+        runCurrent()
+
+        model.forget()
+        runCurrent()
+
+        val toast = toasts.messages.first()
+        assertEquals("Forgot 7-Eleven", toast.text)
+        assertEquals(ToastTone.Deleted, toast.tone)
+        toast.action!!.onAction()
+        assertEquals(listOf(sevenEleven), rules.rules.value)
+    }
+
+    @Test
+    fun `changing the category says where later slips go`() = runTest {
+        val toasts = ToastMessages()
+        val model = watching(ShopRuleViewModel("7-Eleven", FakeRules(listOf(sevenEleven)), toasts = toasts))
+        runCurrent()
+
+        model.recategorise("groceries")
+        runCurrent()
+
+        assertEquals("Later slips go to Groceries", toasts.messages.first().text)
+    }
+
     /** The name a slip printed varies in case, and the engine matches on a trimmed lowercase key. */
     @Test
     fun `a shop is found however the slip printed its name`() = runTest {
@@ -157,6 +190,10 @@ class ShopRuleViewModelTest {
             state.value = state.value.filterNot { it.id == id }
         }
 
+        override suspend fun restore(rule: RememberedMerchant) {
+            state.value += rule
+        }
+
         override suspend fun rename(id: String, displayName: String?) {
             state.value = state.value.map { if (it.id == id) it.copy(displayName = displayName) else it }
         }
@@ -167,6 +204,7 @@ class ShopRuleViewModelTest {
 private fun ShopRuleViewModel(
     shop: String,
     rules: RuleRepository,
+    toasts: ToastMessages = ToastMessages(),
     categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
 ): ShopRuleViewModel = ShopRuleViewModel(
     shop = shop,
@@ -174,5 +212,7 @@ private fun ShopRuleViewModel(
     recategoriseShop = RecategoriseShopUseCase(rules),
     renameShop = RenameShopUseCase(rules),
     forgetShop = ForgetShopUseCase(rules),
+    undoForget = UndoForgetShopUseCase(rules),
+    toasts = toasts,
     categoryUsage = categoryUsage,
 )

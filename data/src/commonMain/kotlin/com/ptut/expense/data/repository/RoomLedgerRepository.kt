@@ -170,11 +170,12 @@ class RoomLedgerRepository(
      * person just typed is this repository's clock — the same one the day window was built from,
      * so a save at 23:59 cannot land outside the day it is shown in.
      */
-    override suspend fun record(draft: TransactionDraft) {
+    override suspend fun record(draft: TransactionDraft): String {
         val now = clock.now().toEpochMilliseconds()
         val row = draft.toEntity(id = newId(), occurredAtEpochMillis = draft.occurredAtEpochMillis ?: now, filedAt = now)
         transactionDao.insert(transactionDao.withCheckedSubCategory(row))
         refreshDay()
+        return row.id
     }
 
     private fun dateIn(home: HomeChoice): LocalDate = clock.now().toLocalDateTime(home.zone).date

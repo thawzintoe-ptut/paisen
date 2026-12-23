@@ -243,5 +243,5 @@ private class JournalLedger(
     override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =
         error("Activity never edits")
 
-    override suspend fun record(draft: TransactionDraft) = Unit
+    override suspend fun record(draft: TransactionDraft) = "row"
 }

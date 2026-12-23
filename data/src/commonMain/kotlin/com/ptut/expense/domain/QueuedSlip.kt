@@ -24,7 +24,7 @@ enum class ReviewReason {
  */
 data class QueuedSlip(
     val id: String,
-    /** Empty when the slip read no shop ([ReviewReason.Unreadable]); screens name it themselves. */
+    /** Empty when the slip read no shop: [ReviewReason.Unreadable], or a Thai slip (#144). Screens name it themselves. */
     val merchant: String,
     val occurredAtEpochMillis: Long,
     val note: String,

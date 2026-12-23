@@ -13,6 +13,8 @@ import com.google.firebase.installations.FirebaseInstallations
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.ptut.expense.data.local.LedgerGate
+import com.ptut.expense.data.local.LedgerOpen
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.locale.AppText
@@ -79,7 +81,7 @@ internal fun firebaseAppReady(context: Context): Boolean {
  */
 fun receivePushTap(intent: Intent) {
     val groupId = intent.getStringExtra(EXTRA_GROUP_ID) ?: return
-    val snapshot = GlobalContext.getOrNull()?.getOrNull<SharedRepository>()?.snapshot ?: return
+    val snapshot = sharedRepository()?.snapshot ?: return
     pushScope.launch { heldGroup(groupId, snapshot)?.let(GroupLinks::offer) }
 }
 
@@ -129,9 +131,8 @@ class PaisenMessagingService : FirebaseMessagingService() {
 
     /** Blocks this service's own worker thread, for no longer than the reader's short sync. */
     private fun wordsFor(push: ReceivedPush): PushWords {
-        val koin = GlobalContext.getOrNull()
-        val repository = koin?.getOrNull<SharedRepository>() ?: return PushWords(push.title.orEmpty(), push.body.orEmpty())
-        val sync = koin.getOrNull<SharedSync>()
+        val repository = sharedRepository() ?: return PushWords(push.title.orEmpty(), push.body.orEmpty())
+        val sync = GlobalContext.getOrNull()?.getOrNull<SharedSync>()
         val reader = PushReader(repository.snapshot, sync = { sync?.syncAll() })
         return runBlocking { reader.words(push, AppText.copy.shared) }
     }
@@ -178,6 +179,13 @@ private object PreferencesPushLeftovers : PushLeftovers {
 }
 
 private fun tokens(): PushTokenHolder? = GlobalContext.getOrNull()?.getOrNull<PushTokenHolder>()
+
+/** Null too when Room refused the ledger file: making the repository would then throw, not answer null. */
+private fun sharedRepository(): SharedRepository? {
+    val koin = GlobalContext.getOrNull() ?: return null
+    val opened = koin.getOrNull<LedgerGate<*>>()?.state?.value is LedgerOpen.Ready<*>
+    return if (opened) koin.getOrNull<SharedRepository>() else null
+}
 
 private fun signedInAs(uid: String?): Boolean {
     val account = GlobalContext.getOrNull()?.getOrNull<AuthRepository>()?.account?.value as? Account.SignedIn

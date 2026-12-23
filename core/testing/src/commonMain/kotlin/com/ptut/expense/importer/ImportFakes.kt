@@ -3,6 +3,7 @@ package com.ptut.expense.importer
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.rules.MerchantRule
 import com.ptut.expense.domain.shared.Rate
+import com.ptut.expense.domain.slip.ConfirmUndo
 import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.FiledSlip
 import com.ptut.expense.domain.slip.ImportStore
@@ -110,6 +111,14 @@ class InMemoryImportStore(
     override suspend fun queuedPictureFor(hash: String): String? =
         queued.firstOrNull { it.hash == hash }?.id
 
+    override suspend fun isReferenceFiled(reference: String): Boolean = contentKeys.any { it.first == reference }
+
+    override suspend fun isReferenceQueued(reference: String, hash: String): Boolean =
+        queued.any { it.reference == reference && it.hash != hash }
+
+    override suspend fun queuedWithoutAmount(reference: String, hash: String): String? =
+        queued.firstOrNull { it.reference == reference && it.hash != hash && it.amount == null }?.id
+
     val confirmed = mutableListOf<ConfirmedSlip>()
 
     /**
@@ -118,7 +127,11 @@ class InMemoryImportStore(
      * goes. The content key is registered too, or this double would let a payment already filed
      * be filed a second time — which the real unique index would refuse.
      */
-    override suspend fun confirm(slip: ConfirmedSlip) {
+    override suspend fun confirm(slip: ConfirmedSlip): ConfirmUndo {
+        val slipBefore = queued.firstOrNull { it.id == slip.queuedSlipId }
+        val hashWasKnown = slipBefore?.hash in importedHashes
+        val rulesBefore = rules.toList()
+        val contentKey = slip.reference?.let { Triple(it, slip.amount.toMinorUnits(), slip.occurredAtEpochMillis) }
         confirmed += slip
         slip.foreign?.let { rates[it.currency] = it.rate }
         queued.firstOrNull { it.id == slip.queuedSlipId }?.let { importedHashes += it.hash }
@@ -127,8 +140,14 @@ class InMemoryImportStore(
             rules.removeAll { it.counterparty == counterparty && it.direction == slip.direction }
             rules += MerchantRule(counterparty, slip.categoryId, direction = slip.direction)
         }
-        slip.reference?.let {
-            contentKeys += Triple(it, slip.amount.toMinorUnits(), slip.occurredAtEpochMillis)
+        contentKey?.let(contentKeys::add)
+        return ConfirmUndo {
+            confirmed -= slip
+            contentKey?.let(contentKeys::remove)
+            slipBefore?.let { queued += it }
+            if (!hashWasKnown) slipBefore?.let { importedHashes -= it.hash }
+            rules.clear()
+            rules += rulesBefore
         }
     }
 

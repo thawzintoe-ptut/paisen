@@ -24,22 +24,27 @@ import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.domain.shared.SlipDebt
 import com.ptut.expense.domain.slip.ConfirmSlipUseCase
+import com.ptut.expense.domain.slip.ConfirmUndo
 import com.ptut.expense.domain.slip.ConfirmedSlip
 import com.ptut.expense.domain.slip.DiscardSlipUseCase
 import com.ptut.expense.domain.slip.DiscardSlipWithUndoUseCase
 import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.slip.GetQueuedSlipUseCase
 import com.ptut.expense.domain.slip.ImportStore
+import com.ptut.expense.domain.slip.ObserveQueuedSlipsUseCase
 import com.ptut.expense.domain.slip.ObserveSlipInQueueUseCase
 import com.ptut.expense.domain.slip.PaySlipDebtUseCase
 import com.ptut.expense.domain.slip.SlipField
 import com.ptut.expense.domain.slip.SlipParser
 import com.ptut.expense.domain.slip.SlipRead
+import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
+import com.ptut.expense.domain.slip.UndoSlipDebtUseCase
 import com.ptut.expense.importer.FakeSlipSource
 import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
 import com.ptut.expense.importer.SlipDiscards
 import com.ptut.expense.importer.SlipImporter
+import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.BACKSPACE
 import com.ptut.expense.ui.ToastMessage
@@ -61,6 +66,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -82,6 +88,7 @@ private fun ConfirmSlipViewModel(
     offersPlanned: Boolean = false,
     newId: () -> String,
     payDebt: PaySlipDebtUseCase = PaySlipDebtUseCase(),
+    undoDebt: UndoSlipDebtUseCase = UndoSlipDebtUseCase(),
     categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
     suggestCategory: (String) -> Category? = { null },
 ): ConfirmSlipViewModel = ConfirmSlipViewModel(
@@ -98,8 +105,11 @@ private fun ConfirmSlipViewModel(
     getLastRate = GetLastRateUseCase(ImporterRates(importer)),
     confirmSlip = ConfirmSlipUseCase(importer, clock, newId),
     paySlipDebt = payDebt,
+    undoSlipDebt = undoDebt,
     discardSlip = DiscardSlipUseCase(importer),
     discardWithUndo = DiscardSlipWithUndoUseCase(discards),
+    undoConfirm = UndoConfirmSlipUseCase(importer, CoroutineScope(Dispatchers.Main)),
+    observeQueue = ObserveQueuedSlipsUseCase(ledger, discards.pending),
 )
 
 /** The rates the importer's store holds, read as Check slip reads them. */
@@ -385,10 +395,13 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
             val source = FakeSlipSource()
             val store = InMemoryImportStore()
             source.add("q1", "irrelevant", now.toEpochMilliseconds())
-            val viewModel = viewModel(slip(amount = Satang(48_500)), source = source, store = store)
+            val toasts = ToastMessages()
+            val viewModel = viewModel(slip(amount = Satang(48_500)), source = source, store = store, toasts = toasts)
 
             viewModel.choose(food)
             viewModel.save()
+            runCurrent()
+            toasts.messages.first().onGone!!()
             runCurrent()
 
             val confirmed = store.confirmed.single()
@@ -437,6 +450,46 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a slip with an amount and no shop asks for the shop and keeps its own time`() = runTest {
+        val store = InMemoryImportStore()
+        val viewModel = viewModel(slip(amount = Satang(4_500), merchant = ""), store = store)
+        runCurrent()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.shopRead)
+        assertEquals(AppText.copy.slips.whenLabel, state.whenLabel)
+        assertEquals("", state.merchant, "the row's hint is the example name, not Unknown shop")
+        assertEquals(AppText.copy.slips.ruleNoteNoShop, state.ruleNote)
+
+        viewModel.nameShop("Baan Suan")
+        viewModel.choose(food)
+        viewModel.save()
+        runCurrent()
+
+        assertEquals("Baan Suan", store.confirmed.single().counterparty)
+    }
+
+    @Test
+    fun `a slip with no shop saved without a name makes no rule`() = runTest {
+        val store = InMemoryImportStore()
+        val viewModel = viewModel(slip(amount = Satang(4_500), merchant = ""), store = store)
+
+        viewModel.choose(food)
+        viewModel.save()
+        runCurrent()
+
+        assertNull(store.confirmed.single().counterparty)
+        assertTrue(store.rules().isEmpty())
+    }
+
+    @Test
+    fun `an unread slip still says its time is the photo's`() = runTest {
+        val unread = slip(amount = null, merchant = "").copy(reason = ReviewReason.Unreadable)
+
+        assertEquals(AppText.copy.slips.whenPhotoTime, viewModel(unread).uiState.value.whenLabel)
+    }
+
+    @Test
     fun `the toast names the amount with the category and the merchant now remembered`() = runTest {
         val toasts = ToastMessages()
         val viewModel = viewModel(slip(amount = Satang(48_500)), toasts = toasts)
@@ -451,6 +504,67 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
             toast.text,
         )
         assertEquals(ToastTone.Success, toast.tone)
+    }
+
+    @Test
+    fun `Undo on the saved toast takes the row out again and keeps the picture`() = runTest {
+        val source = FakeSlipSource().apply { add("q1", "irrelevant", now.toEpochMilliseconds()) }
+        val store = InMemoryImportStore()
+        val toasts = ToastMessages()
+        val viewModel = viewModel(slip(amount = Satang(48_500)), source = source, store = store, toasts = toasts)
+
+        viewModel.choose(food)
+        viewModel.save()
+        runCurrent()
+        assertEquals(1, store.confirmed.size)
+
+        toasts.messages.first().action!!.onAction()
+
+        assertEquals(emptyList(), store.confirmed)
+        assertEquals(setOf("q1"), source.remaining)
+    }
+
+    @Test
+    fun `the picture goes once the Undo has left the screen`() = runTest {
+        val source = FakeSlipSource().apply { add("q1", "irrelevant", now.toEpochMilliseconds()) }
+        val toasts = ToastMessages()
+        val viewModel = viewModel(slip(amount = Satang(48_500)), source = source, toasts = toasts)
+
+        viewModel.choose(food)
+        viewModel.save()
+        runCurrent()
+        toasts.messages.first().onGone!!()
+        runCurrent()
+
+        assertEquals(emptySet(), source.remaining)
+    }
+
+    @Test
+    fun `Confirm goes on to the slip after this one and says how many are left`() = runTest {
+        val slip = slip(amount = Satang(48_500))
+        val viewModel = viewModel(slip, queue = listOf(slip.copy(id = "q0"), slip, slip.copy(id = "q2")))
+        runCurrent()
+
+        assertEquals("q2", viewModel.uiState.value.nextSlipId)
+        assertEquals(3, viewModel.uiState.value.left)
+    }
+
+    @Test
+    fun `the last slip in the list goes on to one skipped earlier`() = runTest {
+        val slip = slip(amount = Satang(48_500))
+        val viewModel = viewModel(slip, queue = listOf(slip.copy(id = "q0"), slip))
+        runCurrent()
+
+        assertEquals("q0", viewModel.uiState.value.nextSlipId)
+    }
+
+    @Test
+    fun `the only slip has nowhere to go on to`() = runTest {
+        val viewModel = viewModel(slip(amount = Satang(48_500)))
+        runCurrent()
+
+        assertNull(viewModel.uiState.value.nextSlipId)
+        assertEquals(1, viewModel.uiState.value.left)
     }
 
     /**
@@ -507,9 +621,8 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         val store = InMemoryImportStore()
         var fails = true
         val failing = object : ImportStore by store {
-            override suspend fun confirm(slip: ConfirmedSlip) {
+            override suspend fun confirm(slip: ConfirmedSlip): ConfirmUndo =
                 if (fails) throw IllegalStateException("disk full") else store.confirm(slip)
-            }
         }
         val toasts = ToastMessages()
         val viewModel = ConfirmSlipViewModel(
@@ -672,6 +785,23 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         assertEquals(ConfirmSlipPhase.Ready, viewModel.uiState.value.phase)
     }
 
+    @Test
+    fun `Undo after a paid debt was kept in spending takes the group payment back too`() = runTest {
+        val toasts = ToastMessages()
+        val removed = mutableListOf<String>()
+        val viewModel = viewModel(slip(amount = Owed), toasts = toasts, debts = listOf(ayeDebt), removedPayments = removed)
+        viewModel.payDebt(keepInSpending = true)
+        runCurrent()
+        toasts.messages.first()
+
+        viewModel.choose(food)
+        viewModel.save()
+        runCurrent()
+        assertNotNull(toasts.messages.first().action).onAction()
+
+        assertEquals(listOf("payment-1"), removed)
+    }
+
     private val ayeDebt = SlipDebt("flat", "Flat 12", "me", "aye", "Aye", Owed)
 
     private fun viewModel(
@@ -682,12 +812,17 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         subCategories: List<SubCategory> = emptyList(),
         debts: List<SlipDebt> = emptyList(),
         recorded: MutableList<PaymentDraft> = mutableListOf(),
-        recordPayment: suspend (PaymentDraft) -> Unit = { recorded += it },
+        recordPayment: suspend (PaymentDraft) -> String? = {
+            recorded += it
+            "payment-${recorded.size}"
+        },
+        removedPayments: MutableList<String> = mutableListOf(),
         categoryUsage: Flow<Map<String, Int>> = flowOf(emptyMap()),
         suggestCategory: (String) -> Category? = { null },
+        queue: List<QueuedSlip> = listOf(slip),
     ) = ConfirmSlipViewModel(
         slipId = slip.id,
-        ledger = FakeLedger(listOf(slip)),
+        ledger = FakeLedger(queue),
         importer = SlipImporter(source, FakeSlipTextReader(), store),
         toasts = toasts,
         discards = SlipDiscards(SlipImporter(source, FakeSlipTextReader(), store), toasts, CoroutineScope(Dispatchers.Main)) { Duration.ZERO },
@@ -696,6 +831,7 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         suggestCategory = suggestCategory,
         debtsFor = { amount, _ -> debts.filter { it.amount == amount } },
         payDebt = PaySlipDebtUseCase(recordPayment),
+        undoDebt = UndoSlipDebtUseCase { removedPayments += it },
         clock = object : Clock {
             override fun now(): Instant = this@ConfirmSlipViewModelTest.now
         },
@@ -838,7 +974,7 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
         override suspend fun applyEdit(transactionId: String, edit: TransactionEdit): Unit =
             error("Confirm slip never edits")
 
-        override suspend fun record(draft: TransactionDraft) = Unit
+        override suspend fun record(draft: TransactionDraft) = "row"
     }
 
     /** Assembled: verifyNoAccountNumbers scans this file too, and the guard is worth more. */

@@ -86,6 +86,8 @@ data class SlipsCopy(
     val whatIsThisShop: String = "What is this shop?",
     val forgetShop: String = "Forget this shop",
     val forgetNote: String = "Forgetting keeps every slip already filed. The next one asks once, like a shop the app has never seen.",
+    val shopForgotten: (String) -> String = { shop -> "Forgot $shop" },
+    val shopFilesUnder: (String) -> String = { category -> "Later slips go to $category" },
     val filedSoFar: (Int) -> String = { count ->
         when (count) {
             0 -> "Nothing filed by this rule yet."
@@ -108,6 +110,8 @@ data class SlipsCopy(
     val imported: (Int) -> String = { count -> "Imported $count ${if (count == 1) "slip" else "slips"}" },
     val allSorted: String = "all sorted automatically",
     val toCheck: (Int) -> String = { count -> "$count to check" },
+    /** Beside Check slip's title: how many wait, this one included. */
+    val slipsLeft: (Int) -> String = { count -> "$count left" },
     val weekTitle: (String, String) -> String = { from, to -> "Your week, $from to $to" },
     val weekBody: (String, String?) -> String = { spent, versus -> "You spent $spent Mon–Sun${versus?.let { ", $it" }.orEmpty()}." },
     val lastWeek: String = "last week",
@@ -243,6 +247,9 @@ val BurmeseSlips = SlipsCopy(
     imported = { count -> "စလစ် ${count.inMyanmarDigits()} ခု ထည့်ပြီး" },
     allSorted = "အကုန် အလိုလို ခွဲပြီး",
     toCheck = { count -> "${count.inMyanmarDigits()} ခု စစ်ဖို့ကျန်" },
+    slipsLeft = { count -> "${count.inMyanmarDigits()} ခု ကျန်" },
+    shopForgotten = { shop -> "$shop ကို မေ့လိုက်ပြီ" },
+    shopFilesUnder = { category -> "နောက်စလစ်တွေ $category ထဲ ဝင်မယ်" },
     weekTitle = { from, to -> "သင့်အပတ်၊ $from မှ $to အထိ" },
     weekBody = { spent, versus -> "တနင်္လာမှ တနင်္ဂနွေအထိ $spent သုံးခဲ့တယ်${versus?.let { "၊ $it" }.orEmpty()}။" },
     lastWeek = "ပြီးခဲ့တဲ့အပတ်",
@@ -375,6 +382,9 @@ val ThaiSlips = SlipsCopy(
     imported = { count -> "นำเข้าสลิป $count ใบ" },
     allSorted = "บันทึกอัตโนมัติทั้งหมด",
     toCheck = { count -> "รอตรวจ $count ใบ" },
+    slipsLeft = { count -> "เหลือ $count ใบ" },
+    shopForgotten = { shop -> "ลืม $shop แล้ว" },
+    shopFilesUnder = { category -> "สลิปถัดไปจะเข้า $category" },
     weekTitle = { from, to -> "สัปดาห์ของคุณ $from ถึง $to" },
     weekBody = { spent, versus -> "คุณใช้ไป $spent วันจันทร์ถึงวันอาทิตย์${versus?.let { " $it" }.orEmpty()}" },
     lastWeek = "สัปดาห์ที่แล้ว",

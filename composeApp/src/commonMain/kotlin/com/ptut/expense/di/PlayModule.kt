@@ -44,6 +44,7 @@ val playModule: Module = module {
             saveGoal = get(),
             archiveGoal = get(),
             putMoneyIn = get(),
+            undoRecord = get(),
             removeSaidDeposit = get(),
             categories = liveCategories(),
             openPutIn = putIn,

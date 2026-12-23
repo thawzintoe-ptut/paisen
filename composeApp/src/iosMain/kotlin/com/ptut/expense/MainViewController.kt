@@ -61,7 +61,9 @@ fun MainViewController(): UIViewController {
  */
 fun receiveSharedSlip(url: NSURL) {
     koinStarted
-    KoinPlatform.getKoin().get<SharedSlipReceiver>().accept(url)
+    val koin = KoinPlatform.getKoin()
+    // Making the receiver opens the ledger, which throws when Room refused the file.
+    if (koin.ledgerOpened()) koin.get<SharedSlipReceiver>().accept(url)
 }
 
 /**

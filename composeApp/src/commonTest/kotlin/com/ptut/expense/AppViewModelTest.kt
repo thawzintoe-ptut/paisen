@@ -1,6 +1,7 @@
 package com.ptut.expense
 
 import com.ptut.expense.domain.app.RunStartupTasksUseCase
+import com.ptut.expense.domain.slip.ImportStore
 import com.ptut.expense.importer.FakeSlipSource
 import com.ptut.expense.importer.FakeSlipTextReader
 import com.ptut.expense.importer.InMemoryImportStore
@@ -143,5 +144,32 @@ class AppViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertFalse(restored, "the undo ran after the next line had replaced it")
+    }
+
+    /** The same line twice is two equal messages, and the first one's clock stopped when the second came. */
+    @Test
+    fun theSameLineSaidTwiceStillLeaves() = runTest {
+        val toasts = ToastMessages()
+        val viewModel = AppViewModel(toasts, RunStartupTasksUseCase(importer()))
+        runCurrent()
+
+        toasts.show(ToastMessage("That name is taken"))
+        runCurrent()
+        advanceTimeBy(1_000)
+        toasts.show(ToastMessage("That name is taken"))
+        runCurrent()
+
+        advanceTimeBy(2_600)
+        runCurrent()
+        assertNull(viewModel.toast.value, "the repeated line never left")
+    }
+
+    @Test
+    fun aStartupSweepThatFailsDoesNotEndTheApp() = runTest {
+        val broken = object : ImportStore by InMemoryImportStore() {
+            override suspend fun expireEvidenceOlderThan(cutoffEpochMillis: Long): List<String> = error("disk full")
+        }
+
+        RunStartupTasksUseCase(SlipImporter(FakeSlipSource(), FakeSlipTextReader(), broken))()
     }
 }

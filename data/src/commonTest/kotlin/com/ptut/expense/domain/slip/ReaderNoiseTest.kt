@@ -49,8 +49,10 @@ class ReaderNoiseTest {
     }
 
     @Test
-    fun `the screen shows the unknown label for noise and the name otherwise`() {
+    fun `the screen shows the unknown label for noise or no name and the name otherwise`() {
         assertEquals("Unknown shop", shownShop("msus:quus:óiÜangönms", "Unknown shop"))
         assertEquals("Aloha Coffee", shownShop("Aloha Coffee", "Unknown shop"))
+        assertEquals("Unknown shop", shownShop("", "Unknown shop"))
+        assertEquals("Unknown shop", shownShop(" ", "Unknown shop"))
     }
 }

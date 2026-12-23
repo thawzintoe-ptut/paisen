@@ -1,6 +1,7 @@
 package com.ptut.expense.nav
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -91,6 +92,7 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
         val jar = koinViewModel<GoalJarViewModel> { parametersOf(route.goalId.orEmpty(), route.name.orEmpty(), route.target.orEmpty(), route.putIn) }
         val state by jar.uiState.collectAsStateWithLifecycle()
         val banks = rememberBankApps()
+        val kPlus = remember(banks) { banks.find(K_PLUS) }
         GoalJarView(
             tip = playTip(PlayTip.Jar),
             uiState = state,
@@ -106,8 +108,8 @@ internal fun NavGraphBuilder.playRoutes(nav: NavHostController) {
                 onDismiss = jar::dismissSheet,
                 onPick = jar::pick,
                 onMoved = jar::moved,
-                // J03: K PLUS where this phone can list it; elsewhere the button does nothing and the slip still fills the jar.
-                onOpenBank = { banks.installed().firstOrNull { it.name == K_PLUS }?.let(banks::open) },
+                // J03: no button where this phone has no K PLUS; the slip still fills the jar.
+                onOpenBank = kPlus?.let { app -> { banks.open(app) } },
                 onPickAccount = jar::pickAccount,
                 onUseAccount = jar::useAccount,
             ),

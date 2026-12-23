@@ -9,6 +9,8 @@ import com.ptut.expense.domain.shared.PaymentDraft
 import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.domain.shared.SlipDebt
 import com.ptut.expense.importer.SlipImporter
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -66,19 +68,40 @@ class ConfirmSlipUseCase(
             planned = confirmation.planned && confirmation.direction == Direction.Expense,
             foreign = foreign,
         )
-        importer.confirm(confirmed)
+        importer.confirmUndoable(confirmed)
         confirmed
     }
 }
 
 /**
- * "A slip closes the debt": the debt is recorded as paid by bank transfer at the slip's own time.
- * [record] is the group payment write; a build with no shared groups passes one that does nothing.
+ * Undo on a saved toast, for one slip or a whole batch: the rows go and the slips are back in To check.
+ * [scope] outlives the screen, since the toast does.
  */
-class PaySlipDebtUseCase(private val record: suspend (PaymentDraft) -> Unit = {}) {
-    suspend operator fun invoke(slip: QueuedSlip, debt: SlipDebt): Result<Unit> = runSuspendCatching {
+class UndoConfirmSlipUseCase(private val importer: SlipImporter, private val scope: CoroutineScope) {
+    /** Newest first: each confirm replaced the rule the one before it made. Every slip is tried before a failure is thrown. */
+    suspend operator fun invoke(slipIds: List<String>) {
+        slipIds.asReversed().map { runSuspendCatching { importer.undoConfirm(it) } }.forEach { it.getOrThrow() }
+    }
+
+    /** The Undo has left the screen, so the pictures can go. */
+    fun settle(slipIds: List<String>) {
+        scope.launch { slipIds.forEach { importer.settleConfirm(it) } }
+    }
+}
+
+/**
+ * "A slip closes the debt": the debt is recorded as paid by bank transfer at the slip's own time.
+ * [record] is the group payment write and gives its id; a build with no shared groups passes one that does nothing.
+ */
+class PaySlipDebtUseCase(private val record: suspend (PaymentDraft) -> String? = { null }) {
+    suspend operator fun invoke(slip: QueuedSlip, debt: SlipDebt): Result<String?> = runSuspendCatching {
         record(PaymentDraft(debt.groupId, debt.fromMemberId, debt.toMemberId, debt.amount, PaymentMethod.BankTransfer, slip.occurredAtEpochMillis))
     }
+}
+
+/** Undo of [PaySlipDebtUseCase]: the group payment is taken back, so the debt is owed again. */
+class UndoSlipDebtUseCase(private val remove: suspend (paymentId: String) -> Unit = {}) {
+    suspend operator fun invoke(paymentId: String) = remove(paymentId)
 }
 
 /** A slip leaves the queue with no row and no rule, at once (no Undo window). */

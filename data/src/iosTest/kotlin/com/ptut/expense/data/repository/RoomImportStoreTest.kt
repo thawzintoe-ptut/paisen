@@ -2,6 +2,7 @@ package com.ptut.expense.data.repository
 
 import androidx.room.Room
 import com.ptut.expense.data.local.PtutDatabase
+import com.ptut.expense.data.local.entity.RuleEntity
 import com.ptut.expense.data.local.entity.SubCategoryEntity
 import com.ptut.expense.data.local.openPtutDatabase
 import com.ptut.expense.domain.ImportOutcome
@@ -18,6 +19,7 @@ import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -85,6 +87,39 @@ class RoomImportStoreTest {
     }
 
     @Test
+    fun anUndoneConfirmPutsTheSlipAndTheRuleItReplacedBack() = withStore { store, database ->
+        val old = RuleEntity(id = "rule-0", counterparty = MERCHANT, categoryId = "groceries", createdAtEpochMillis = 1, displayName = "Lawson")
+        database.ruleDao().insert(old)
+        store.queue(queued())
+        val waiting = database.queuedSlipDao().observeAll().first()
+
+        val undo = store.confirm(confirmed())
+        assertEquals("food", database.ruleDao().all().single().categoryId)
+        undo()
+
+        assertTrue(database.transactionDao().all().isEmpty())
+        assertEquals(waiting, database.queuedSlipDao().observeAll().first())
+        assertEquals(listOf(old), database.ruleDao().all())
+        assertFalse(store.isImported("hash-1"))
+    }
+
+    @Test
+    fun undoingTwoSlipsFromOneShopNewestFirstBringsTheFirstRuleBack() = withStore { store, database ->
+        val old = RuleEntity(id = "rule-0", counterparty = MERCHANT, categoryId = "groceries", createdAtEpochMillis = 1)
+        database.ruleDao().insert(old)
+        store.queue(queued())
+        store.queue(queued().copy(id = "picture-2", hash = "hash-2"))
+
+        val first = store.confirm(confirmed())
+        val second = store.confirm(confirmed().copy(transactionId = "row-2", ruleId = "rule-2", queuedSlipId = "picture-2"))
+        second()
+        first()
+
+        assertEquals(listOf(old), database.ruleDao().all())
+        assertEquals(2, database.queuedSlipDao().observeAll().first().size)
+    }
+
+    @Test
     fun aSavedRateIsTheNextRateForItsCurrency() = withStore { store, _ ->
         store.saveRate("MMK", Rate(138, 5))
 
@@ -105,6 +140,40 @@ class RoomImportStoreTest {
 
         val left = database.importRunDao().observeRecent(10).first().map { it.id }.toSet()
         assertEquals(setOf("old-thai", "old-filed", "newest-empty"), left)
+    }
+
+    @Test
+    fun aReferenceIsFoundInTheLedgerAndInToCheckButNotUnderItsOwnPicture() = withStore { store, _ ->
+        store.queue(queued().copy(reference = REFERENCE))
+
+        assertTrue(store.isReferenceQueued(REFERENCE, hash = "another"))
+        assertFalse(store.isReferenceQueued(REFERENCE, hash = "hash-1"))
+        assertFalse(store.isReferenceFiled(REFERENCE))
+
+        store.confirm(confirmed().copy(reference = REFERENCE))
+
+        assertTrue(store.isReferenceFiled(REFERENCE))
+        assertFalse(store.isReferenceQueued(REFERENCE, hash = "another"))
+    }
+
+    @Test
+    fun aQueuedSlipWithNoAmountIsFoundByAnotherCopyOfItsPayment() = withStore { store, _ ->
+        store.queue(queued().copy(id = "clear", hash = "hash-2", reference = REFERENCE, amount = Satang(15_500)))
+        assertNull(store.queuedWithoutAmount(REFERENCE, hash = "another"), "this one read its amount")
+
+        store.queue(queued().copy(reference = REFERENCE))
+
+        assertEquals(queued().id, store.queuedWithoutAmount(REFERENCE, hash = "another"))
+        assertNull(store.queuedWithoutAmount(REFERENCE, hash = "hash-1"))
+    }
+
+    @Test
+    fun aSlipWithNoShopButAnAmountIsStillThereAfterSevenDays() = withStore { store, database ->
+        store.queue(queued().copy(counterparty = "", reason = ReviewReason.NewMerchant))
+
+        store.expireEvidenceOlderThan(Long.MAX_VALUE)
+
+        assertEquals(1, database.queuedSlipDao().observeAll().first().size)
     }
 
     private fun withStore(test: suspend (RoomImportStore, PtutDatabase) -> Unit): TestResult = runTest {
@@ -150,6 +219,7 @@ class RoomImportStoreTest {
 
     private companion object {
         const val MERCHANT = "LAWSON108_P3793 THE LIVIN"
+        const val REFERENCE = "016200000007AQR00007"
         const val SLIP_AT = 1_755_000_000_000L
         const val CONFIRMED_AT = 1_759_560_000_000L
         const val RUN_AT = 1_759_563_600_000L

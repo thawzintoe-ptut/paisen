@@ -14,10 +14,11 @@ import com.ptut.expense.domain.Satang
 sealed interface SlipRead {
 
     /**
-     * The two outcomes that read a merchant. Complete narrows each field to non-null rather than
+     * The two outcomes that read something. Complete narrows each field to non-null rather than
      * restating it, so a caller that only needs "whatever was read" has one type to take.
      */
     sealed interface Readable : SlipRead {
+        /** Empty only on a Thai slip whose shop did not read (#144); screens name it themselves. */
         val counterparty: String
         val amount: Satang?
         val occurredAtEpochMillis: Long?
@@ -66,8 +67,8 @@ sealed interface SlipRead {
     ) : Readable
 
     /**
-     * A slip worth showing someone. The counterparty read, so the reader can be asked a question
-     * they can actually answer; at least one of the rest did not.
+     * A slip worth showing someone. Enough read to ask the reader a question they can answer, and at
+     * least one of the amount, the date and the reference did not.
      */
     data class Partial(
         override val counterparty: String,
@@ -82,8 +83,8 @@ sealed interface SlipRead {
     ) : Readable
 
     /**
-     * Not enough to ask a question about. C-3 ships no Thai model, so a slip whose recipient
-     * name is Thai only lands here — an empty string or a transliteration would both be a guess,
+     * Not enough to ask a question about: an English slip whose recipient did not read as a name, or
+     * a Thai one that gave its labels and nothing else (#144). A transliteration would be a guess,
      * and the rule engine would then learn a merchant that does not exist.
      */
     data object Unreadable : SlipRead

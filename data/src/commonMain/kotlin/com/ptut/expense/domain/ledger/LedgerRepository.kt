@@ -69,10 +69,10 @@ interface LedgerRepository {
     val lastRunWithSlips: StateFlow<ImportRun?> get() = NoRun
 
     /**
-     * Writes one row and returns once it is durable. Nothing is handed back: every screen already
-     * observes the tables this touches, so the row arrives the same way an imported one does.
+     * Writes one row and returns its id once it is durable. The id is for Undo alone: every screen
+     * already observes the tables this touches, so the row arrives the same way an imported one does.
      */
-    suspend fun record(draft: TransactionDraft)
+    suspend fun record(draft: TransactionDraft): String
 
     /**
      * FR-21. Removes the row outright rather than marking it — see [restore] for why.

@@ -1,6 +1,8 @@
 package com.ptut.expense.ui
 
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.locale.AppText
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -73,4 +75,9 @@ class ToastMessages {
     val messages: Flow<ToastMessage> = channel.receiveAsFlow()
 
     suspend fun show(message: ToastMessage) = channel.send(message)
+
+    /** Undo for a write already made. The shell runs it, where a throw would end the app, so a failure is said instead. */
+    fun undo(putBack: suspend () -> Unit) = ToastAction(AppText.copy.common.undo) {
+        if (runSuspendCatching { putBack() }.isFailure) show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error))
+    }
 }

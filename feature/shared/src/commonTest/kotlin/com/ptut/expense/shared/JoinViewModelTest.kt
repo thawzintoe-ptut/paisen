@@ -6,7 +6,9 @@ import com.ptut.expense.domain.shared.JoinGroupUseCase
 import com.ptut.expense.domain.shared.OpenInviteUseCase
 import com.ptut.expense.domain.shared.PreviewInviteUseCase
 import com.ptut.expense.sync.JoinException
+import com.ptut.expense.ui.ToastMessages
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -29,7 +31,8 @@ class JoinViewModelTest : ViewModelTest() {
     @Test
     fun `a signed-in phone sees the group's names and joins as the one it picks`() = runTest {
         val sync = FakeSync()
-        val viewModel = joinViewModel(sync)
+        val toasts = ToastMessages()
+        val viewModel = joinViewModel(sync, toasts)
         runCurrent()
 
         val choose = assertIs<JoinUiState.Choose>(viewModel.uiState.value)
@@ -40,6 +43,7 @@ class JoinViewModelTest : ViewModelTest() {
 
         assertEquals(listOf<String?>("m2"), sync.joins)
         assertEquals(JoinUiState.Done("g1"), viewModel.uiState.value)
+        assertEquals("You joined ${choose.groupName}", toasts.messages.first().text)
     }
 
     @Test
@@ -91,6 +95,6 @@ class JoinViewModelTest : ViewModelTest() {
         assertEquals(emptyList(), sync.joins)
     }
 
-    private fun joinViewModel(sync: FakeSync) =
-        JoinViewModel("ABCDEFGHJ", GetSyncAccessUseCase(sync), OpenInviteUseCase(sync), JoinGroupUseCase(sync), PreviewInviteUseCase(sync))
+    private fun joinViewModel(sync: FakeSync, toasts: ToastMessages = ToastMessages()) =
+        JoinViewModel("ABCDEFGHJ", GetSyncAccessUseCase(sync), OpenInviteUseCase(sync), JoinGroupUseCase(sync), PreviewInviteUseCase(sync), toasts)
 }

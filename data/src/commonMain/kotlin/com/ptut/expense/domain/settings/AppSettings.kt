@@ -161,6 +161,9 @@ class AppSettings(private val store: AppSettingsStore) {
 
     fun askShop(key: String) = update { it.copy(askedShops = it.askedShops + key) }
 
+    /** Undo of [askShop]. */
+    fun stopAskingShop(key: String) = update { it.copy(askedShops = it.askedShops - key) }
+
     fun setEveningSummaryMinutes(minutes: Int) = update { it.copy(eveningSummaryMinutes = minutes.coerceIn(0, MINUTES_IN_DAY - 1)) }
 
     /** Null clears it. A target on another category replaces the old one: there is only ever one. */

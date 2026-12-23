@@ -13,16 +13,25 @@ object SlipParser {
     private val wallets: List<SlipFormat> = listOf(KbzPaySlip, WavePaySlip, AyaPaySlip)
     private val fallback: SlipFormat = KPlusSlip
 
-    /** [withWallets] off reads as before #33: a Myanmar wallet receipt is no slip at all. */
-    fun parse(lines: List<String>, withWallets: Boolean = true): SlipRead = formatOf(lines, withWallets).parse(lines)
+    /**
+     * [withWallets] off reads as before #33: a Myanmar wallet receipt is no slip at all.
+     * [withThai] off reads as before #144: a K PLUS slip saved in Thai is no slip either.
+     */
+    fun parse(lines: List<String>, withWallets: Boolean = true, withThai: Boolean = false): SlipRead =
+        formatOf(lines, withWallets, withThai).parse(lines)
 
-    fun hasSlipLabels(lines: List<String>, withWallets: Boolean = true): Boolean = formats(withWallets).any { it.hasSlipLabels(lines) }
+    fun hasSlipLabels(lines: List<String>, withWallets: Boolean = true, withThai: Boolean = false): Boolean =
+        formats(withWallets, withThai).any { it.hasSlipLabels(lines) }
 
     /** #143: no slip labels, yet a K PLUS slip, saved in Thai. */
     fun readsAsThaiSlip(lines: List<String>): Boolean = KPlusSlip.readsAsThaiSlip(lines)
 
-    private fun formats(withWallets: Boolean): List<SlipFormat> = if (withWallets) baht + wallets else baht
+    private fun formats(withWallets: Boolean, withThai: Boolean): List<SlipFormat> = buildList {
+        addAll(baht)
+        if (withThai) add(KPlusThaiSlip)
+        if (withWallets) addAll(wallets)
+    }
 
-    private fun formatOf(lines: List<String>, withWallets: Boolean): SlipFormat =
-        formats(withWallets).firstOrNull { it.recognises(lines) } ?: fallback
+    private fun formatOf(lines: List<String>, withWallets: Boolean, withThai: Boolean): SlipFormat =
+        formats(withWallets, withThai).firstOrNull { it.recognises(lines) } ?: fallback
 }

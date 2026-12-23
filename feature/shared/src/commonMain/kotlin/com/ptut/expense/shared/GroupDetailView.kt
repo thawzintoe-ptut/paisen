@@ -84,6 +84,8 @@ import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyGroupedCard
+import com.ptut.expense.ui.sky.SkyLoadingRows
+import com.ptut.expense.ui.sky.SkyPlaceholderBlock
 import com.ptut.expense.ui.sky.SkyProgress
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
@@ -122,6 +124,13 @@ fun GroupDetailView(
     when (uiState) {
         GroupDetailUiState.Loading -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
             SkyTopBar(title = text.group, onBack = onBack)
+            // The balance's place, then the expenses under it.
+            SkyLoadingRows(
+                loading = true,
+                rows = GROUP_LOADING_ROWS,
+                modifier = Modifier.padding(top = Spacing.md),
+                top = { SkyPlaceholderBlock(Modifier.fillMaxWidth().height(SkySizes.reportChart).padding(bottom = Spacing.md)) },
+            )
         }
 
         GroupDetailUiState.Missing -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
@@ -142,6 +151,8 @@ fun GroupDetailView(
         )
     }
 }
+
+private const val GROUP_LOADING_ROWS = 4
 
 @Composable
 private fun Loaded(
