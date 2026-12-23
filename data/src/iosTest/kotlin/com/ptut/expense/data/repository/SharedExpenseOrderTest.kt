@@ -14,19 +14,24 @@ import com.ptut.expense.domain.shared.NewMember
 import com.ptut.expense.domain.shared.PaymentDraft
 import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.domain.shared.SharedGroup
+import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.domain.shared.TitleChange
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /**
@@ -41,6 +46,15 @@ class SharedExpenseOrderTest {
 
     /** One phone: its group copy, its ledger, the two tables read back, and the clock it stamps with. */
     private class Phone(val shared: RoomSharedRepository, val ledger: RoomLedgerRepository, val dao: SharedDao, val transactions: TransactionDao, val clock: SetClock)
+
+    /** The Shared tab waits for this, and a phone with no groups once waited for ever. */
+    @Test
+    fun aPhoneWithNoGroupsIsReadNotStillLoading() = withPhone {
+        // Room answers on real threads, so the wait is on a real clock.
+        val read = withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { shared.snapshot.first { it !== SharedSnapshot.Empty } } }
+
+        assertEquals(emptyList(), read?.groups)
+    }
 
     // C1
 

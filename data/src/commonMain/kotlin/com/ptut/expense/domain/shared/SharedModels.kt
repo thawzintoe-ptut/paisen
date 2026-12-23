@@ -176,11 +176,14 @@ data class SharedSnapshot(
     val paymentRemovals: List<PaymentRemoval> = emptyList(),
     /** #95: the words members left on payments. */
     val reactions: List<PaymentReaction> = emptyList(),
+    /** False on [Empty] alone. A StateFlow drops an equal value, so a phone with no groups would never be told it was read. */
+    val read: Boolean = true,
 ) {
     fun group(id: String): SharedGroup? = groups.firstOrNull { it.id == id }
 
     companion object {
-        val Empty = SharedSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), emptyMap())
+        /** Not read yet. */
+        val Empty = SharedSnapshot(emptyList(), emptyList(), emptyList(), emptyList(), emptyMap(), read = false)
     }
 }
 
