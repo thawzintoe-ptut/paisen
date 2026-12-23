@@ -6,7 +6,7 @@ projectId=
 # OAuth client IDs (Google Cloud console → APIs & Services → Credentials).
 googleWebClientId=
 googleIosClientId=
-# Firebase Hosting domain that serves invite links, e.g. your-project.web.app
+# Domain that serves invite links: a custom domain on Firebase Hosting, or your-project.web.app
 linkDomain=
 # Where Firestore keeps the data, shown in the privacy notice, e.g. Singapore
 region=

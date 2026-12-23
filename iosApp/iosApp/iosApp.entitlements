@@ -7,10 +7,12 @@
 	<array>
 		<string>Default</string>
 	</array>
-	<!-- #190: invite links open the app. PAISEN_LINK_DOMAIN is a build setting; see firebase/README.md. -->
+	<!-- #190: invite links open the app. Both domains are build settings; see firebase/README.md.
+	     PAISEN_HOSTING_DOMAIN keeps links shared before the custom domain working. -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>applinks:$(PAISEN_LINK_DOMAIN)</string>
+		<string>applinks:$(PAISEN_HOSTING_DOMAIN)</string>
 	</array>
 	<!-- Shared-group pushes. The Push Notifications capability needs a paid Apple Developer team;
 	     until the owner has one, no iPhone registers a token and this key changes nothing.

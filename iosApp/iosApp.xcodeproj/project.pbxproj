@@ -314,6 +314,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.ptut.expense;
 				PAISEN_APS_ENVIRONMENT = development;
+				PAISEN_HOSTING_DOMAIN = paisen-expense.web.app;
 				PAISEN_LINK_DOMAIN = paisen-expense.web.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -353,6 +354,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.ptut.expense;
 				PAISEN_APS_ENVIRONMENT = production;
+				PAISEN_HOSTING_DOMAIN = paisen-expense.web.app;
 				PAISEN_LINK_DOMAIN = paisen-expense.web.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(PAISEN_PROVISIONING_PROFILE)";

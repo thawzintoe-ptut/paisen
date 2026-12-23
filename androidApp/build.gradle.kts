@@ -18,11 +18,16 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
-val linkDomain: String = providers.fileContents(rootProject.layout.projectDirectory.file("firebase.properties")).asText
-    .map { text -> Properties().apply { load(StringReader(text)) }.getProperty("linkDomain").orEmpty() }
-    .orElse("")
+val firebaseProperties: Properties = providers.fileContents(rootProject.layout.projectDirectory.file("firebase.properties")).asText
+    .map { text -> Properties().apply { load(StringReader(text)) } }
+    .orElse(Properties())
     .get()
-    .ifBlank { "paisen.invalid" }
+val linkDomain: String = firebaseProperties.getProperty("linkDomain").orEmpty().ifBlank { "paisen.invalid" }
+
+// Hosting serves the same files on <projectId>.web.app, so links shared before a custom
+// linkDomain still open the app.
+val hostingDomain: String = firebaseProperties.getProperty("projectId").orEmpty()
+    .let { projectId -> if (projectId.isBlank()) linkDomain else "$projectId.web.app" }
 
 // A release tag passes its version as -PpaisenVersionName and -PpaisenVersionCode. Without them,
 // every build keeps the values in defaultConfig.
@@ -47,6 +52,7 @@ android {
         versionName = tagVersionName.getOrElse("0.1.0")
         // #190: the invite links' host. Without firebase.properties it is a name that never resolves.
         manifestPlaceholders["paisenLinkDomain"] = linkDomain
+        manifestPlaceholders["paisenHostingDomain"] = hostingDomain
     }
 
     signingConfigs {

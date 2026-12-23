@@ -95,8 +95,9 @@
             </intent-filter>
 
             <!--
-              #190: an invite link opens the app. The host comes from firebase.properties'
-              linkDomain; assetlinks.json on that domain is what lets Android verify it.
+              #190: an invite link opens the app. The hosts come from firebase.properties'
+              linkDomain and projectId's web.app domain; assetlinks.json on each is what lets
+              Android verify it.
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -106,6 +107,7 @@
                     android:scheme="https"
                     android:host="${paisenLinkDomain}"
                     android:pathPrefix="/join/" />
+                <data android:host="${paisenHostingDomain}" />
             </intent-filter>
 
             <!-- #206: the icon's long-press shortcuts and their App Actions capability. -->

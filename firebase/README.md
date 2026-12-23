@@ -65,15 +65,17 @@ client is the plist's `CLIENT_ID`. The app reads neither file, and no Google Ser
 
 ## 5. Invite links (Hosting)
 
-1. Build → Hosting → Get started. The default domain is `<projectId>.web.app`; put it in `linkDomain=`.
+1. Build → Hosting → Get started. The default domain is `<projectId>.web.app`. To use your own domain,
+   Hosting → Add custom domain, then add the DNS records it shows. Put the domain in `linkDomain=`.
+   The app also opens links on `<projectId>.web.app`, so links shared before a custom domain still work.
 2. `hosting/.well-known/assetlinks.json`: replace the placeholder with the SHA-256 of the upload key
    and of Play's app signing key (`keytool -list -v -keystore <keystore>`). Never add a debug key: it is not
    kept secret, so any app built with it could then open `/join/` links. A debug build does not open them, and
    joins by typing the code (**Shared → + → Join with a code**).
 3. `hosting/.well-known/apple-app-site-association`: replace `REPLACE_WITH_TEAM_ID` with the Apple
    Team ID.
-4. Xcode → iosApp target → Build Settings → `PAISEN_LINK_DOMAIN` = the same domain. The entitlements
-   file reads it for Associated Domains. In the Apple Developer portal, turn on *Sign in with Apple*
+4. Xcode → iosApp target → Build Settings → `PAISEN_LINK_DOMAIN` = the same domain, and
+   `PAISEN_HOSTING_DOMAIN` = `<projectId>.web.app`. The entitlements file reads both for Associated Domains. In the Apple Developer portal, turn on *Sign in with Apple*
    and *Associated Domains* for `com.ptut.expense` (automatic signing does this on first device build).
 
 ## 6. Deploy rules and hosting
