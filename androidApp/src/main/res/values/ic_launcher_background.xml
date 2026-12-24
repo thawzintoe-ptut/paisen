@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The mark's charcoal square (p23, #173). One flat colour, so it is a colour, not a drawable. -->
-    <color name="ic_launcher_background">#FF414140</color>
+    <!-- The mark's ink, for the shortcuts' circles. The launcher icon's own ground is the pearl drawable. -->
+    <color name="ic_launcher_background">#FF232322</color>
 </resources>

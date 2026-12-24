@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The ring p (icon C): a lowercase p drawn from a pearl-grey rounded-square ring, with a white dot in its
-  counter. The background colour is the charcoal square.
+  The slip P: an ink P whose stem ends like a torn bank slip, with a white coin in its counter.
+  The background layer is the pearl square.
 
   The paths sit in a 128-unit box, the 1024 iOS icon divided by 8, as in `BrandMark.kt`. The group
-  maps that box onto the inner 72dp the launcher's mask can reach, so the 7-unit stroke lands as 3.9dp.
+  maps that box onto the inner 72dp the launcher's mask can reach.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -19,18 +19,11 @@
         android:translateY="18">
 
         <path
-            android:pathData="M 57,32 H 71 A 14,14 0 0 1 85,46 V 60 A 14,14 0 0 1 71,74 H 57 A 14,14 0 0 1 43,60 V 46 A 14,14 0 0 1 57,32 Z"
-            android:strokeColor="#DFDFDC"
-            android:strokeWidth="7" />
+            android:pathData="M 44,23 H 69 A 28.5,28.5 0 0 1 69,80 H 60 V 105 L 53.75,98 L 47.5,105 L 41.25,98 L 35,105 V 32 A 9,9 0 0 1 44,23 Z"
+            android:fillColor="#232322" />
 
         <path
-            android:pathData="M 43,46 V 96"
-            android:strokeColor="#DFDFDC"
-            android:strokeLineCap="round"
-            android:strokeWidth="7" />
-
-        <path
-            android:pathData="M 60.5,53 A 3.5,3.5 0 1 1 67.5,53 A 3.5,3.5 0 1 1 60.5,53 Z"
+            android:pathData="M 54.5,51.5 A 12.5,12.5 0 1 1 79.5,51.5 A 12.5,12.5 0 1 1 54.5,51.5 Z"
             android:fillColor="#FFFFFF" />
     </group>
 </vector>

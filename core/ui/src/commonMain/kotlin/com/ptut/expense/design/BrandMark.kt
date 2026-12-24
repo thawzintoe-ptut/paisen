@@ -1,14 +1,14 @@
 package com.ptut.expense.design
 
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * The app's own mark, the shape the launcher draws: a charcoal rounded square holding a lowercase p made
- * from a pearl-grey rounded-square ring, with a white dot in its counter (icon C, the ring p).
+ * The app's own mark, the shape the launcher draws: a white rounded square holding an ink P whose stem
+ * ends like a torn bank slip, with a white coin in its counter (the slip P). The launcher's square has a pearl
+ * sheen; here it is flat white, or its lower corner would fade into the page.
  *
  * Not a [PtutIcon]: this is artwork, not a glyph. It keeps its own colours, as a
  * launcher icon does, so it is drawn with `Image`, not tinted with `Icon`.
@@ -28,23 +28,16 @@ val PtutBrandMark: ImageVector = ImageVector.Builder(
             "M 38.4,0 H 89.6 A 38.4,38.4 0 0 1 128,38.4 V 89.6 A 38.4,38.4 0 0 1 89.6,128 H 38.4 " +
                 "A 38.4,38.4 0 0 1 0,89.6 V 38.4 A 38.4,38.4 0 0 1 38.4,0 Z",
         ),
-        fill = SolidColor(Sky.primary),
+        fill = SolidColor(Sky.raised),
     )
     addPath(
-        pathData = addPathNodes("M 57,32 H 71 A 14,14 0 0 1 85,46 V 60 A 14,14 0 0 1 71,74 H 57 A 14,14 0 0 1 43,60 V 46 A 14,14 0 0 1 57,32 Z"),
-        fill = null,
-        stroke = SolidColor(Sky.surface),
-        strokeLineWidth = 7f,
+        pathData = addPathNodes(
+            "M 44,23 H 69 A 28.5,28.5 0 0 1 69,80 H 60 V 105 L 53.75,98 L 47.5,105 L 41.25,98 L 35,105 V 32 A 9,9 0 0 1 44,23 Z",
+        ),
+        fill = SolidColor(Sky.onSurface),
     )
     addPath(
-        pathData = addPathNodes("M 43,46 V 96"),
-        fill = null,
-        stroke = SolidColor(Sky.surface),
-        strokeLineWidth = 7f,
-        strokeLineCap = StrokeCap.Round,
-    )
-    addPath(
-        pathData = addPathNodes("M 60.5,53 A 3.5,3.5 0 1 1 67.5,53 A 3.5,3.5 0 1 1 60.5,53 Z"),
-        fill = SolidColor(Sky.onPrimary),
+        pathData = addPathNodes("M 54.5,51.5 A 12.5,12.5 0 1 1 79.5,51.5 A 12.5,12.5 0 1 1 54.5,51.5 Z"),
+        fill = SolidColor(Sky.raised),
     )
 }.build()
