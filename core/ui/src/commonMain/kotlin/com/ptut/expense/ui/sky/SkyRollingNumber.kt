@@ -173,6 +173,9 @@ private class Glyphs(private val measure: (Char) -> TextLayoutResult) {
     val baseline: Int get() = of('0').firstBaseline.roundToInt()
 
     fun width(char: Char): Int = of(char).size.width
+
+    /** How far down [char] starts, so it stands on the digits' baseline: Burmese digits have a taller line than `,` and `.`. */
+    fun drop(char: Char): Float = of('0').firstBaseline - of(char).firstBaseline
 }
 
 /**
@@ -304,7 +307,7 @@ private class Reels(initial: String) {
                     drawText(glyphs.of(digit), topLeft = Offset(left(digit), lift - part * height))
                     if (part > 0f) drawText(glyphs.of(next), topLeft = Offset(left(next), lift + (1f - part) * height))
                 } else {
-                    drawText(glyphs.of(reel.char), topLeft = Offset(left(reel.char), lift))
+                    drawText(glyphs.of(reel.char), topLeft = Offset(left(reel.char), lift + glyphs.drop(reel.char)))
                 }
             }
             x += shown
