@@ -101,6 +101,12 @@ fun KeyboardAmountField(
         val width = with(density) { (measurer.measure(scaled.of(entry.display), whole).size.width + Spacing.s2.roundToPx()).toDp() }
         val raise = with(density) { (small.fontSize * type.raise).roundToPx() }
         val signWidth = measurer.measure(symbol, small).size.width
+        // A Burmese ၀ has a taller line than the empty field, so the field starts lower and the cursor stands beside it.
+        val drop = if (entry.typed.isEmpty()) {
+            with(density) { (measurer.measure(entry.display.inAppDigits(), whole).firstBaseline - measurer.measure("", whole).firstBaseline).coerceAtLeast(0f).toDp() }
+        } else {
+            Spacing.none
+        }
         Row {
             Text(
                 text = symbol,
@@ -132,6 +138,7 @@ fun KeyboardAmountField(
                     keyboardOptions = KeyboardOptions(keyboardType = if (entry.digits == 0) KeyboardType.Number else KeyboardType.Decimal),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     modifier = Modifier
+                        .padding(top = drop)
                         .width(width)
                         .focusRequester(focusRequester)
                         .onFocusChanged { focused = it.isFocused }
