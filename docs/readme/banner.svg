@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 418" width="1280" height="418" role="img" aria-labelledby="title desc">
   <title id="title">PaiSeN</title>
-  <desc id="desc">Android, iOS, on-device. Your bank slips become your spending record. No typing, no account, nothing uploaded. A K PLUS slip for 642.50 baht to Foodland is filed under Groceries by your rule.</desc>
+  <desc id="desc">Android, iOS, on-device. Your bank slips become your spending record. No typing, no account needed. A K PLUS slip for 642.50 baht to Foodland is filed under Groceries by your rule.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; }
     .eyebrow { font-size: 15px; font-weight: 700; letter-spacing: 2.6px; fill: #575753; }
@@ -19,7 +19,7 @@
   <text class="eyebrow" x="72" y="104">ANDROID · iOS · ON-DEVICE</text>
   <text class="name" x="68" y="196">PaiSeN</text>
   <text class="tagline" x="72" y="248">Your bank slips become your spending record.</text>
-  <text class="tagline" x="72" y="282">No typing, no account, nothing uploaded.</text>
+  <text class="tagline" x="72" y="282">No typing, no account needed.</text>
 
   <rect x="72" y="320" width="196" height="46" rx="23" fill="#414140"/>
   <text class="pill" x="170" y="348" text-anchor="middle" fill="#FFFFFF">READS K PLUS SLIPS</text>

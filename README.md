@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme/banner.svg" width="100%" alt="PaiSeN. Android, iOS, on-device. Your bank slips become your spending record. No typing, no account, nothing uploaded.">
+  <img src="docs/readme/banner.svg" width="100%" alt="PaiSeN. Android, iOS, on-device. Your bank slips become your spending record. No typing, no account needed.">
 </p>
 
 <p align="center">
@@ -59,7 +59,7 @@ those slips and turns them into a record of where your money went.
   <tr><td><b>Quick add</b></td><td>Type or say “coffee 60” in English, Thai or Burmese. On Android, a language your phone cannot recognise offline, like Burmese, is recognised online by Google.</td></tr>
   <tr><td><b>Shared groups (optional)</b></td><td>Split a bill or a trip. Join by link or QR, settle up with a PromptPay QR.</td></tr>
   <tr><td><b>Your file</b></td><td>Export the whole record and import it on a new phone.</td></tr>
-  <tr><td><b>English and မြန်မာ</b></td><td>Burmese digits, in light and dark. ไทย, with Buddhist Era years, is in test builds until a native reader signs it off.</td></tr>
+  <tr><td><b>English and မြန်မာ</b></td><td>Burmese digits. ไทย, with Buddhist Era years, is in test builds until a native reader signs it off.</td></tr>
 </table>
 
 ## Privacy
