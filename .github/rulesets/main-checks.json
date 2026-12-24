@@ -32,8 +32,7 @@
           { "context": "Source rules", "integration_id": 15368 },
           { "context": "Build (Android)", "integration_id": 15368 },
           { "context": "Link and build (iOS)", "integration_id": 15368 },
-          { "context": "Unit tests (Android)", "integration_id": 15368 },
-          { "context": "Unit tests (iOS)", "integration_id": 15368 }
+          { "context": "Unit tests (Android)", "integration_id": 15368 }
         ]
       }
     }

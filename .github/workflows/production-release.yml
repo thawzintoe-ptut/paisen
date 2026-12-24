@@ -56,8 +56,6 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/unit-tests.yml
-    with:
-      skip-ios: true
 
   ios-checks:
     needs: meta

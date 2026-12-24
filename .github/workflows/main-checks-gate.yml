@@ -2,7 +2,7 @@ name: Main checks gate
 
 # A release does not build what main's CI already checked on this commit: it waits for those checks
 # instead. A tag pushed right after its commit waits for that run. Without inputs it waits for the
-# two iOS checks, so an IPA ships only when main's CI passed them.
+# iOS build, so an IPA ships only when main's CI passed it.
 on:
   workflow_call:
     inputs:
@@ -15,7 +15,6 @@ on:
         type: string
         default: |
           Link and build (iOS)
-          Unit tests (iOS)
       fallback:
         description: 'True: when main never ran the checks, output passed=false instead of failing'
         type: boolean
@@ -51,8 +50,8 @@ jobs:
               -f check_name="$1" -f filter=latest \
               --jq 'if .total_count == 0 then "missing" else (.check_runs[0].conclusion // "running") end'
           }
-          # main's own push runs still going on this commit. A summary check such as 'Unit tests (iOS)'
-          # only appears once its shards finish. The release runs on the tag, so it is not counted.
+          # main's own push runs still going on this commit. A check that waits for another job
+          # only appears once that job finishes. The release runs on the tag, so it is not counted.
           main_busy() {
             gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs" -f head_sha="$GITHUB_SHA" -f branch=main -f event=push \
               --jq '[.workflow_runs[] | select(.status != "completed")] | length'
