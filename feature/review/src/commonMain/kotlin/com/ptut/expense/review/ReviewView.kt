@@ -1,7 +1,5 @@
 package com.ptut.expense.review
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -25,11 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.CrewArt
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
@@ -39,8 +36,11 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.raised
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.format
@@ -50,9 +50,11 @@ import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.ui.DisplayAmount
 import com.ptut.expense.ui.SlipPicture
 import com.ptut.expense.ui.play.PlayRunCard
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyEmptyState
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyStatusPill
 import com.ptut.expense.ui.sky.SkyStatusPillTone
 import com.ptut.expense.ui.sky.SkyTextAction
@@ -80,7 +82,8 @@ fun ReviewView(
     onFileKnown: () -> Unit = {},
 ) {
     val text = LocalCopy.current.slips
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    val list = rememberLazyListState()
+    Column(modifier = modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = text.reviewTitle, onBack = onBack)
         if (state.slips.isEmpty()) {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
@@ -112,7 +115,7 @@ fun ReviewView(
             return@Column
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+        LazyColumn(state = list, verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             item {
                 Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.sm, bottom = Spacing.xs)) {
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -131,14 +134,14 @@ fun ReviewView(
                     Text(
                         text = text.reviewNotCounted,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = Spacing.xxs),
                     )
                     // NFR-4, with the days the oldest has left (K11).
                     Text(
                         text = state.retentionNote,
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = Spacing.xs),
                     )
                     // Two or more: one slip is quicker checked on its own screen.
@@ -174,8 +177,7 @@ private fun QueuedSlipCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r24)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
             .padding(Spacing.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -199,22 +201,10 @@ private fun QueuedSlipCard(
                         }
                     }
                     (slip.amount as? DisplayAmount.Exact)?.let { exact ->
-                        Text(
-                            text = slip.foreignAmount ?: exact.amount.format(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(start = Spacing.xs),
-                        )
+                        SkyAmount(slip.foreignAmount ?: exact.amount.format(), modifier = Modifier.padding(start = Spacing.xs))
                     }
                 }
-                Text(
-                    text = slip.merchant,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = Spacing.xs),
-                )
+                SkyName(slip.merchant, maxLines = 2, modifier = Modifier.padding(top = Spacing.xs))
                 Text(
                     text = slip.reason.line(text),
                     style = MaterialTheme.typography.bodyMedium,
@@ -241,15 +231,14 @@ private fun QueuedSlipCard(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Outlined: one per slip, so an ink button repeated down the list would be every slip shouting at once.
-            SkyButton(label = text.checkSlip, onClick = onOpen, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            // White: one per slip, so an ink button repeated down the list would be every slip shouting at once.
+            SkyButton(label = text.checkSlip, onClick = onOpen, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(SkySizes.button)
                     .semantics { contentDescription = text.discardSlip }
-                    .tappable(CircleShape, Role.Button, onClick = onDiscard)
-                    .border(SkySizes.buttonBorder, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    .tappable(CircleShape, Role.Button, ground = Modifier.raised(), onClick = onDiscard),
             ) {
                 Icon(
                     imageVector = PtutIcon.Delete.image,

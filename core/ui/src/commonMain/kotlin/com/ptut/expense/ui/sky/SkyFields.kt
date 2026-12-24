@@ -226,8 +226,8 @@ fun SkyDashedAddRow(
             modifier = Modifier.size(SkySizes.addGlyph),
         )
         Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = SkyLabelTracking),
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
             color = ink,
             maxLines = 1,
             modifier = Modifier.clearAndSetSemantics {},

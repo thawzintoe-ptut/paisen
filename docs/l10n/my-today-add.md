@@ -122,3 +122,19 @@ Burmese for Today, the Add sheet and the day receipt that the Sky MY design does
 | Today by category: {parts}. Open Reports. | ဒီနေ့ အမျိုးအစားအလိုက်: {parts}။ အစီရင်ခံစာ ဖွင့်မယ်။ | `HomeCopy` byCategory (spoken only) |
 
 Gone from `HomeCopy`: the Week and Month tabs and their "Spent this week / month", "this week / month" and "A quiet week / month so far." lines, and the "Compared" card title. Reports owns the week and the month now.
+
+## New look (24 Dec), not reviewed yet
+
+| English | Burmese | Where |
+|---|---|---|
+| Imported {since} ago | လွန်ခဲ့တဲ့ {since}က ထည့်ပြီး | `HomeCopy` importedAgo |
+| Slips to check | စစ်ဖို့ စလစ် | `HomeCopy` slipsTile |
+| (after "▼ ฿80") less than a usual {weekday} | ပုံမှန်{weekday}ထက် နည်းတယ် | `PhrasesCopy` lessThanUsualDay |
+| (after "▲ ฿80") more than a usual {weekday} | ပုံမှန်{weekday}ထက် များတယ် | `PhrasesCopy` moreThanUsualDay |
+| {amount} less / {amount} more | {amount} နည်းတယ် / {amount} များတယ် | `PhrasesCopy` less, more |
+| {amount} less than the same days last week | ပြီးခဲ့တဲ့အပတ် ဒီရက်တွေထက် {amount} နည်းတယ် | `PhrasesCopy` lessThanLastWeek (spoken only) |
+| {amount} more than the same days last week | ပြီးခဲ့တဲ့အပတ် ဒီရက်တွေထက် {amount} များတယ် | `PhrasesCopy` moreThanLastWeek (spoken only) |
+| Reports | အစီရင်ခံစာ | `ReportsCopy` title |
+| less / more | နည်းတယ် / များတယ် | `ReportsCopy` less, more |
+| Paid | ပေးခဲ့ | `SharedPaymentCopy` paid |
+| View all | အားလုံး | `CommonCopy` viewAll |

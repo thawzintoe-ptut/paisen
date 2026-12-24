@@ -25,6 +25,8 @@ data class SharedHomeCopy(
     val oweLine: (String) -> String = { amount -> "you owe $amount" },
     /** The one payment to make next: "Pay Mali ฿250", then why it is the one. */
     val pay: (String, String) -> String = { name, amount -> "Pay $name $amount" },
+    /** The word on that card's button. */
+    val payAction: String = "Pay",
     val onlyPayment: String = "The only payment you owe",
     val andMore: (Int) -> String = { n -> "and $n more" },
     val emptyTitle: String = "Nothing shared yet.",
@@ -64,6 +66,7 @@ val BurmeseSharedHome = SharedHomeCopy(
     owedLine = { amount -> "သင်က ရမယ် $amount" },
     oweLine = { amount -> "မင်းက ပေးရမယ် $amount" },
     pay = { name, amount -> "$name ကို $amount ပေးမယ်" },
+    payAction = "ပေးမယ်",
     onlyPayment = "မင်းက ပေးရမယ့် တစ်ခုတည်း",
     andMore = { n -> "နောက်ထပ် ${n.inMyanmarDigits()} ခု" },
     emptyTitle = "မျှသုံးတာ မရှိသေးဘူး။",
@@ -171,6 +174,7 @@ val ThaiSharedHome = SharedHomeCopy(
     owedLine = { amount -> "คุณจะได้รับ $amount" },
     oweLine = { amount -> "คุณต้องจ่าย $amount" },
     pay = { name, amount -> "จ่าย $name $amount" },
+    payAction = "จ่าย",
     onlyPayment = "รายการเดียวที่คุณต้องจ่าย",
     andMore = { n -> "และอีก $n รายการ" },
     emptyTitle = "ยังไม่มีอะไรที่แชร์",

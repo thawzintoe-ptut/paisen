@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,7 +24,7 @@ class BarAutoHideTest {
     fun theTabsStayOnAStillScreenLeaveOnAScrollDownAndReturnOnAScrollUp() = runComposeUiTest {
         setContent {
             PtutTheme {
-                PtutShell(slot = BarDestination.Today, statusBarTint = Color.Unspecified, onSelect = {}, onAdd = {}, toast = {}) {
+                PtutShell(slot = BarDestination.Today, onSelect = {}, onAdd = {}, toast = {}) {
                     LazyColumn(Modifier.fillMaxSize().testTag("list")) {
                         items(ROWS) { Box(Modifier.fillMaxWidth().height(80.dp)) }
                     }

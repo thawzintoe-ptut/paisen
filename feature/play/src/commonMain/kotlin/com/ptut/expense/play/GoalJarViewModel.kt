@@ -33,6 +33,7 @@ import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.inWesternDigits
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
@@ -216,7 +217,7 @@ class GoalJarViewModel(
 
     fun setName(text: String) = form.update { it.copy(name = text) }
 
-    fun setTarget(text: String) = form.update { it.copy(target = text.filter { c -> c.isDigit() || c == '.' }) }
+    fun setTarget(text: String) = form.update { it.copy(target = text.inWesternDigits().filter { c -> c.isDigit() || c == '.' }) }
 
     /** Fill from: the saving category whose rows fill the jar. */
     fun fillFrom(categoryId: String) = form.update { it.copy(categoryId = categoryId) }

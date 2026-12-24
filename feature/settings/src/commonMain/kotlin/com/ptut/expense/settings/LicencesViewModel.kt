@@ -58,6 +58,7 @@ class LicencesViewModel(
     private fun licences(gemma: Boolean) = AppText.copy.settings.let { text ->
         listOfNotNull(
             LicenceUiModel("Geist", "SIL Open Font License 1.1", text.coversTypeface, "files/geist_ofl.txt"),
+            LicenceUiModel("Fraunces", "SIL Open Font License 1.1", text.coversFigures, "files/fraunces_ofl.txt"),
             LicenceUiModel("Geist Mono", "SIL Open Font License 1.1", text.coversFigures, "files/geist_mono_ofl.txt"),
             LicenceUiModel("myanmar-tools", "Apache License 2.0", text.coversZawgyi, "files/myanmar_tools_apache.txt"),
             LicenceUiModel(

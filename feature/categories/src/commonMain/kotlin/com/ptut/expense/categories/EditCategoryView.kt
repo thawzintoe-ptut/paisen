@@ -1,6 +1,7 @@
 package com.ptut.expense.categories
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -57,13 +59,16 @@ import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.targetCopy
+import com.ptut.expense.ui.AppDigits
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -122,7 +127,8 @@ fun EditCategoryView(
 
     AskBeforeLeaving(changed = changed) { discarding = true }
 
-    LazyColumn(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
+    val list = rememberLazyListState()
+    LazyColumn(state = list, modifier = modifier.fillMaxSize().skyGround().imePadding()) {
         item {
             // A close, not an arrow: this is a form, and leaving without saving is no step back.
             SkyTopBar(
@@ -244,7 +250,7 @@ fun EditCategoryView(
                 SkyButton(
                     label = text.deleteCategory,
                     onClick = { asking = true },
-                    kind = SkyButtonKind.DangerOutline,
+                    kind = SkyButtonKind.DangerSecond,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(top = Spacing.lg),
                 )
             }
@@ -326,6 +332,7 @@ private fun NameField(stored: String, onRename: (String) -> Unit) {
             },
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineMedium.copy(
+                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = FontWeight.Light,
                 textAlign = TextAlign.Center,
@@ -363,7 +370,7 @@ private fun IconTileChoice(icon: PtutIcon, label: String, chosen: Boolean, onCli
             .aspectRatio(1f)
             .heightIn(min = Sizes.minTouchTarget)
             .clip(PtutRadii.r14)
-            .background(if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+            .background(if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.ptut.raised)
             .semantics {
                 contentDescription = label
                 selected = chosen
@@ -382,7 +389,6 @@ private fun IconTileChoice(icon: PtutIcon, label: String, chosen: Boolean, onCli
 /** The colour, a row of its own: the circle above cannot carry two edit affordances (K18). */
 @Composable
 private fun ColourRow(selected: String, onOpen: () -> Unit) {
-    val tint = categoryTint(selected)
     val text = LocalCopy.current.categories
     val named = CategoryTint.named(selected)
     Column {
@@ -397,12 +403,20 @@ private fun ColourRow(selected: String, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text.colour, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Box(Modifier.size(Spacing.md).clip(CircleShape).background(tint.fill))
+            ColourDot(selected)
             Text(text.colourNames[named.storedName] ?: named.spoken, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.settingsTrailing))
         }
         SkyHairline()
     }
+}
+
+/** The colour as a dot beside its name. The white default needs an edge to be seen. */
+@Composable
+private fun ColourDot(selected: String) {
+    val fill = categoryTint(selected).fill
+    val edge = if (CategoryTint.named(selected) == CategoryTint.Default) MaterialTheme.ptut.controlEdge else fill
+    Box(Modifier.size(Spacing.md).clip(CircleShape).background(fill).border(SkySizes.hairline, edge, CircleShape))
 }
 
 @Composable
@@ -515,6 +529,7 @@ private fun TargetField(typed: String, hint: String, note: String?, onType: (Str
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                visualTransformation = AppDigits,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 modifier = Modifier.weight(1f).semantics { contentDescription = words.fieldLabel },
             )
@@ -566,14 +581,14 @@ private fun ChoiceSheet(
         SkyButton(
             label = keepLabel,
             onClick = { sheet.close(onDismiss) },
-            kind = SkyButtonKind.Outline,
+            kind = SkyButtonKind.Second,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
         )
     }
 }
 
 /**
- * Seven swatches and no wheel. Neither alert red nor sky is here — see [CategoryTint] — and a
+ * Seven swatches and no wheel. Neither red nor bright green is here — see [CategoryTint] — and a
  * wheel would put both back within two drags.
  */
 @Composable
@@ -613,6 +628,7 @@ private fun ColourChoice(
             .size(Sizes.touchTarget)
             .tappable(CircleShape, Role.Button, onClick = onClick)
             .background(colors.fill, CircleShape)
+            .border(SkySizes.hairline, if (tint == CategoryTint.Default) MaterialTheme.ptut.controlEdge else colors.fill, CircleShape)
             .semantics {
                 contentDescription = spoken
                 selected = chosen

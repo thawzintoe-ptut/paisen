@@ -1,6 +1,5 @@
 package com.ptut.expense.play
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,15 +16,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import com.ptut.expense.design.PlaySizes
-import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
@@ -42,7 +40,7 @@ fun ChallengeView(uiState: ChallengeUiState?, onPick: (String, ChallengeLevel) -
     SkyListScreen(title = uiState?.title.orEmpty(), onBack = onBack, modifier = modifier) {
         uiState ?: return@SkyListScreen
         uiState.current?.let { current -> item { CurrentChallenge(current) } }
-        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md)) } }
+        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md), first = true) } }
         if (uiState.groups.isNotEmpty()) item { SkyGroupTitle(uiState.pick, Modifier.padding(top = Spacing.xs)) }
         uiState.groups.forEach { group ->
             item(key = group.name) {
@@ -56,10 +54,10 @@ fun ChallengeView(uiState: ChallengeUiState?, onPick: (String, ChallengeLevel) -
         item {
             // "If you make it": the stamp still to earn, so the reward is seen before the pick.
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).padding(top = Spacing.xs).clip(PtutRadii.r20).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(Spacing.sm),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).padding(top = Spacing.xs).glassCard().padding(Spacing.sm),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Text(uiState.ifMade.uppercase(), style = MaterialTheme.ptutType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(uiState.ifMade, style = MaterialTheme.ptutType.eyebrow, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalAlignment = Alignment.CenterVertically) {
                     PlayStamp(face = uiState.stampFace, caption = uiState.stampCaption, tone = StampTone.Empty, contentDescription = uiState.note)
                     Text(uiState.note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -72,7 +70,7 @@ fun ChallengeView(uiState: ChallengeUiState?, onPick: (String, ChallengeLevel) -
 @Composable
 private fun CurrentChallenge(current: CurrentChallengeUiModel) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).clip(PtutRadii.r20).background(MaterialTheme.colorScheme.tertiaryContainer).padding(Spacing.sm),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Text(current.line, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -82,7 +80,7 @@ private fun CurrentChallenge(current: CurrentChallengeUiModel) {
     }
 }
 
-/** `.pl-option`: a checked option wears an ink ring; nothing is ever ruby here. */
+/** `.pl-option`: a checked option wears an ink ring; nothing here is ever a warning. */
 @Composable
 private fun ChallengeOption(option: ChallengeOptionUiModel, onPick: (String, ChallengeLevel) -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -92,10 +90,9 @@ private fun ChallengeOption(option: ChallengeOptionUiModel, onPick: (String, Cha
             .padding(horizontal = Spacing.sm)
             .heightIn(min = PlaySizes.option)
             .semantics { selected = option.picked }
-            .tappable(PtutRadii.r18, Role.RadioButton) { onPick(option.categoryId, option.level) }
-            .clip(PtutRadii.r18)
-            .background(scheme.tertiaryContainer)
-            .then(if (option.picked) Modifier.border(PlaySizes.dayRing, scheme.primary, PtutRadii.r18) else Modifier)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.RadioButton) { onPick(option.categoryId, option.level) }
+            .then(if (option.picked) Modifier.border(PlaySizes.dayRing, scheme.primary, PtutRadii.card) else Modifier)
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),

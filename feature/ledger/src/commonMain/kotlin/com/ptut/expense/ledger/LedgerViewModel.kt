@@ -247,7 +247,7 @@ class LedgerViewModel(
         merchant = displayName(categories, subCategories),
         meta = metaLine(categories, subCategories = subCategories),
         parts = metaParts(categories, subCategories = subCategories),
-        // No sign and no empty satang: the row draws spending in ruby and income in green.
+        // No sign and no empty satang: the row draws spending in ink and income in green.
         amount = amount.formatCompact(),
         icon = iconName(categories),
         color = colorName(categories),

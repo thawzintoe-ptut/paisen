@@ -3,7 +3,6 @@ package com.ptut.expense.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,40 +17,41 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.ptut.expense.design.PlaySizes
+import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
+import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.ui.play.PlayMeter
 
-/** #87, Main's ink Play card: the whole card opens today's question. */
+/** #87: the whole card opens today's question. Frosted, so the one charcoal card stays the next step. */
 @Composable
 internal fun PlayQuestionCard(card: PlayQuestionCardUiModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .tappable(PtutRadii.r20, Role.Button, onClick = onOpen)
-            .clip(PtutRadii.r20)
-            .background(scheme.primary)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onOpen)
             .padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.s14),
     ) {
-        Text(card.eyebrow.uppercase(), style = MaterialTheme.ptutType.eyebrow, color = scheme.onPrimary.copy(alpha = EYEBROW_ALPHA))
-        Text(card.title, style = MaterialTheme.typography.titleLarge, color = scheme.onPrimary)
+        Text(card.eyebrow, style = MaterialTheme.ptutType.eyebrow, color = scheme.onSurfaceVariant)
+        Text(card.title, style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
         Text(
-            text = card.action.uppercase(),
+            text = card.action,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.ptut.accentOn,
-            modifier = Modifier.clip(CircleShape).background(MaterialTheme.ptut.accent).padding(horizontal = Spacing.md, vertical = Spacing.s10),
+            color = scheme.onPrimary,
+            modifier = Modifier.background(scheme.primary, CircleShape).padding(horizontal = Spacing.md, vertical = Spacing.s10),
         )
     }
 }
@@ -59,26 +59,21 @@ internal fun PlayQuestionCard(card: PlayQuestionCardUiModel, onOpen: () -> Unit,
 /** #89: PaiSeN's one line, its disc and its number; the tap opens the rows behind it (FR-89.2). */
 @Composable
 internal fun CoachRow(coach: CoachLineUiModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val scheme = MaterialTheme.colorScheme
-    // Plain text with the ink disc, not a card: the tap still opens the rows behind it.
+    val ink = MaterialTheme.colorScheme.onSurface
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .tappable(PtutRadii.r12, Role.Button, onClick = onOpen)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onOpen)
             .clearAndSetSemantics { contentDescription = coach.label }
-            .padding(horizontal = Spacing.xs, vertical = Spacing.xs),
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s14),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s10),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(PlaySizes.aiDisc).clip(CircleShape).background(scheme.primary)) {
-            Text(coach.disc, style = MaterialTheme.typography.labelMedium, color = scheme.onPrimary)
-        }
-        Text(coach.text, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurface, modifier = Modifier.weight(1f))
+        Icon(PtutIcon.AutoAwesome.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+        Text(coach.text, style = MaterialTheme.ptutType.meta, color = ink, modifier = Modifier.weight(1f))
     }
 }
-
-/** The eyebrow on the ink card reads at four fifths, as the artboard sets it. */
-private const val EYEBROW_ALPHA = 0.8f
 
 /** #91: the week's challenge with its meter; the tap opens p05. */
 @Composable
@@ -86,9 +81,8 @@ internal fun ChallengeRow(row: ChallengeRowUiModel, onOpen: () -> Unit, modifier
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .tappable(PtutRadii.r20, Role.Button, onClick = onOpen)
-            .clip(PtutRadii.r20)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onOpen)
             .padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
@@ -111,9 +105,8 @@ internal fun PlayShelf(items: List<ShelfItemUiModel>, onOpen: (ShelfItemUiModel)
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s6),
                 modifier = Modifier
                     .heightIn(min = PlaySizes.step)
+                    .background(MaterialTheme.ptut.raised, CircleShape)
                     .tappable(CircleShape, Role.Button) { onOpen(item) }
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
                     .padding(horizontal = Spacing.s12),
             ) {
                 Icon(ptutIcon(item.icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Sizes.statusGlyph))

@@ -2,7 +2,7 @@ package com.ptut.expense.domain
 
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
-import com.ptut.expense.locale.inMyanmarDigits
+import com.ptut.expense.locale.inAppDigits
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
@@ -25,8 +25,11 @@ fun LocalDate.dayAndMonth(): String = "${day.inCalendarDigits()} ${month.short()
 /** Without the month, for both ends of a range that stays inside one. */
 fun LocalDate.weekdayAndDay(): String = "${dayOfWeek.short()} ${day.inCalendarDigits()}"
 
+/** "Wed": the weekday alone, for a week's bars. */
+fun LocalDate.weekdayShort(): String = dayOfWeek.short()
+
 /** A day in the app's language: ၁၆ in Burmese, the way its counts are written. */
-fun Int.inCalendarDigits(): String = if (AppText.language.value == Language.Burmese) inMyanmarDigits() else toString()
+fun Int.inCalendarDigits(): String = toString().inAppDigits()
 
 /** The year as the reader counts it: Buddhist Era in Thai (2569 for 2026), as Thai banks print it. */
 fun LocalDate.yearLabel(): String =

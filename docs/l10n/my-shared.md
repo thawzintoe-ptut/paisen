@@ -37,6 +37,7 @@ These Burmese strings for the Shared tab, groups, splits, payments, people, join
 | You're owed {amount} | သင်က ရမယ် {amount} | `SharedHomeCopy` owedLine |
 | you owe {amount} | မင်းက ပေးရမယ် {amount} | `SharedHomeCopy` oweLine |
 | Pay {name} {amount} | {name} ကို {amount} ပေးမယ် | `SharedHomeCopy` pay |
+| Pay | ပေးမယ် | `SharedHomeCopy` payAction |
 | The only payment you owe | မင်းက ပေးရမယ့် တစ်ခုတည်း | `SharedHomeCopy` onlyPayment |
 | and {n} more | နောက်ထပ် {n} ခု | `SharedHomeCopy` andMore |
 | I have an invite code | ဖိတ်ကုဒ် ရှိတယ် | `SharedHomeCopy.kt:51` |

@@ -13,3 +13,6 @@ internal fun moneySize(designSize: Float, platformSize: Float): Float =
     platformSize.coerceIn(designSize, designSize * MONEY_GROWTH_CAP)
 
 private const val MONEY_GROWTH_CAP = 1.3f
+
+/** FR-9: how much smaller an amount [natural] wide is drawn to fit [available]. It never grows. */
+internal fun fitScale(natural: Float, available: Float): Float = if (natural > available) available / natural else 1f

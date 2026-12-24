@@ -70,6 +70,7 @@ Choices to check in this area:
 | You're owed {amount} | คุณจะได้รับ {amount} | SharedHomeCopy.kt `owedLine` |
 | you owe {amount} | คุณต้องจ่าย {amount} | SharedHomeCopy.kt `oweLine` |
 | Pay {name} {amount} | จ่าย {name} {amount} | SharedHomeCopy.kt `pay` |
+| Pay | จ่าย | SharedHomeCopy.kt `payAction` |
 | The only payment you owe | รายการเดียวที่คุณต้องจ่าย | SharedHomeCopy.kt `onlyPayment` |
 | and {n} more | และอีก {n} รายการ | SharedHomeCopy.kt `andMore` |
 | Nothing shared yet. | ยังไม่มีอะไรที่แชร์ | SharedHomeCopy.kt `emptyTitle` |

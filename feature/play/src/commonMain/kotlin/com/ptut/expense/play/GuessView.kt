@@ -33,18 +33,20 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.ui.play.PlayStamp
 import com.ptut.expense.ui.play.StampTone
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyButton
-import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyListScreen
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyRollingNumber
 import com.ptut.expense.ui.sky.SkyTextAction
 
-/** #86, p01 then p02: the guess on the sky hero, then the reveal that rolls from it. */
+/** #86, p01 then p02: the guess on the sky, then the reveal that rolls from it. */
 @Composable
 fun GuessView(
     uiState: GuessUiState,
@@ -67,7 +69,7 @@ fun GuessView(
             GuessUiState.Loading -> Unit
 
             is GuessUiState.Missing -> {
-                item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md)) }
+                item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md), first = true) }
                 if (uiState.from.isNotEmpty()) {
                     item {
                         SkyButton(
@@ -115,10 +117,10 @@ fun GuessView(
 @Composable
 private fun Guessing(state: GuessUiState.Guessing, onNudge: (Int) -> Unit, onSet: (Int) -> Unit) {
     val colors = MaterialTheme.ptut
-    // p01: the sky hero runs edge to edge; the slider and the record sit under it.
+    // p01: the figure stands on the sky; the slider and the record sit under it.
     Column(Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(colors.heroBg).padding(horizontal = Spacing.md, vertical = Spacing.md),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
             Text(state.title, style = MaterialTheme.typography.headlineSmall, color = colors.heroOn)
@@ -128,7 +130,7 @@ private fun Guessing(state: GuessUiState.Guessing, onNudge: (Int) -> Unit, onSet
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Step(PtutIcon.TrendingFlat, state.less) { onNudge(-1) }
+                Step(PtutIcon.Remove, state.less) { onNudge(-1) }
                 Odometer(state.symbol, state.digits, state.spoken, startFrom = null, Modifier.weight(1f, fill = false))
                 Step(PtutIcon.Add, state.more) { onNudge(1) }
             }
@@ -194,7 +196,7 @@ private fun Step(icon: PtutIcon, label: String, onClick: () -> Unit) {
             .tappable(CircleShape, Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = label }
             .clip(CircleShape)
-            .background(MaterialTheme.ptut.heroInner),
+            .background(MaterialTheme.ptut.raised),
     ) {
         Icon(icon.image, contentDescription = null, tint = MaterialTheme.ptut.heroOn, modifier = Modifier.size(Sizes.settingsGlyph))
     }
@@ -215,10 +217,10 @@ private fun Revealed(state: GuessUiState.Revealed) {
     val colors = MaterialTheme.ptut
     Column(Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.fillMaxWidth().background(colors.heroBg).padding(horizontal = Spacing.md, vertical = Spacing.md),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            Text(state.title, style = MaterialTheme.typography.titleMedium, color = colors.heroOn)
+            Text(state.title, style = MaterialTheme.ptutType.sectionTitle, color = colors.heroOn)
             Text(state.week, style = MaterialTheme.typography.bodySmall, color = colors.heroOn)
             Odometer(state.symbol, state.digits, "${state.symbol}${state.digits}", startFrom = state.startFrom)
             Column(Modifier.fillMaxWidth().clip(PtutRadii.r16).background(colors.heroInner)) {
@@ -260,7 +262,7 @@ private fun VersusRow(row: GuessRowUiModel, closerLabel: String, lead: @Composab
         lead()
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s6)) {
-                Text(row.who, style = MaterialTheme.typography.titleSmall, color = colors.heroOn)
+                SkyName(row.who, color = colors.heroOn)
                 if (row.closer) {
                     Text(
                         text = closerLabel,
@@ -272,14 +274,14 @@ private fun VersusRow(row: GuessRowUiModel, closerLabel: String, lead: @Composab
             }
             Text(row.off, style = MaterialTheme.typography.bodySmall, color = colors.heroOn)
         }
-        Text(row.amount, style = MaterialTheme.typography.titleMedium, color = colors.heroOn)
+        SkyAmount(row.amount, color = colors.heroOn)
     }
 }
 
 @Composable
 private fun How(state: GuessUiState.Revealed, modifier: Modifier = Modifier) {
     Column(
-        modifier = modifier.fillMaxWidth().clip(PtutRadii.r20).background(MaterialTheme.colorScheme.tertiaryContainer).padding(Spacing.sm),
+        modifier = modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {
         Text(state.how, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)

@@ -38,11 +38,14 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.platform.share.encodePngOffMain
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
@@ -69,13 +72,14 @@ fun WhoPaysWhomView(
     val text = LocalCopy.current.shared
     // The payer whose card is open. Read from the state each time, so a saved ID turns the ID sheet into the card.
     var askingFrom by rememberSaveable { mutableStateOf<String?>(null) }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = text.whoPaysWhom, onBack = onBack)
         val state = uiState as? WhoPaysWhomUiState.Loaded ?: return@Column GroupGone(status = text.detail.goneStatus)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
             WhoPaysWhomContent(state, onSimplify = onSimplify, onSettle = onSettle, onSettleMine = onSettleMine) { card ->
                 if (offerPayMe && card.toIsMe) {
-                    SkyButton(text.settle.askToPay(card.fromName), onClick = { askingFrom = card.fromId }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth())
+                    SkyButton(text.settle.askToPay(card.fromName), onClick = { askingFrom = card.fromId }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth())
                 }
             }
         }
@@ -109,8 +113,8 @@ internal fun WhoPaysWhomContent(
 ) {
     val text = LocalCopy.current.shared
     Column(modifier) {
-        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).padding(horizontal = Spacing.md).padding(bottom = Spacing.md)) {
-            Text(text.settle.toSettle(state.groupName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md)) {
+            Text(text.settle.toSettle(state.groupName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 state.headline,
                 style = MaterialTheme.ptutType.pageTitle,
@@ -141,8 +145,7 @@ internal fun WhoPaysWhomContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(PtutRadii.r22)
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
+                    .glassCard()
                     .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -157,7 +160,7 @@ internal fun WhoPaysWhomContent(
 @Composable
 private fun SettlePlan(plan: SettlePlanUiModel, onSettleMine: (from: String, to: String, amount: String) -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().clip(PtutRadii.r20).background(MaterialTheme.colorScheme.tertiaryContainer).padding(Spacing.sm),
+        modifier = Modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -183,9 +186,8 @@ private fun PaymentCard(card: PaymentCardUiModel, onClick: () -> Unit, badge: St
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r22)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .tappable(PtutRadii.r22, Role.Button, onClick = onClick)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = SkySizes.transactionRow)
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
@@ -199,9 +201,8 @@ private fun PaymentCard(card: PaymentCardUiModel, onClick: () -> Unit, badge: St
         // Burmese sentences run long ("hgyugtyu က sheilarzune ကို ပေးမယ်"): two lines, never cut.
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.End) {
             Text(card.sentence, style = MaterialTheme.typography.bodySmall, color = card.tone.ink(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
-            // Never split across lines: a wrapped number reads as two amounts.
-            Text(card.amount, style = MaterialTheme.typography.titleMedium, color = card.tone.ink(), maxLines = 1, softWrap = false)
-            // #93: ruby, because it is money going out (R3).
+            SkyAmount(card.amount, color = card.tone.ink())
+            // #93: ink, because it is money going out (R3).
             badge?.let {
                 Text(
                     text = it,

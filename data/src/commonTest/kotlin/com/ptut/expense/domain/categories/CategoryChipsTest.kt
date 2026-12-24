@@ -12,42 +12,42 @@ class CategoryChipsTest {
     private val usage = mapOf("transport" to 9, "bills" to 4, "food" to 2)
 
     @Test
-    fun `the chosen category leads and the two most used follow`() {
+    fun `the chosen category leads and the three most used follow`() {
         val chips = spending.chips(first = spending.byId("shopping"), usage = usage)
 
-        assertEquals(listOf("shopping", "transport", "bills"), chips.shown.map { it.id })
-        assertEquals(3, chips.moreCount)
+        assertEquals(listOf("shopping", "transport", "bills", "food"), chips.shown.map { it.id })
+        assertEquals(2, chips.moreCount)
     }
 
     @Test
-    fun `with nothing chosen the three most used lead`() {
+    fun `with nothing chosen the most used lead`() {
         val chips = spending.chips(first = null, usage = usage)
 
-        assertEquals(listOf("transport", "bills", "food"), chips.shown.map { it.id })
+        assertEquals(listOf("transport", "bills", "food", "groceries"), chips.shown.map { it.id })
     }
 
     @Test
     fun `a chosen category that is also most used is not shown twice`() {
         val chips = spending.chips(first = spending.byId("transport"), usage = usage)
 
-        assertEquals(listOf("transport", "bills", "food"), chips.shown.map { it.id })
-        assertEquals(3, chips.moreCount)
+        assertEquals(listOf("transport", "bills", "food", "groceries"), chips.shown.map { it.id })
+        assertEquals(2, chips.moreCount)
     }
 
     @Test
     fun `ties keep the reader's own order`() {
         val chips = spending.chips(first = null, usage = emptyMap())
 
-        assertEquals(listOf("food", "groceries", "transport"), chips.shown.map { it.id })
+        assertEquals(listOf("food", "groceries", "transport", "bills"), chips.shown.map { it.id })
     }
 
     @Test
-    fun `three or fewer categories are drawn whole with no More`() {
-        val three = spending.take(3)
+    fun `four or fewer categories are drawn whole with no More`() {
+        val four = spending.take(4)
 
-        val chips = three.chips(first = three.last(), usage = usage)
+        val chips = four.chips(first = four.last(), usage = usage)
 
-        assertEquals(three, chips.shown)
+        assertEquals(four, chips.shown)
         assertFalse(chips.hasMore)
     }
 
@@ -55,27 +55,27 @@ class CategoryChipsTest {
     fun `a chosen category not on offer is ignored`() {
         val chips = spending.chips(first = Category.earning.single(), usage = usage)
 
-        assertEquals(listOf("transport", "bills", "food"), chips.shown.map { it.id })
+        assertEquals(listOf("transport", "bills", "food", "groceries"), chips.shown.map { it.id })
     }
 
     @Test
     fun `tapping a shown chip keeps the chip order`() {
-        val shown = listOf("transport", "bills", "food")
+        val shown = listOf("transport", "bills", "food", "groceries")
         val chips = spending.chips(first = spending.byId("food"), usage = usage)
 
         val steady = chips.keepingOrder(shown, spending, selectedId = "food")
 
         assertEquals(shown, steady.shown.map { it.id })
-        assertEquals(3, steady.moreCount)
+        assertEquals(2, steady.moreCount)
     }
 
     @Test
     fun `a More pick not shown takes the last chip place`() {
         val chips = spending.chips(first = spending.byId("shopping"), usage = usage)
 
-        val steady = chips.keepingOrder(listOf("transport", "bills", "food"), spending, selectedId = "shopping")
+        val steady = chips.keepingOrder(listOf("transport", "bills", "food", "groceries"), spending, selectedId = "shopping")
 
-        assertEquals(listOf("transport", "bills", "shopping"), steady.shown.map { it.id })
+        assertEquals(listOf("transport", "bills", "food", "shopping"), steady.shown.map { it.id })
     }
 
     @Test

@@ -15,16 +15,18 @@ import androidx.compose.ui.graphics.Color
  * - [warn] is delete and the stale-import notice, never a general accent. It fills; [warnInk]
  *   is the same warning as a foreground, dark enough to be read on its own tint.
  * - [ok] is income and success.
- * - [accent] is sky: the chart field and the soft tiles. It is also `primaryContainer`, so most
- *   callers get it from the colour scheme.
- * - [signature] is ruby: spending, a Net below zero, what you owe, slips waiting, Add, the chosen
- *   period's line and the brand mark's dot. It fills; [signatureInk] carries it as text. Never a warning.
- * - [infoBg] is something to know before acting, never a warning. It is pale sky, because red
- *   means delete and stale data only.
+ * - [accent] marks progress and play, always beside its number in text. It is also `primaryContainer`.
+ * - [signature] is ink: Add's plus and the chosen period's line. [signatureInk] carries it as text.
+ * - [cents] is the decimals of an amount of 24sp or more, and never anything smaller.
+ * - [onWait], [onWaitQuiet] and [waitInner] are what stands on the charcoal card that waits.
+ * - [raised] is white, for what sits on a card: second and round buttons, badges, Add.
+ * - [controlEdge] outlines a control that is off.
+ * - [infoBg] is something to know before acting, never a warning.
  * - [live] is the importer running, apart from [ok].
  */
 @Immutable
 data class PtutColors(
+    val cents: Color,
     val accent: Color,
     val accentOn: Color,
     val signature: Color,
@@ -39,6 +41,8 @@ data class PtutColors(
     val barTrack: Color,
     val stripe: Color,
     val slipCap: Color,
+    val chartRest: Color,
+    val meterRest: Color,
     val warn: Color,
     val warnInk: Color,
     val warnOn: Color,
@@ -51,9 +55,20 @@ data class PtutColors(
     val infoBg: Color,
     val infoInk: Color,
     val categoryTints: CategoryTints,
+    val raised: Color,
+    val controlEdge: Color,
+    val cardTop: Color,
+    val cardBottom: Color,
+    val cardRim: Color,
+    val waitTop: Color,
+    val waitBottom: Color,
+    val onWait: Color,
+    val onWaitQuiet: Color,
+    val waitInner: Color,
 )
 
 fun ptutColorsOf(palette: Palette): PtutColors = PtutColors(
+    cents = palette.cents,
     accent = palette.accent,
     accentOn = palette.accentOn,
     signature = palette.signature,
@@ -68,6 +83,8 @@ fun ptutColorsOf(palette: Palette): PtutColors = PtutColors(
     barTrack = palette.barTrack,
     stripe = palette.stripe,
     slipCap = palette.slipCap,
+    chartRest = palette.chartRest,
+    meterRest = palette.meterRest,
     warn = palette.warn,
     warnInk = palette.warnInk,
     warnOn = palette.warnOn,
@@ -80,6 +97,16 @@ fun ptutColorsOf(palette: Palette): PtutColors = PtutColors(
     infoBg = palette.infoBg,
     infoInk = palette.infoInk,
     categoryTints = palette.categoryTints,
+    raised = palette.raised,
+    controlEdge = palette.controlEdge,
+    cardTop = palette.cardTop,
+    cardBottom = palette.cardBottom,
+    cardRim = palette.cardRim,
+    waitTop = palette.waitTop,
+    waitBottom = palette.waitBottom,
+    onWait = palette.onWait,
+    onWaitQuiet = palette.onWaitQuiet,
+    waitInner = palette.waitInner,
 )
 
 val LocalPtutColors = staticCompositionLocalOf { ptutColorsOf(Sky) }

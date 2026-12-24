@@ -3,6 +3,7 @@ package com.ptut.expense.ui.sky
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -27,9 +28,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutTheme
+import com.ptut.expense.design.SkySizes
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The controls every Sky screen draws (#151). Each one renders what it is handed, reports back, and
@@ -41,11 +47,45 @@ class SkyControlsTest {
     @Test
     fun aPillButtonIsReadByItsSentenceCaseLabelAndReportsATap() = runComposeUiTest {
         var taps = 0
-        setContent { Sky { SkyButton(label = "Not mine", onClick = { taps++ }, kind = SkyButtonKind.Outline) } }
+        setContent { Sky { SkyButton(label = "Not mine", onClick = { taps++ }, kind = SkyButtonKind.Second) } }
 
         onNodeWithContentDescription("Not mine").assertHasClickAction().performClick()
 
         assertEquals(1, taps)
+    }
+
+    /** The label is hidden from the tree, so its width says how it is drawn. */
+    @Test
+    fun aButtonDrawsItsLabelInSentenceCase() = runComposeUiTest {
+        var word = 0
+        setContent {
+            Sky {
+                word = rememberTextMeasurer().measure("Settle up", MaterialTheme.typography.titleMedium).size.width
+                SkyButton(label = "Settle up", onClick = {})
+            }
+        }
+
+        val drawn = onNodeWithContentDescription("Settle up").fetchSemanticsNode().size.width
+        assertEquals(word + with(density) { SkySizes.buttonSide.toPx() * 2 }, drawn * 1f, absoluteTolerance = 1f)
+    }
+
+    /** Painted at 44 and 42, and still 48 to a finger. */
+    @Test
+    fun aSmallButtonAndARoundButtonTake48dp() = runComposeUiTest {
+        setContent {
+            Sky {
+                Column {
+                    SkyButton(label = "Check", onClick = {}, kind = SkyButtonKind.Second, small = true)
+                    SkyBarIconAction(icon = PtutIcon.Close, label = "Close", onClick = {})
+                }
+            }
+        }
+
+        listOf("Check", "Close").forEach { name ->
+            val size = onNodeWithContentDescription(name).fetchSemanticsNode().size
+            val floor = with(density) { 48.dp.roundToPx() }
+            assertTrue(size.width >= floor && size.height >= floor, "$name is $size")
+        }
     }
 
     @Test

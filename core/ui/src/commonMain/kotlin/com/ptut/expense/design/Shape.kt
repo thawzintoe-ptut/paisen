@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.dp
  * sheet and FAB pill.
  */
 object PtutRadii {
+    val r9 = RoundedCornerShape(9.dp)
     val r11 = RoundedCornerShape(11.dp)
     val r12 = RoundedCornerShape(12.dp)
     val r14 = RoundedCornerShape(14.dp)
@@ -21,6 +22,9 @@ object PtutRadii {
     val r19 = RoundedCornerShape(19.dp)
     val r20 = RoundedCornerShape(20.dp)
     val r22 = RoundedCornerShape(22.dp)
+
+    /** Every card on the ground, so all of them turn the same corner. */
+    val card = r22
     val r23 = RoundedCornerShape(23.dp)
     val r24 = RoundedCornerShape(24.dp)
     val r26 = RoundedCornerShape(26.dp)

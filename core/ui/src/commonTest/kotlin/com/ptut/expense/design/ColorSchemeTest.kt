@@ -25,13 +25,4 @@ class ColorSchemeTest {
         assertEquals(marked.surface, scheme.surface)
         assertEquals(marked.warn, scheme.error)
     }
-
-    @Test
-    fun aDarkSchemeTakesItsColoursFromThePaletteItIsHanded() {
-        val scheme = darkScheme(marked)
-
-        assertEquals(marked.primary, scheme.primary)
-        assertEquals(marked.surface, scheme.surface)
-        assertEquals(marked.warn, scheme.error)
-    }
 }

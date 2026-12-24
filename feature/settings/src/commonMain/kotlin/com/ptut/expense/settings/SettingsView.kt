@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +35,11 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
@@ -72,8 +75,10 @@ fun SettingsView(
     account: (@Composable () -> Unit)? = null,
 ) {
     val text = LocalCopy.current.settings
+    val list = rememberLazyListState()
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+        state = list,
+        modifier = modifier.fillMaxSize().skyGround(),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         item { SkyLargeTitle(text.title, Modifier.padding(top = Spacing.md)) }
@@ -84,8 +89,7 @@ fun SettingsView(
                     modifier = Modifier
                         .padding(horizontal = Spacing.sm)
                         .fillMaxWidth()
-                        .clip(PtutRadii.r20)
-                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        .glassCard()
                         .padding(Spacing.sm),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                     verticalAlignment = Alignment.CenterVertically,

@@ -1,14 +1,13 @@
 package com.ptut.expense.locale
 
-/** Reports: the period tabs, the total, the chart and the categories under it. */
+/** Reports: the total, the chart, the period tabs and the categories under them. */
 data class ReportsCopy(
-    val title: String = "Spending",
+    val title: String = "Reports",
     val spent: (range: String) -> String = { range -> "Spent $range" },
     val threeMonths: String = "3 months",
     val sixMonths: String = "6 months",
     val twelveMonths: String = "12 months",
     val weekOf: (date: String) -> String = { date -> "Week of $date" },
-    val average: (amount: String) -> String = { amount -> "avg $amount" },
     val purchases: (Int) -> String = { n -> if (n == 1) "1 purchase" else "$n purchases" },
     val lastWeek: String = "last week",
     val lastMonth: String = "last month",
@@ -27,10 +26,8 @@ data class ReportsCopy(
     val net: String = "Net",
     val putAside: String = "Put aside",
     val versus: (baseline: String) -> String = { baseline -> "vs $baseline" },
-    val percentMore: (percent: Int) -> String = { percent -> "$percent% more" },
-    val percentLess: (percent: Int) -> String = { percent -> "$percent% less" },
-    val amountUnder: (amount: String) -> String = { amount -> "$amount under" },
-    val amountOver: (amount: String) -> String = { amount -> "$amount over" },
+    val less: String = "less",
+    val more: String = "more",
     val noChange: String = "No change",
     val topCategories: String = "Top categories",
     val nothingSpent: String = "Nothing was spent in this period.",
@@ -48,13 +45,12 @@ data class ReportsCopy(
 
 /** The period tabs and both axes' letters stay Latin on purpose, as the design draws them (docs/l10n/my-browse.md). */
 val BurmeseReports = ReportsCopy(
-    title = "အသုံးစရိတ်",
+    title = "အစီရင်ခံစာ",
     spent = { range -> "$range သုံးထားတာ" },
     threeMonths = "၃ လ",
     sixMonths = "၆ လ",
     twelveMonths = "၁၂ လ",
     weekOf = { date -> "$date က စတဲ့အပတ်" },
-    average = { amount -> "ပျမ်းမျှ $amount" },
     purchases = { n -> "${n.inMyanmarDigits()} ကြိမ်" },
     lastWeek = "အရင်အပတ်",
     lastMonth = "အရင်လ",
@@ -68,10 +64,8 @@ val BurmeseReports = ReportsCopy(
     net = "အသားတင်",
     putAside = "စုထားတာ",
     versus = { baseline -> "${baseline}နဲ့ ယှဉ်ရင်" },
-    percentMore = { percent -> "$percent% များတယ်" },
-    percentLess = { percent -> "$percent% နည်းတယ်" },
-    amountUnder = { amount -> "$amount လျော့တယ်" },
-    amountOver = { amount -> "$amount ပိုတယ်" },
+    less = "နည်းတယ်",
+    more = "များတယ်",
     noChange = "အတူတူပဲ",
     topCategories = "အသုံးများတဲ့ အမျိုးအစား",
     nothingSpent = "ဒီကာလမှာ ဘာမှ မသုံးထားဘူး။",
@@ -86,13 +80,12 @@ val BurmeseReports = ReportsCopy(
 
 /** The period tabs and the year's month letters stay English: Thai short forms do not fit those fixed widths. */
 val ThaiReports = ReportsCopy(
-    title = "การใช้จ่าย",
+    title = "รายงาน",
     spent = { range -> "ใช้ไป $range" },
     threeMonths = "3 เดือน",
     sixMonths = "6 เดือน",
     twelveMonths = "12 เดือน",
     weekOf = { date -> "สัปดาห์ที่เริ่ม $date" },
-    average = { amount -> "เฉลี่ย $amount" },
     purchases = { n -> "$n รายการ" },
     lastWeek = "สัปดาห์ที่แล้ว",
     lastMonth = "เดือนที่แล้ว",
@@ -106,10 +99,8 @@ val ThaiReports = ReportsCopy(
     net = "สุทธิ",
     putAside = "เก็บออม",
     versus = { baseline -> "เทียบกับ$baseline" },
-    percentMore = { percent -> "มากขึ้น $percent%" },
-    percentLess = { percent -> "น้อยลง $percent%" },
-    amountUnder = { amount -> "ต่ำกว่า $amount" },
-    amountOver = { amount -> "เกิน $amount" },
+    less = "น้อยลง",
+    more = "มากขึ้น",
     noChange = "เท่าเดิม",
     topCategories = "หมวดหมู่ที่ใช้มากที่สุด",
     nothingSpent = "ไม่มีรายจ่ายในช่วงนี้",

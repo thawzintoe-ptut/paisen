@@ -3,10 +3,7 @@ package com.ptut.expense.locale
 /** Today: the hero, the Purchases list, the banners and the morning recap. */
 data class HomeCopy(
     val spentToday: String = "Spent today",
-    val spanToday: String = "today",
-    val imported: (since: String, count: Int, span: String) -> String = { since, count, span ->
-        "Imported $since ago · $count filed $span"
-    },
+    val importedAgo: (since: String) -> String = { since -> "Imported $since ago" },
     val noSlipsYet: String = "No slips imported yet",
     val noSlipsFor: (since: String) -> String = { since -> "No slips seen for $since" },
     val scansFailing: String = "Import stopped",
@@ -45,6 +42,9 @@ data class HomeCopy(
     val watchingOne: (folder: String, checked: String) -> String = { folder, checked -> "Watching $folder · $checked" },
     val watchingMany: (count: Int, checked: String) -> String = { count, checked -> "Watching $count folders · $checked" },
     val slipsToCheck: (Int) -> String = { n -> if (n == 1) "1 slip to check" else "$n slips to check" },
+    /** The small card's name, and its number drawn apart. */
+    val slipsTile: String = "Slips to check",
+    val slipsCount: (Int) -> String = { n -> "$n" },
     val newShops: (Int) -> String = { n -> "${n.homeSpelled()} new shop${n.homePlural()}" },
     val unreadableAmounts: (Int) -> String = { n -> "${n.homeSpelled()} unreadable amount${n.homePlural()}" },
     val unreadSlips: (Int) -> String = { n -> "${n.homeSpelled()} unread slip${n.homePlural()}" },
@@ -109,8 +109,6 @@ private val HOME_COUNT_WORDS = listOf("No", "One", "Two", "Three", "Four", "Five
 
 val BurmeseHome = HomeCopy(
     spentToday = "ဒီနေ့ သုံးငွေ",
-    spanToday = "ဒီနေ့",
-    imported = { since, count, _ -> "လွန်ခဲ့တဲ့ ${since}က စလစ် ${count.inMyanmarDigits()} ခု ကိုတွေ့ထားတယ်" },
     noSlipsYet = "စလစ် တစ်ခုမှ မထည့်ရသေးဘူး",
     noSlipsFor = { since -> "${since}ရှိပြီ စလစ် မတွေ့ရဘူး" },
     scansFailing = "စလစ်သွင်းတာ ရပ်သွားတယ်",
@@ -148,6 +146,9 @@ val BurmeseHome = HomeCopy(
     watchingOne = { folder, checked -> "$folder ကို စောင့်ကြည့်နေတယ် · $checked" },
     watchingMany = { count, checked -> "ဖိုဒါ ${count.inMyanmarDigits()} ခု စောင့်ကြည့်နေတယ် · $checked" },
     slipsToCheck = { n -> "စစ်ဖို့ စလစ် ${n.inMyanmarDigits()} ခု" },
+    slipsTile = "စစ်ဖို့ စလစ်",
+    slipsCount = { n -> n.inMyanmarDigits() },
+    importedAgo = { since -> "လွန်ခဲ့တဲ့ ${since}က ထည့်ပြီး" },
     newShops = { n -> "ဆိုင်အသစ် ${n.inMyanmarDigits()} ခု" },
     unreadableAmounts = { n -> "ပမာဏ မဖတ်နိုင်တာ ${n.inMyanmarDigits()} ခု" },
     unreadSlips = { n -> "မဖတ်ရသေးတဲ့ စလစ် ${n.inMyanmarDigits()} ခု" },
@@ -191,8 +192,6 @@ val BurmeseHome = HomeCopy(
 
 val ThaiHome = HomeCopy(
     spentToday = "ใช้ไปวันนี้",
-    spanToday = "วันนี้",
-    imported = { since, count, span -> "นำเข้าเมื่อ ${since}ที่แล้ว · ${span}บันทึก $count รายการ" },
     noSlipsYet = "ยังไม่ได้นำเข้าสลิป",
     noSlipsFor = { since -> "ไม่พบสลิปมา ${since}แล้ว" },
     scansFailing = "การนำเข้าหยุดอยู่",
@@ -230,6 +229,8 @@ val ThaiHome = HomeCopy(
     watchingOne = { folder, checked -> "ติดตาม $folder · $checked" },
     watchingMany = { count, checked -> "ติดตาม $count โฟลเดอร์ · $checked" },
     slipsToCheck = { n -> "สลิปที่ต้องตรวจ $n ใบ" },
+    slipsTile = "สลิปที่ต้องตรวจ",
+    importedAgo = { since -> "นำเข้า ${since}ที่แล้ว" },
     newShops = { n -> "ร้านใหม่ $n ร้าน" },
     unreadableAmounts = { n -> "จำนวนเงินที่อ่านไม่ได้ $n รายการ" },
     unreadSlips = { n -> "สลิปที่ยังไม่ได้อ่าน $n ใบ" },

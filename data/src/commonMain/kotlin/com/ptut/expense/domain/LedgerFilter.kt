@@ -1,5 +1,7 @@
 package com.ptut.expense.domain
 
+import com.ptut.expense.locale.inWesternDigits
+
 /**
  * FR-21. The six the Ledger offers, in the order the design draws them. Spending and Income read
  * the direction; the three behind "More filters" read how a row got there.
@@ -41,6 +43,6 @@ fun Transaction.matches(query: String): Boolean {
     if (trimmed.isEmpty()) return true
     if (counterparty?.contains(trimmed, ignoreCase = true) == true) return true
     if (memo?.contains(trimmed, ignoreCase = true) == true) return true
-    val digits = trimmed.filter { it.isDigit() || it == '.' }
-    return digits.isNotEmpty() && amount.format().filter { it.isDigit() || it == '.' }.contains(digits)
+    val digits = trimmed.inWesternDigits().filter { it.isDigit() || it == '.' }
+    return digits.isNotEmpty() && amount.plainDigits().filter { it.isDigit() || it == '.' }.contains(digits)
 }

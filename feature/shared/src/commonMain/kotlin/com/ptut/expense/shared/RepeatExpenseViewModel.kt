@@ -30,6 +30,7 @@ import com.ptut.expense.domain.shared.parseMinor
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
@@ -250,7 +251,7 @@ class RepeatExpenseViewModel(
             active = active,
             title = "${form.description.ifBlank { text.repeat.title }}${Separators.DOT}${group.name}",
             symbol = group.money.symbol,
-            amountShown = form.amountText.ifEmpty { "0" },
+            amountShown = form.amountText.ifEmpty { "0" }.inAppDigits(),
             payLine = buildString {
                 append(if (payer == null || group.isMe(payer)) text.repeat.youPaid else text.repeat.paid(group.displayName(payer)))
                 append(Separators.DOT)

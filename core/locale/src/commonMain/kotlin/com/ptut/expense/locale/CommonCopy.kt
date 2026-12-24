@@ -31,6 +31,8 @@ data class CommonCopy(
     val keepEditing: String = "Keep editing",
     val discard: String = "Discard",
     val more: String = "More",
+    /** On the pill at the end of a card's title that opens the full list. */
+    val viewAll: String = "View all",
     /** What a screen reader hears on the More chip under a category row. */
     val moreCategories: (Int) -> String = { n -> "$n more categories" },
     val notDone: String = "That did not go through. Try again.",
@@ -67,6 +69,7 @@ val BurmeseCommon = CommonCopy(
     keepEditing = "ဆက်ပြင်မယ်",
     discard = "ပယ်မယ်",
     more = "နောက်ထပ်",
+    viewAll = "အားလုံး",
     moreCategories = { n -> "နောက်ထပ် အမျိုးအစား ${n.inMyanmarDigits()} ခု" },
     notDone = "မလုပ်နိုင်ခဲ့ဘူး။ ထပ်ကြိုးစားပါ။",
     removedName = { name -> "$name ကို ဖယ်ပြီးပြီ" },
@@ -102,6 +105,7 @@ val ThaiCommon = CommonCopy(
     keepEditing = "แก้ไขต่อ",
     discard = "ทิ้ง",
     more = "เพิ่มเติม",
+    viewAll = "ดูทั้งหมด",
     moreCategories = { n -> "อีก $n หมวดหมู่" },
     notDone = "ทำไม่สำเร็จ ลองอีกครั้ง",
     removedName = { name -> "นำ $name ออกแล้ว" },

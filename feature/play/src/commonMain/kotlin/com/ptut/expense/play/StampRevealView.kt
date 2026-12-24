@@ -47,7 +47,7 @@ fun StampRevealView(
         when (uiState) {
             RevealUiState.Loading -> Unit
 
-            is RevealUiState.Missing -> item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md)) }
+            is RevealUiState.Missing -> item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md), first = true) }
 
             is RevealUiState.Loaded -> {
                 tip?.let { slot -> item { slot() } }
@@ -55,7 +55,7 @@ fun StampRevealView(
                     Text(
                         text = uiState.hint,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -136,7 +136,9 @@ internal fun SetCard(set: SetProgressUiModel, modifier: Modifier = Modifier) {
     }
 }
 
+/** A quiet line on the page. As its [first] it stands on the top of the sky, where grey is too pale to read. */
 @Composable
-internal fun PlayLine(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+internal fun PlayLine(text: String, modifier: Modifier = Modifier, first: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = if (first) scheme.onSurface else scheme.onSurfaceVariant, modifier = modifier)
 }

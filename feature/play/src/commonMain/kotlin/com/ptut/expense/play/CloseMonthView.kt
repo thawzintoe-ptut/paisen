@@ -24,10 +24,10 @@ import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
-import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.ui.play.PlayStamp
 import com.ptut.expense.ui.play.StampTone
@@ -93,7 +93,7 @@ fun CloseMonthView(uiState: CloseMonthUiState?, onNext: () -> Unit, onSeal: () -
 private fun CloseStepCard(number: Int, step: CloseStepUiModel, done: Boolean, current: Boolean, onOpenSlips: () -> Unit, onNext: () -> Unit, last: Boolean, next: String) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).clip(PtutRadii.r20).background(scheme.tertiaryContainer).padding(Spacing.sm),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s12), verticalAlignment = Alignment.Top) {
@@ -113,8 +113,8 @@ private fun CloseStepCard(number: Int, step: CloseStepUiModel, done: Boolean, cu
             }
         }
         if (current) {
-            step.action?.let { SkyButton(it, onClick = onOpenSlips, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth()) }
-            if (!last) SkyButton(next, onClick = onNext, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth())
+            step.action?.let { SkyButton(it, onClick = onOpenSlips, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth()) }
+            if (!last) SkyButton(next, onClick = onNext, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth())
         }
     }
 }

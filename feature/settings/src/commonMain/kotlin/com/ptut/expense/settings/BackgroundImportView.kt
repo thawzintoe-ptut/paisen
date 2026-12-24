@@ -105,7 +105,7 @@ fun BackgroundImportView(
             SkyButton(
                 label = if (uiState.checking) text.looking else text.checkNow,
                 onClick = onCheckNow,
-                kind = SkyButtonKind.Outline,
+                kind = SkyButtonKind.Second,
                 enabled = !uiState.checking,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
             )

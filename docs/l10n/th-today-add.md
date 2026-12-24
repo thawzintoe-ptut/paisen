@@ -16,8 +16,6 @@ Please check these against a Thai phone:
 | English | Thai | Where |
 |---|---|---|
 | Spent today | ใช้ไปวันนี้ | HomeCopy.kt `spentToday` |
-| today | วันนี้ | HomeCopy.kt `spanToday` |
-| Imported {since} ago · {n} filed {span} | นำเข้าเมื่อ {since}ที่แล้ว · {span}บันทึก {n} รายการ | HomeCopy.kt `imported` |
 | No slips imported yet | ยังไม่ได้นำเข้าสลิป | HomeCopy.kt `noSlipsYet` |
 | No slips seen for {since} | ไม่พบสลิปมา {since}แล้ว | HomeCopy.kt `noSlipsFor` |
 | New slips can't be read | อ่านสลิปใหม่ไม่ได้ | HomeCopy.kt `scansFailing` |
@@ -155,3 +153,19 @@ Plain amounts only: the target never says "over budget" and is never red.
 | Today by category: {parts}. Open Reports. | วันนี้ตามหมวด: {parts} เปิดรายงาน | `HomeCopy` byCategory (spoken only) |
 
 Gone from `HomeCopy`: the Week and Month tabs and their "Spent this week / month", "this week / month" and "A quiet week / month so far." lines, and the "Compared" card title. Reports owns the week and the month now.
+
+## New look (24 Dec), not reviewed yet
+
+| English | Thai | Where |
+|---|---|---|
+| Imported {since} ago | นำเข้า {since}ที่แล้ว | `HomeCopy` importedAgo |
+| Slips to check | สลิปที่ต้องตรวจ | `HomeCopy` slipsTile |
+| (after "▼ ฿80") less than a usual {weekday} | น้อยกว่า{weekday}ปกติ | `PhrasesCopy` lessThanUsualDay |
+| (after "▲ ฿80") more than a usual {weekday} | มากกว่า{weekday}ปกติ | `PhrasesCopy` moreThanUsualDay |
+| {amount} less / {amount} more | น้อยลง {amount} / มากขึ้น {amount} | `PhrasesCopy` less, more |
+| {amount} less than the same days last week | น้อยกว่าช่วงเดียวกันของสัปดาห์ก่อน {amount} | `PhrasesCopy` lessThanLastWeek (spoken only) |
+| {amount} more than the same days last week | มากกว่าช่วงเดียวกันของสัปดาห์ก่อน {amount} | `PhrasesCopy` moreThanLastWeek (spoken only) |
+| Reports | รายงาน | `ReportsCopy` title |
+| less / more | น้อยลง / มากขึ้น | `ReportsCopy` less, more |
+| Paid | จ่ายแล้ว | `SharedPaymentCopy` paid |
+| View all | ดูทั้งหมด | `CommonCopy` viewAll |

@@ -35,8 +35,8 @@ import com.ptut.expense.design.tappable
 private const val CAMERA_DISTANCE = 12f
 
 /**
- * A card that turns over on Y when tapped (#84). The front is ink with its stripe, the back the
- * grey card with a hairline edge. Only [turned] decides which side shows, so a card turned before
+ * A card that turns over on Y when tapped (#84). The front is ink with its stripe, the back a
+ * pale card with a hairline edge. Only [turned] decides which side shows, so a card turned before
  * a process death comes back turned; reduced motion shows the back at once.
  */
 @Composable

@@ -1,6 +1,7 @@
 package com.ptut.expense.design
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -14,6 +15,8 @@ import kotlin.test.assertTrue
  * and for icon glyphs.
  */
 class PaletteContrastTest {
+
+    private val ground = Sky.groundPatches + Sky.surface
 
     /**
      * A card, a chip or a tile has to stay tellable from what it sits on. The floor is the faintest
@@ -32,21 +35,39 @@ class PaletteContrastTest {
     @Test
     fun skyCardsStandOffTheirGround() = assertNoneBelow("sky", EDGE, edgePairs(Sky))
 
+    /** A card is see-through white, so its text is measured over every colour of the ground, at both ends of the fill. */
     @Test
-    fun skyNightBodyTextIsReadable() =
-        assertNoneBelow("sky night", BODY, bodyPairs(SkyNight) + warnInkPairs(SkyNight))
+    fun cardTextReadsOverEverySkyColourAtBothEndsOfTheFill() = assertNoneBelow(
+        "sky",
+        BODY,
+        ground.flatMap { page ->
+            listOf("top" to Sky.cardTop, "bottom" to Sky.cardBottom).flatMap { (end, fill) -> textPairs("the $end of a card over", fill.compositeOver(page)) }
+        },
+    )
 
     @Test
-    fun skyNightGlyphsAndLargeTextAreReadable() =
-        assertNoneBelow("sky night", LARGE, largePairs(SkyNight))
+    fun theWaitingCardAndTheBadgesCarryTheirText() = assertNoneBelow(
+        "sky",
+        BODY,
+        listOf(Sky.waitTop, Sky.waitBottom).flatMap { fill ->
+            listOf("words on the waiting card" to contrast(Sky.onWait, fill), "quiet words on it" to contrast(Sky.onWaitQuiet, fill))
+        } + listOf("the icon on its disc" to contrast(Sky.onWait, Sky.waitInner), "ink on raised" to contrast(Sky.onSurface, Sky.raised)),
+    )
+
+    /** FR-3: titles, amounts and quiet lines are drawn straight on the ground, so they read on each of its colours. */
+    @Test
+    fun inkReadsOnTheBareSky() = assertNoneBelow("sky", BODY, ground.flatMap { textPairs("bare", it) })
+
+    private fun textPairs(where: String, paper: Color) = listOf("ink" to Sky.onSurface, "quiet" to Sky.onVar, "green" to Sky.ok, "red" to Sky.warnInk)
+        .map { (name, ink) -> "$name on $where $paper" to contrast(ink, paper) }
 
     @Test
-    fun skyNightStatesAreTellableApart() =
-        assertNoneBelow("sky night", LARGE, statePairs(SkyNight))
-
-    @Test
-    fun skyNightCardsStandOffTheirGround() =
-        assertNoneBelow("sky night", EDGE, edgePairs(SkyNight))
+    fun anOffSwitchKeepsAnEdge() = assertNoneBelow(
+        "sky",
+        LARGE,
+        listOf("surface" to Sky.surface, "navBg" to Sky.navBg, "raised" to Sky.raised)
+            .map { (name, ground) -> "controlEdge on $name" to contrast(Sky.controlEdge, ground) },
+    )
 
     private fun assertNoneBelow(theme: String, floor: Double, pairs: List<Pair<String, Double>>) {
         val short = pairs.filter { it.second < floor }.map { "${it.first} = ${round2(it.second)}:1" }
@@ -93,7 +114,10 @@ private fun largePairs(p: Palette) = listOf(
     // The pulse dot sits on the page and on the freshness chip, a card.
     "live on surface" to contrast(p.live, p.surface),
     "live on navBg" to contrast(p.live, p.navBg),
-)
+) + (p.groundPatches + p.surface).flatMap { page ->
+    // Decimals of a large amount, the bars nobody picked and an off switch all stand on the bare ground.
+    listOf("cents" to p.cents, "chartRest" to p.chartRest, "controlEdge" to p.controlEdge).map { (name, ink) -> "$name on $page" to contrast(ink, page) }
+}
 
 /**
  * Every surface [PtutColors.warnInk] is drawn on. It exists because alert red is under the body
@@ -112,7 +136,8 @@ private fun warnInkPairs(p: Palette) = listOf(
  * 1.08:1 apart, which is why "chosen" had to be read rather than seen.
  */
 private fun statePairs(p: Palette) = listOf(
-    "a chosen category chip against an unchosen one" to contrast(p.primary, p.container),
+    "a chosen category chip against an unchosen one" to contrast(p.primary, p.raised),
+    "the chosen bar against the others" to contrast(p.onSurface, p.chartRest),
 )
 
 /** The three neutral tones against each other: the ground, a card, and the step inside a card. */

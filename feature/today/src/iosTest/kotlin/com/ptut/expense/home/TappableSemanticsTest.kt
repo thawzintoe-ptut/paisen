@@ -21,7 +21,7 @@ import com.ptut.expense.design.tappable
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Why DailyQuestionView, GuessView, PlayStrip, HomeView, GoalJarView and SkyHeroCard tap before they clear. */
+/** Why DailyQuestionView, GuessView, PlayStrip, HomeView and GoalJarView tap before they clear. */
 @OptIn(ExperimentalTestApi::class)
 class TappableSemanticsTest {
 

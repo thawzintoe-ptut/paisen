@@ -154,7 +154,7 @@ private fun BackupScreen(
                     SkyButton(
                         label = secondary,
                         onClick = onSecondary,
-                        kind = SkyButtonKind.Outline,
+                        kind = SkyButtonKind.Second,
                         enabled = enabled,
                     )
                 }

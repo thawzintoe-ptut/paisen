@@ -3,11 +3,9 @@ package com.ptut.expense.ui.sky
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
@@ -27,9 +24,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,16 +36,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.orStill
-import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -131,7 +128,12 @@ fun SkyBottomSheet(
         // Back calls this even when the hide was refused, so a sheet still showing stays open.
         onDismissRequest = { if (!sheetState.isVisible) onDismissRequest() },
         modifier = modifier
-            .onSizeChanged { rise.height = it.height }
+            .layout { measurable, constraints ->
+                val card = measurable.measure(constraints)
+                rise.room = constraints.maxHeight
+                rise.height = card.height
+                layout(card.width, card.height) { card.place(0, 0) }
+            }
             .graphicsLayer { translationY = rise.correction(sheetState, rising.value) },
         sheetState = sheetState,
         shape = RectangleShape,
@@ -171,22 +173,21 @@ fun SkyBottomSheet(
 @OptIn(ExperimentalMaterial3Api::class)
 private class SheetRise {
     /** The sheet's height, from its own layout. */
-    var height = 0
+    var height by mutableIntStateOf(0)
 
-    /** Material's hidden offset, the first one it reports: the bottom of the space the sheet opens in. */
-    private var hidden = Float.NaN
+    /** The height it opens in, where Material hides it. A keyboard that opens during the rise makes it smaller. */
+    var room by mutableIntStateOf(0)
     private var done = false
 
     fun correction(state: SheetState, progress: Float): Float {
         if (done) return 0f
         val at = state.offsetOrNull() ?: return 0f
-        if (hidden.isNaN()) hidden = at
         if (state.currentValue != SheetValue.Hidden && state.targetValue == SheetValue.Hidden) {
             done = true
             return 0f
         }
-        val travel = if (state.targetValue == SheetValue.PartiallyExpanded) hidden / 2 else min(height * 1f, hidden)
-        val wanted = hidden - travel * progress
+        val travel = if (state.targetValue == SheetValue.PartiallyExpanded) room / 2f else min(height, room) * 1f
+        val wanted = room - travel * progress
         if (progress >= 1f && !state.isAnimationRunning && abs(wanted - at) < 1f) done = true
         return wanted - at
     }
@@ -212,40 +213,12 @@ fun SkyStatusPill(label: String, modifier: Modifier = Modifier, tone: SkyStatusP
             .padding(horizontal = Spacing.s10),
     ) {
         Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelSmall.copy(letterSpacing = SkyLabelTracking),
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
             color = if (loud) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},
-        )
-    }
-}
-
-/** "✓ Amount read clearly" on confirm (p13): pale sky, the tick in ink. */
-@Composable
-fun SkyConfidenceBadge(label: String, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .heightIn(min = SkySizes.confidenceBadge)
-            .clip(CircleShape)
-            .background(MaterialTheme.ptut.infoBg)
-            .padding(horizontal = Spacing.s12),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s6),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = PtutIcon.Check.image,
-            contentDescription = null,
-            tint = MaterialTheme.ptut.infoInk,
-            modifier = Modifier.size(SkySizes.badgeTick),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }

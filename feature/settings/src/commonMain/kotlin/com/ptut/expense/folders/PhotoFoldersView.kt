@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,18 +27,17 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
-import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyButton
-import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyDashedAddRow
-import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.skyItem
@@ -60,14 +60,15 @@ fun PhotoFoldersView(
     modifier: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.folders
+    val list = rememberLazyListState()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .skyGround()
             .navigationBarsPadding(),
     ) {
         SkyTopBar(title = text.title, onBack = onBack)
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        LazyColumn(state = list, modifier = Modifier.weight(1f)) {
             item {
                 Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.xs, bottom = Spacing.sm)) {
                     Text(
@@ -78,7 +79,7 @@ fun PhotoFoldersView(
                     Text(
                         text = text.intro,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = Spacing.xs),
                     )
                     Text(
@@ -139,41 +140,40 @@ fun PhotoFoldersView(
 
 @Composable
 private fun FolderRow(row: FolderRowUiModel, onToggle: () -> Unit) {
-    Column(modifier = Modifier.padding(horizontal = Spacing.md)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = SkySizes.transactionRow)
-                .semantics(mergeDescendants = true) { stateDescription = row.reading }
-                .tappable(PtutRadii.r12, Role.Checkbox, onClick = onToggle)
-                .padding(vertical = Spacing.s12),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s6)
+            .glassCard()
+            .heightIn(min = SkySizes.transactionRow)
+            .semantics(mergeDescendants = true) { stateDescription = row.reading }
+            .tappable(PtutRadii.card, Role.Checkbox, onClick = onToggle)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(SkySizes.rowCircle).clip(PtutRadii.r12).background(MaterialTheme.ptut.raised),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(SkySizes.rowCircle).clip(PtutRadii.r12).background(MaterialTheme.colorScheme.surface),
-            ) {
-                Icon(PtutIcon.Folder.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(row.name, style = MaterialTheme.ptutType.listHeadline, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = listOfNotNull(row.path, row.images).joinToString(" · "),
-                    style = MaterialTheme.ptutType.meta,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // The folder's own state, honest about a folder never checked (K24).
-                Text(
-                    text = row.reading,
-                    style = MaterialTheme.ptutType.meta,
-                    color = if (row.badged) MaterialTheme.ptut.ok else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            SkyCheckbox(checked = row.ticked, onCheckedChange = null)
+            Icon(PtutIcon.Folder.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
         }
-        SkyHairline()
+        Column(modifier = Modifier.weight(1f)) {
+            Text(row.name, style = MaterialTheme.ptutType.listHeadline, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = listOfNotNull(row.path, row.images).joinToString(" · "),
+                style = MaterialTheme.ptutType.meta,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // The folder's own state, honest about a folder never checked (K24).
+            Text(
+                text = row.reading,
+                style = MaterialTheme.ptutType.meta,
+                color = if (row.badged) MaterialTheme.ptut.ok else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        SkyCheckbox(checked = row.ticked, onCheckedChange = null)
     }
 }

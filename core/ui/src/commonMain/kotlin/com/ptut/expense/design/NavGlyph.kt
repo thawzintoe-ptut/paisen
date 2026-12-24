@@ -15,7 +15,7 @@ enum class NavGlyph(val outline: ImageVector, val solid: ImageVector) {
     ;
 
     companion object {
-        /** Add stays a plain plus, drawn heavier so it reads on ruby. */
+        /** Add stays a plain plus, drawn heavier than the tabs. */
         val Add: ImageVector get() = SoftIcons.NavAdd
     }
 }

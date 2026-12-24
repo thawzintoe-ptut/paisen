@@ -1,6 +1,5 @@
 package com.ptut.expense.shared
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -42,13 +40,17 @@ import androidx.compose.ui.text.style.TextAlign
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.shared.RepeatEnd
 import com.ptut.expense.domain.shared.RepeatFrequency
 import com.ptut.expense.domain.shared.RepeatKind
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.platform.notify.rememberNotificationAsk
+import com.ptut.expense.ui.AppDigits
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -98,7 +100,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
     val words = text.shared.repeat
     val state = uiState as? RepeatExpenseUiState.Ready
     if (state == null) {
-        Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
+        Column(modifier.fillMaxSize().skyGround().imePadding()) {
             SkyTopBar(title = words.title, onBack = actions.onBack)
             GroupGone(status = text.shared.expense.goneStatus)
         }
@@ -113,10 +115,11 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
     // #6: back and the iOS swipe ask before a changed repeat is lost.
     AskBeforeLeaving(changed = asksFirst, onAsk = { sheet = SHEET_DISCARD })
 
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = words.title, onBack = { if (asksFirst) sheet = SHEET_DISCARD else actions.onBack() })
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md),
+            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(state.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
@@ -127,10 +130,11 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
                     onValueChange = actions.onAmount,
                     singleLine = true,
                     textStyle = MaterialTheme.ptutType.hero.copy(color = MaterialTheme.colorScheme.onSurface),
+                    visualTransformation = AppDigits,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     decorationBox = { field ->
-                        if (form.amountText.isEmpty()) Text("0", style = MaterialTheme.ptutType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (form.amountText.isEmpty()) Text("0".inAppDigits(), style = MaterialTheme.ptutType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         field()
                     },
                     modifier = Modifier.semantics { contentDescription = text.common.amount },
@@ -165,8 +169,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = Spacing.md)
-                    .clip(PtutRadii.r22)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .glassCard()
                     .padding(horizontal = Spacing.sm),
             ) {
                 SkyKeyValueRow(label = words.on, value = state.anchorLine, modifier = Modifier.tappable(PtutRadii.r12, Role.Button) { sheet = SHEET_START })
@@ -182,8 +185,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = Spacing.md)
-                        .clip(PtutRadii.r22)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
+                        .glassCard()
                         .padding(Spacing.sm),
                 ) {
                     Text(words.nextThree, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -242,7 +244,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
             )
             Text(words.stopBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+                SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
                 SkyButton(
                     words.stop,
                     onClick = {

@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -40,6 +41,7 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.inMillis
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.locale.LocalCopy
@@ -84,6 +86,7 @@ fun SkySwipeToDelete(
         past = false
     }
 
+    val ground = MaterialTheme.ptut.navBg
     val iconGrow by animateFloatAsState(if (past) 1f else ICON_REST, if (still) snap() else spring(dampingRatio = Spring.DampingRatioMediumBouncy), label = "bin")
     Box(
         modifier
@@ -132,6 +135,8 @@ fun SkySwipeToDelete(
         Box(
             Modifier
                 .graphicsLayer { translationX = offset.value }
+                // The card behind is see-through, so a row that has moved covers the red with its own ground.
+                .drawBehind { if (offset.value != 0f) drawRect(ground) }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragEnd = { scope.launch { settle() } },

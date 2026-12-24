@@ -1,7 +1,5 @@
 package com.ptut.expense.ui.sky
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -24,11 +22,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
-import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.rememberPressScale
 import com.ptut.expense.locale.LocalCopy
@@ -77,7 +75,7 @@ private fun SkyKey(key: String, onKey: (String) -> Unit, modifier: Modifier = Mo
                 modifier = Modifier.size(SkySizes.barGlyph),
             )
         } else {
-            Text(text = key, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(text = key, style = MaterialTheme.typography.titleLarge.copy(fontFamily = plainFont, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

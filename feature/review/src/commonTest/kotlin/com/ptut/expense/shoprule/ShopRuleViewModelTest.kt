@@ -77,8 +77,8 @@ class ShopRuleViewModelTest {
         runCurrent()
 
         val chips = assertIs<ShopRuleUiState.Loaded>(model.uiState.value).chips
-        assertEquals(listOf("shopping", "food", "transport"), chips.shown.map { it.id })
-        assertEquals(4, chips.moreCount)
+        assertEquals(listOf("shopping", "food", "transport", "groceries"), chips.shown.map { it.id })
+        assertEquals(3, chips.moreCount)
     }
 
     @Test

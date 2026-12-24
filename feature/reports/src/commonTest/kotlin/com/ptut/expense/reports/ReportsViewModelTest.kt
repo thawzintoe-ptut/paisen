@@ -53,7 +53,33 @@ class ReportsViewModelTest : ViewModelTest() {
             assertEquals(Satang(40_000), state.total)
             assertEquals("20% less than last week", state.delta?.text)
             assertEquals("vs last week", state.delta?.label)
-            assertEquals("20% less", state.delta?.value)
+            assertEquals("▼ 20%", state.delta?.badge)
+            assertEquals("฿100", state.delta?.figure)
+            assertEquals("less", state.delta?.note)
+        }
+    }
+
+    @Test
+    fun spendingAsMuchAsBeforeCarriesNoBadge() = runTest {
+        val viewModel = viewModel(listOf(expense(day = 12, satang = 40_000, categoryId = "food"), expense(day = 5, satang = 40_000, categoryId = "food")))
+
+        viewModel.uiState.test {
+            val delta = awaitSuccess().delta
+            assertEquals(null, delta?.badge)
+            assertEquals("No change", delta?.figure)
+            assertEquals(null, delta?.note)
+        }
+    }
+
+    @Test
+    fun aBarSaysItsWeekdayInTheWeekAndItsDateInTheMonth() = runTest {
+        val viewModel = viewModel(listOf(expense(day = 12, satang = 123_400, categoryId = "food")))
+
+        viewModel.uiState.test {
+            assertEquals("Wed ฿1,234", awaitSuccess().bars[2].value)
+
+            viewModel.show(ReportPeriod.Month)
+            assertEquals("Wed 12 ฿1,234", awaitSuccess().bars[11].value)
         }
     }
 
@@ -164,9 +190,9 @@ class ReportsViewModelTest : ViewModelTest() {
         viewModel.uiState.test {
             awaitItem()
             val groceries = (awaitItem() as ReportsUiState.Success).categories.single()
-            assertEquals("฿400.00", groceries.amount)
+            assertEquals("฿400", groceries.amount)
             assertEquals(
-                listOf(SubCategorySpendUiModel("Supermarket", "฿300.00"), SubCategorySpendUiModel("Unsorted", "฿100.00")),
+                listOf(SubCategorySpendUiModel("Supermarket", "฿300"), SubCategorySpendUiModel("Unsorted", "฿100")),
                 groceries.subCategories,
             )
         }

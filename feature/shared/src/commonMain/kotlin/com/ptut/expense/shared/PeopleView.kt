@@ -23,13 +23,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyDashedAddRow
 import com.ptut.expense.ui.sky.SkyListScreen
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkySearchField
 import com.ptut.expense.ui.sky.skyItem
 
@@ -57,7 +60,7 @@ fun PeopleView(
                 query = uiState.query,
                 onSearch = onSearch,
                 placeholder = text.person.search,
-                color = MaterialTheme.colorScheme.tertiaryContainer,
+                color = MaterialTheme.ptut.raised,
                 modifier = Modifier.padding(horizontal = Spacing.sm),
             )
         }
@@ -82,7 +85,7 @@ fun PeopleView(
     val row = uiState.rows.firstOrNull { it.personId != null && it.personId == picked }
     if (row != null) {
         SkyBottomSheet(onDismissRequest = { picked = null }) { sheet ->
-            Text(row.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
+            SkyName(row.name, style = MaterialTheme.typography.titleLarge, maxLines = Int.MAX_VALUE, modifier = Modifier.padding(top = Spacing.sm))
             Text(
                 if (row.archived) text.person.bringBackBody(row.name) else text.person.archiveBody(row.name),
                 style = MaterialTheme.typography.bodyMedium,
@@ -97,7 +100,7 @@ fun PeopleView(
                         row.personId?.let { onSetArchived(it, !row.archived) }
                     }
                 },
-                kind = SkyButtonKind.Outline,
+                kind = SkyButtonKind.Second,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
         }
@@ -129,13 +132,13 @@ private fun PeopleRow(row: PeopleRowUiModel, onClick: (() -> Unit)?, modifier: M
         // #201: only the initial fades; the words ("Archived · …") keep full contrast.
         MemberAvatar(label = row.initial, isMe = false, modifier = if (row.archived) Modifier.alpha(ARCHIVED_ALPHA) else Modifier)
         Column(Modifier.weight(1f)) {
-            Text(row.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SkyName(row.name)
             Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
             Text(row.word, style = MaterialTheme.typography.bodySmall, color = row.tone.ink())
-            // The amount keeps its whole width and one line; the name gives way with "…".
-            Text(row.amount, style = MaterialTheme.typography.titleMedium, color = row.tone.ink(), maxLines = 1, softWrap = false)
+            // The amount keeps its whole width; the name gives way with "…".
+            SkyAmount(row.amount, color = row.tone.ink())
         }
     }
 }

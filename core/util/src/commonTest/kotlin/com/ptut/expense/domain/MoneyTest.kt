@@ -46,6 +46,13 @@ class MoneyTest {
     }
 
     @Test
+    fun aNetOnACardKeepsItsSignAndDropsEmptySatang() {
+        assertEquals("−฿1,690", Satang(-169_000).formatNetCompact())
+        assertEquals("+฿4,500.50", Satang(450_050).formatNetCompact())
+        assertEquals("฿0", Satang(0).formatNetCompact())
+    }
+
+    @Test
     fun addsAndSubtractsAmounts() {
         assertEquals(Satang(30_000), Satang(10_000) + Satang(20_000))
         assertEquals(Satang(-10_000), Satang(10_000) - Satang(20_000))

@@ -4,7 +4,7 @@ import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Transaction
 
 /** How many category chips a screen shows before More. */
-const val SHOWN_CATEGORY_CHIPS = 3
+const val SHOWN_CATEGORY_CHIPS = 4
 
 /** The chips a screen draws, and how many categories wait behind More. */
 data class CategoryChips(val shown: List<Category>, val moreCount: Int) {

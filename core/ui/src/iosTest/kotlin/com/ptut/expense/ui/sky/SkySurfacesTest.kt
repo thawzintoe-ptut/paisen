@@ -1,22 +1,28 @@
 package com.ptut.expense.ui.sky
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutTheme
 import com.ptut.expense.domain.Direction
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The containers every Sky screen lays its content in (#152). Each renders what it is handed and,
@@ -148,10 +154,19 @@ class SkySurfacesTest {
     }
 
     @Test
-    fun aConfidenceBadgeShowsWhatWasReadClearly() = runComposeUiTest {
-        setContent { Sky { SkyConfidenceBadge(label = "Amount read clearly") } }
+    fun twoShortAnswersStandSideBySide() = runComposeUiTest {
+        setContent { Sky { Box(Modifier.width(361.dp)) { Pair("Not mine", "Confirm") } } }
 
-        onNodeWithText("Amount read clearly").assertIsDisplayed()
+        assertEquals(onNodeWithContentDescription("Not mine").getUnclippedBoundsInRoot().top, onNodeWithContentDescription("Confirm").getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun aLongAnswerStandsUnderTheMainOneInsteadOfBeingCut() = runComposeUiTest {
+        setContent { Sky { Box(Modifier.width(361.dp)) { Pair("This one is not my payment", "Confirm") } } }
+
+        val second = onNodeWithContentDescription("This one is not my payment").getUnclippedBoundsInRoot()
+        val main = onNodeWithContentDescription("Confirm").getUnclippedBoundsInRoot()
+        assertTrue(second.top > main.bottom, "the second answer at ${second.top} is not under the main one ending at ${main.bottom}")
     }
 
     @Test
@@ -175,3 +190,9 @@ private fun Foodland(onClick: (() -> Unit)?) = SkyTransactionRow(
 
 @Composable
 private fun Sky(content: @Composable () -> Unit) = PtutTheme(content = content)
+
+@Composable
+private fun Pair(second: String, main: String) = SkyButtonPair(
+    second = { SkyButton(second, onClick = {}, kind = SkyButtonKind.Second, icon = PtutIcon.Close) },
+    main = { SkyButton(main, onClick = {}, icon = PtutIcon.Check) },
+)

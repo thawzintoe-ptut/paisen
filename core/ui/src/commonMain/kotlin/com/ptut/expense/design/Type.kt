@@ -44,11 +44,11 @@ internal fun style(
     fontFeatureSettings = TABULAR_FIGURES,
 )
 
-/** Material's slots in Geist; [skyTypography] says what it keeps from the table below. */
+/** Material's slots, whose titles wear Fraunces in English only; [skyTypography] says what it keeps from the table below. */
 @Composable
 fun ptutTypography(): Typography {
-    val sky = skyTypography(geistFamily())
-    return if (drawnInPhoneFont()) sky.inPhoneFont() else sky
+    val geist = geistFamily()
+    return if (drawnInPhoneFont()) skyTypography(geist).inPhoneFont() else skyTypography(geist, frauncesFamily(WORD_WEIGHT))
 }
 
 /** Read once per composition: `App` rebuilds everything below it when the language changes. */
@@ -82,15 +82,21 @@ private fun Typography.inPhoneFont() = copy(
     labelSmall = labelSmall.inPhoneFont(),
 )
 
-/** The word roles only; the amounts and the receipt keep their fixed line heights. */
-private fun PtutType.inPhoneFont() = copy(
-    screenTitle = screenTitle.inPhoneFont(),
-    sectionTitle = sectionTitle.inPhoneFont(),
+/**
+ * The word roles only; amounts, names and the receipt keep theirs. The titles go back to [plain], so a
+ * digit in one never sits in Fraunces beside the phone's letters.
+ */
+private fun PtutType.inPhoneFont(plain: FontFamily) = copy(
+    // Smaller than the serif: at 52 the tall marks of one line ran into the line above.
+    display = display.copy(fontFamily = plain, fontSize = 40.sp, fontWeight = FontWeight.Light).inPhoneFont(),
+    screenTitle = screenTitle.copy(fontFamily = plain, fontWeight = FontWeight.Medium).inPhoneFont(),
+    // The size the bars' titles had: the step to 17 is Fraunces' own.
+    sectionTitle = sectionTitle.copy(fontFamily = plain, fontSize = 16.sp, fontWeight = FontWeight.Medium).inPhoneFont(),
     listHeadline = listHeadline.inPhoneFont(),
     meta = meta.inPhoneFont(),
     eyebrow = eyebrow.inPhoneFont(),
-    sheetTitle = sheetTitle.inPhoneFont(),
-    pageTitle = pageTitle.inPhoneFont(),
+    sheetTitle = sheetTitle.copy(fontFamily = plain, fontWeight = FontWeight.Light).inPhoneFont(),
+    pageTitle = pageTitle.copy(fontFamily = plain, fontWeight = FontWeight.Light).inPhoneFont(),
 )
 
 /**
@@ -100,14 +106,14 @@ private fun PtutType.inPhoneFont() = copy(
  * Display sizes carry negative tracking because large text set at zero reads loose; the design
  * puts that between −0.02 and −0.04em and the larger the size, the tighter it goes.
  */
-internal fun typographyOf(display: FontFamily, reading: FontFamily): Typography = Typography(
-    displayLarge = style(display, 40f, FontWeight.SemiBold, 46.sp, (-0.03).em),
-    displayMedium = style(display, 34f, FontWeight.SemiBold, 40.sp, (-0.03).em),
-    displaySmall = style(display, 28f, FontWeight.SemiBold, 34.sp, (-0.02).em),
-    headlineLarge = style(display, 26f, FontWeight.SemiBold, 32.sp, (-0.02).em),
-    headlineMedium = style(display, 24f, FontWeight.SemiBold, 30.sp, (-0.02).em),
-    headlineSmall = style(display, 22f, FontWeight.SemiBold, 28.sp, (-0.02).em),
-    titleLarge = style(display, 20f, FontWeight.SemiBold, 26.sp, (-0.02).em),
+internal fun typographyOf(display: FontFamily, reading: FontFamily, titles: FontWeight = FontWeight.SemiBold): Typography = Typography(
+    displayLarge = style(display, 40f, titles, 46.sp, (-0.03).em),
+    displayMedium = style(display, 34f, titles, 40.sp, (-0.03).em),
+    displaySmall = style(display, 28f, titles, 34.sp, (-0.02).em),
+    headlineLarge = style(display, 26f, titles, 32.sp, (-0.02).em),
+    headlineMedium = style(display, 24f, titles, 30.sp, (-0.02).em),
+    headlineSmall = style(display, 22f, titles, 28.sp, (-0.02).em),
+    titleLarge = style(display, 20f, titles, 26.sp, (-0.02).em),
     titleMedium = style(reading, 16f, FontWeight.Medium, 22.sp),
     titleSmall = style(reading, 14.5f, FontWeight.Medium, 20.sp),
     // Reading text a step up from the handoff (UX pass, Nov 2026): main text 16 at 1.5, the rest
@@ -134,15 +140,24 @@ data class PtutType(
     /** The `฿` and the satang beside the hero, set smaller so the digits carry the amount. */
     val heroSymbol: TextStyle,
     val heroFraction: TextStyle,
-    val sheet: TextStyle,
+    /** Reports and Check slip's amount, and Today's. Their `฿` stands raised, and they share [raisedFraction]. */
     val report: TextStyle,
+    val reportSymbol: TextStyle,
+    val day: TextStyle,
+    val daySymbol: TextStyle,
+    val raisedFraction: TextStyle,
+    /** The figure on a small card. */
+    val tile: TextStyle,
     val display: TextStyle,
     val screenTitle: TextStyle,
     val sectionTitle: TextStyle,
+    /** A shop, a group or a person in a row, and the amount across from it. */
+    val rowName: TextStyle,
+    val rowAmount: TextStyle,
     val listHeadline: TextStyle,
     val meta: TextStyle,
     val eyebrow: TextStyle,
-    /** Light 24 and light 28: a sheet's or empty state's heading, and a page's big heading. */
+    /** 24 and 28: a sheet's or empty state's heading, and a page's big heading. */
     val sheetTitle: TextStyle,
     val pageTitle: TextStyle,
     /** The day receipt's Geist Mono (#120, p09): a line, the shop's heading, and the ruled total. */
@@ -160,8 +175,9 @@ data class PtutType(
  */
 @Composable
 internal fun rememberPtutType(): PtutType {
-    val sky = skyTypeOf(geistFamily(), geistMonoFamily())
-    val written = if (drawnInPhoneFont()) sky.inPhoneFont() else sky
+    val geist = geistFamily()
+    val sky = skyTypeOf(geist, geistMonoFamily(), frauncesFamily(AMOUNT_WEIGHT), frauncesFamily(WORD_WEIGHT))
+    val written = if (drawnInPhoneFont()) sky.inPhoneFont(geist) else sky
     return written.cappedFor(LocalDensity.current)
 }
 
@@ -169,8 +185,12 @@ private fun PtutType.cappedFor(density: Density) = copy(
     hero = hero.cappedFor(density),
     heroSymbol = heroSymbol.cappedFor(density),
     heroFraction = heroFraction.cappedFor(density),
-    sheet = sheet.cappedFor(density),
     report = report.cappedFor(density),
+    reportSymbol = reportSymbol.cappedFor(density),
+    day = day.cappedFor(density),
+    daySymbol = daySymbol.cappedFor(density),
+    raisedFraction = raisedFraction.cappedFor(density),
+    tile = tile.cappedFor(density),
 )
 
 /** [moneySize], read through the platform's own sp-to-dp curve and handed back as sp. */
@@ -189,11 +209,17 @@ val LocalPtutType = staticCompositionLocalOf {
         hero = fallback.displayLarge,
         heroSymbol = fallback.headlineSmall,
         heroFraction = fallback.headlineSmall,
-        sheet = fallback.displayLarge,
         report = fallback.displayMedium,
+        reportSymbol = fallback.headlineSmall,
+        day = fallback.displayLarge,
+        daySymbol = fallback.headlineSmall,
+        raisedFraction = fallback.headlineSmall,
+        tile = fallback.headlineSmall,
         display = fallback.displaySmall,
         screenTitle = fallback.headlineSmall,
         sectionTitle = fallback.titleLarge,
+        rowName = fallback.titleMedium,
+        rowAmount = fallback.titleMedium,
         listHeadline = fallback.titleMedium,
         meta = fallback.labelMedium,
         eyebrow = fallback.labelSmall,

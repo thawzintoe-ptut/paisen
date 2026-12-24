@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The ring p (icon C): a lowercase p drawn from a sky rounded-square ring, with a white dot in its
-  counter. The background colour is the ink square.
+  The ring p (icon C): a lowercase p drawn from a pearl-grey rounded-square ring, with a white dot in its
+  counter. The background colour is the charcoal square.
 
   The paths sit in a 128-unit box, the 1024 iOS icon divided by 8, as in `BrandMark.kt`. The group
   maps that box onto the inner 72dp the launcher's mask can reach, so the 7-unit stroke lands as 3.9dp.
@@ -20,12 +20,12 @@
 
         <path
             android:pathData="M 57,32 H 71 A 14,14 0 0 1 85,46 V 60 A 14,14 0 0 1 71,74 H 57 A 14,14 0 0 1 43,60 V 46 A 14,14 0 0 1 57,32 Z"
-            android:strokeColor="#A9DCF7"
+            android:strokeColor="#DFDFDC"
             android:strokeWidth="7" />
 
         <path
             android:pathData="M 43,46 V 96"
-            android:strokeColor="#A9DCF7"
+            android:strokeColor="#DFDFDC"
             android:strokeLineCap="round"
             android:strokeWidth="7" />
 

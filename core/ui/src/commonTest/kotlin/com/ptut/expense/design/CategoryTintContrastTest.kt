@@ -1,5 +1,6 @@
 package com.ptut.expense.design
 
+import androidx.compose.ui.graphics.Color
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -17,9 +18,6 @@ class CategoryTintContrastTest {
     @Test
     fun skyTintsCarryTheirGlyph() = assertNoneBelow("sky", SkyCategoryTints.inkPairs())
 
-    @Test
-    fun skyNightTintsCarryTheirGlyph() = assertNoneBelow("sky night", SkyNightCategoryTints.inkPairs())
-
     /**
      * Both backgrounds a tint is drawn against: the page, and the white card a category row sits on.
      */
@@ -27,28 +25,27 @@ class CategoryTintContrastTest {
     fun skyTintsStandOffWhatTheyAreDrawnOn() =
         assertNoneBelow("sky", Sky.categoryTints.groundPairs(Sky))
 
+    /** Red means delete, a stopped import or an error; green is good news. A category wears neither. */
     @Test
-    fun skyNightTintsStandOffWhatTheyAreDrawnOn() =
-        assertNoneBelow("sky night", SkyNight.categoryTints.groundPairs(SkyNight))
+    fun noTintIsAReservedColour() {
+        val reserved = setOf(Sky.warn, Sky.warnInk, Sky.ok, Sky.accent)
 
-    /** Sky's reserved signals: alert red means delete or stale data, and sky is its one accent. */
-    @Test
-    fun noTintIsSkysAlertRedOrItsSky() {
-        val reserved = setOf(Sky.warn, Sky.warnInk, SkyNight.warnInk, Sky.accent)
-        val worn = (Sky.categoryTints.all + SkyNight.categoryTints.all).map { it.second.fill }
-
-        assertTrue(worn.none { it in reserved }, "a category tint reached a colour Sky reserves")
+        assertTrue(SkyCategoryTints.all.none { it.second.fill in reserved }, "a category tint reached a reserved colour")
     }
 
-    /** Six on offer, plus the theme's own primary. A seventh has to be added in both themes. */
+    /** FR-11: the look changed under the app, and a colour somebody picked did not. */
     @Test
-    fun bothThemesOfferTheSameSix() {
-        assertEquals(6, SkyCategoryTints.all.size)
-        assertEquals(
-            SkyCategoryTints.all.map { it.first },
-            SkyNightCategoryTints.all.map { it.first },
-        )
-    }
+    fun aPickedColourKeepsItsValue() = assertEquals(
+        mapOf(
+            CategoryTint.Teal to Color(0xFF0C4A45),
+            CategoryTint.Blue to Color(0xFF21407E),
+            CategoryTint.Violet to Color(0xFF5E2C76),
+            CategoryTint.Rose to Color(0xFF79203E),
+            CategoryTint.Moss to Color(0xFF194C14),
+            CategoryTint.Slate to Color(0xFF394352),
+        ),
+        SkyCategoryTints.all.associate { (tint, colors) -> tint to colors.fill },
+    )
 
     private fun assertNoneBelow(theme: String, pairs: List<Pair<String, Double>>) {
         val short = pairs.filter { it.second < FLOOR }.map { "${it.first} = ${round2(it.second)}:1" }

@@ -20,16 +20,16 @@ import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
-import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.ui.sky.SkyListScreen
 
-/** #96 (p12): one card per title, a sky medal, the name and the number behind it. */
+/** #96 (p12): one card per title, a grey medal, the name and the number behind it. */
 @Composable
 fun GroupAwardsView(uiState: GroupAwardsUiState?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     SkyListScreen(title = uiState?.title.orEmpty(), onBack = onBack, modifier = modifier) {
@@ -37,7 +37,7 @@ fun GroupAwardsView(uiState: GroupAwardsUiState?, onBack: () -> Unit, modifier: 
         uiState.line?.let { line ->
             item {
                 Row(Modifier.padding(horizontal = Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                     if (ptutCrewOn) MoneyCrew(kind = CrewKind.Bank, mood = CrewMood.Cheer, width = SkySizes.crewBeside)
                 }
             }
@@ -52,8 +52,7 @@ private fun AwardCard(award: AwardUiModel) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.sm)
-            .clip(PtutRadii.r20)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
             .padding(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),

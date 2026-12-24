@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sky's page colour, so the first frame and the app are one ground. -->
+    <color name="launch_ground">#DFDFDC</color>
+</resources>

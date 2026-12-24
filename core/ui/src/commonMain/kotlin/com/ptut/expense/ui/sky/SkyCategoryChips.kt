@@ -1,19 +1,13 @@
 package com.ptut.expense.ui.sky
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,7 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -38,7 +31,7 @@ import com.ptut.expense.domain.categories.sheetPickChanges
 import com.ptut.expense.locale.LocalCopy
 
 /**
- * Hick's law: [chips] shows three categories, then a More chip that opens every one of [all] in a
+ * Hick's law: [chips] shows four categories, then a More chip that opens every one of [all] in a
  * sheet. A tap keeps the chips where they are; a sheet pick not shown takes the last place.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,31 +83,18 @@ fun CategoryChipRow(
     }
 }
 
-/** "More ›" in the row's own chip shape; a screen reader hears how many wait behind it. */
+/** "More" in the row's own chip shape; a screen reader hears how many wait behind it. */
 @Composable
 private fun MoreChip(count: Int, height: Dp, onClick: () -> Unit) {
     val common = LocalCopy.current.common
-    val scheme = MaterialTheme.colorScheme
-    SkyChipTarget(
+    SkyChip(
+        label = common.more,
         selected = false,
         onClick = onClick,
+        height = height,
+        icon = PtutIcon.MoreHoriz.image,
         modifier = Modifier.semantics { contentDescription = if (count > 0) common.moreCategories(count) else common.more },
-    ) { press ->
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .heightIn(min = height)
-                .clip(CircleShape)
-                .then(press)
-                .background(scheme.tertiaryContainer)
-                .border(SkySizes.chipBorder, scheme.surfaceContainerHigh, CircleShape)
-                .padding(start = Spacing.s14, end = Spacing.xs),
-        ) {
-            Text(text = common.more, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface, maxLines = 1)
-            Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.chipGlyph))
-        }
-    }
+    )
 }
 
 @Composable

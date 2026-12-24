@@ -157,12 +157,12 @@ class AddViewModelTest : ViewModelTest() {
         )
         runCurrent()
 
-        assertEquals(listOf("transport", "bills", "food"), viewModel.uiState.value.chips.shown.map { it.id })
-        assertEquals(4, viewModel.uiState.value.chips.moreCount)
+        assertEquals(listOf("transport", "bills", "food", "groceries"), viewModel.uiState.value.chips.shown.map { it.id })
+        assertEquals(3, viewModel.uiState.value.chips.moreCount)
 
         viewModel.choose(Category.seed().first { it.id == "shopping" })
 
-        assertEquals(listOf("shopping", "transport", "bills"), viewModel.uiState.value.chips.shown.map { it.id })
+        assertEquals(listOf("shopping", "transport", "bills", "food"), viewModel.uiState.value.chips.shown.map { it.id })
     }
 
     @Test

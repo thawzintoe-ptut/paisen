@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyBottomSheet
@@ -42,7 +43,7 @@ fun NoteRow(memo: String?, onOpenMemo: () -> Unit) {
             .padding(vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(LocalCopy.current.common.note, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(LocalCopy.current.common.note, style = MaterialTheme.ptutType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         Text(
             text = memo ?: LocalCopy.current.shell.addANote,
             style = MaterialTheme.typography.titleSmall,
@@ -87,7 +88,7 @@ fun MemoSheet(memo: String?, onMemo: (String) -> Unit, onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = LocalCopy.current.common.cancel, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = LocalCopy.current.common.cancel, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(label = LocalCopy.current.shell.keepNote, onClick = { sheet.close { onMemo(text) } }, modifier = Modifier.weight(1.6f))
         }
     }

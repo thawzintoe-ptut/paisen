@@ -18,6 +18,15 @@
 		<string>fetch</string>
 		<string>remote-notification</string>
 	</array>
+	<!-- The launch frame is the app's own ground, so opening it does not flash white. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchGround</string>
+	</dict>
+	<!-- The look is light only, so the launch frame, keyboard and dialogs stay light in dark mode. -->
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<!-- The free stand-in for push until there is an APNs key: PushDelegate.swift, IosSharedRefresh.kt. -->
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>

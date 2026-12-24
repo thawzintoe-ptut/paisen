@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,12 +16,12 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.InsetPill
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
@@ -40,25 +39,22 @@ fun SkyTopBar(
     /** A form closes rather than going back: an arrow would promise a step back it does not make. */
     backIcon: PtutIcon = PtutIcon.ArrowBack,
     backLabel: String = LocalCopy.current.common.back,
+    titleModifier: Modifier = Modifier,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Layout(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SkySizes.topBar)
-            .padding(horizontal = Spacing.s6),
+            .padding(horizontal = Spacing.s13),
         content = {
             Box(Modifier.layoutId(LEAD)) {
                 if (onBack != null) SkyBarIconAction(icon = backIcon, label = backLabel, onClick = onBack)
             }
-            Text(
+            SkyName(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.layoutId(TITLE).semantics { heading() },
+                style = MaterialTheme.ptutType.sectionTitle,
+                modifier = Modifier.layoutId(TITLE).then(titleModifier).semantics { heading() },
             )
             Box(Modifier.layoutId(TRAIL)) { trailing?.invoke() }
         },
@@ -78,7 +74,7 @@ fun SkyTopBar(
     }
 }
 
-/** A glyph in a Sky bar: back, close, pencil, plus or ⋯, drawn at 24 in a 44 target and named for screen readers. */
+/** A glyph in a Sky bar: back, close, pencil, plus or ⋯, on a pale circle and named for screen readers. */
 @Composable
 fun SkyBarIconAction(icon: PtutIcon, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
@@ -86,13 +82,13 @@ fun SkyBarIconAction(icon: PtutIcon, label: String, onClick: () -> Unit, modifie
         modifier = modifier
             .size(Sizes.minTouchTarget)
             // Back, close and edit give under the finger like every other button.
-            .tappable(CircleShape, Role.Button, pressScale = ICON_PRESS, onClick = onClick),
+            .tappable(RoundButton, Role.Button, pressScale = ICON_PRESS, ground = Modifier.glassCard(RoundButton), onClick = onClick),
     ) {
         Icon(
             imageVector = icon.image,
             contentDescription = label,
             tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(SkySizes.barGlyph),
+            modifier = Modifier.size(SkySizes.roundGlyph),
         )
     }
 }
@@ -119,5 +115,8 @@ fun SkyLargeTitle(text: String, modifier: Modifier = Modifier) {
 private const val LEAD = "lead"
 private const val TITLE = "title"
 private const val TRAIL = "trail"
+
+/** 42 painted in the 48 a finger needs. */
+private val RoundButton = InsetPill((Sizes.minTouchTarget - SkySizes.roundButton) / 2)
 
 private const val ICON_PRESS = 0.86f

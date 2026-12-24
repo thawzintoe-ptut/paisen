@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ptut.expense.design.PtutIcon
@@ -33,6 +35,7 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutReduceMotion
+import com.ptut.expense.design.ptutType
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeMoney
 import com.ptut.expense.domain.Satang
@@ -45,6 +48,7 @@ import com.ptut.expense.domain.spoken
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.sync.SyncHealth
+import com.ptut.expense.ui.sky.AmountSize
 import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyRollingAmount
@@ -105,7 +109,7 @@ fun Member.initial(): String = initialOf(name)
 
 /** A day's heading in a feed: TODAY, or "MON 12 NOV". */
 internal fun dayHeading(date: LocalDate, today: LocalDate): String =
-    if (date == today) AppText.copy.common.today.uppercase() else date.dayLabel().uppercase()
+    if (date == today) AppText.copy.common.today else date.dayLabel()
 
 /** A person's avatar letter: the first of their name, or "?" for a blank one. */
 internal fun initialOf(name: String): String = name.trim().firstOrNull()?.uppercase() ?: "?"
@@ -120,7 +124,7 @@ internal fun BalanceTone.personWord(): String {
     }
 }
 
-/** A member as p26–p31 draw them: an initial on pale sky, or "You" on ink. */
+/** A member: an initial on white, or "You" on ink. */
 @Composable
 fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle) {
     val you = LocalCopy.current.common.you
@@ -129,7 +133,7 @@ fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, si
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.ptut.infoBg),
+            .background(if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.ptut.raised),
     ) {
         // The circle does not grow, so "သင်" at a large font setting would be cut by it.
         CappedFontScale(max = 1f) {
@@ -145,11 +149,11 @@ fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, si
 }
 
 /**
- * A group's icon on a circle: sky for a trip, ink for a home (p26). The icon syncs from every
+ * A group's icon on a white circle. The icon syncs from every
  * member's phone, so a glyph this build does not know (an older build's "plane") draws as a group.
  */
 @Composable
-fun GroupTile(icon: String, ink: Boolean, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle, name: String? = null) {
+fun GroupTile(icon: String, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle, name: String? = null) {
     // With a name, its words pick the icon and a small motion; with none, the icon the group was given, still.
     val picked = remember(name) { name?.let(::groupIconFor) }
     Box(
@@ -157,12 +161,12 @@ fun GroupTile(icon: String, ink: Boolean, modifier: Modifier = Modifier, size: D
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (ink) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer),
+            .background(MaterialTheme.ptut.raised),
     ) {
         Icon(
             imageVector = (picked?.icon ?: PtutIcon.find(icon) ?: PtutIcon.Group).image,
             contentDescription = null,
-            tint = if (ink) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
+            tint = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.size(SkySizes.rowGlyph).then(if (name != null) Modifier.groupMotion(picked?.motion ?: GroupMotion.Bob) else Modifier),
         )
     }
@@ -206,9 +210,8 @@ private const val FULL_TURN = 360f
 private const val TWO_PI = 6.2831855f
 
 /**
- * p26 and p27's big figure: the symbol and the fraction smaller, in the balance's colour. On the
- * group's sky hero the label takes [labelColor] = heroOn, since grey there is 3.81:1. [money] is
- * what the groups count in, not the home's (#48).
+ * A balance standing on the sky: what it is in words, then the figure in the balance's colour.
+ * [money] is what the groups count in, not the home's (#48).
  */
 @Composable
 fun SharedHero(
@@ -216,19 +219,22 @@ fun SharedHero(
     amount: Satang,
     tint: Color,
     modifier: Modifier = Modifier,
-    labelColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     money: HomeMoney = Home.money,
+    size: AmountSize = AmountSize.Page,
 ) {
     val parts = amount.formatParts(money)
-    Column(modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$label, ${amount.spoken(money)}" }) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = labelColor)
+    Column(
+        modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = "$label, ${amount.spoken(money)}" },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(label, style = MaterialTheme.ptutType.sectionTitle, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
         // #200: a new balance rolls to its figure, so the change is seen as well as read.
         SkyRollingAmount(
-            symbol = "${parts.symbol} ",
+            symbol = if (size == AmountSize.Card) "${parts.symbol} " else parts.symbol,
             whole = parts.whole,
             fraction = parts.fraction,
             color = tint,
-            modifier = Modifier.padding(top = Spacing.xs),
+            size = size,
         )
     }
 }

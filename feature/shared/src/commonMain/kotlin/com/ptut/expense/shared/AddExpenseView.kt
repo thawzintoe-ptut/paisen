@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -37,6 +39,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -51,16 +54,21 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.categories.chips
 import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.QuickSplit
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.inAppDigits
+import com.ptut.expense.ui.AppDigits
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.CategoryChipRow
 import com.ptut.expense.ui.sky.SkyBarIconAction
@@ -76,6 +84,7 @@ import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkySegmentedToggle
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.SkyWarningBanner
+import com.ptut.expense.ui.sky.drawStripes
 
 /** The actions Add expense and Split options send back to [AddExpenseViewModel]. */
 data class AddExpenseActions(
@@ -109,7 +118,7 @@ fun AddExpenseView(
 ) {
     val text = LocalCopy.current
     when (uiState) {
-        AddExpenseUiState.Missing -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
+        AddExpenseUiState.Missing -> Column(modifier.fillMaxSize().skyGround().imePadding()) {
             SkyTopBar(title = text.shared.expense.addExpense, onBack = actions.onClose, backIcon = PtutIcon.Close, backLabel = text.common.close)
             SkyEmptyState(
                 headline = text.shared.thisGroupIsGone,
@@ -138,7 +147,8 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
     // #214: back, the iOS swipe and ✕ ask before a changed form is lost.
     AskBeforeLeaving(changed = asksFirst, onAsk = { sheet = SHEET_DISCARD })
     // As Record payment and Join: the keyboard pushes Save and its hint up instead of covering them.
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(
             title = if (state.isEdit) words.editExpense else words.addExpense,
             onBack = { if (asksFirst) sheet = SHEET_DISCARD else actions.onClose() },
@@ -151,7 +161,7 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             },
         )
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md),
+            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Pill(text = state.groupLine, icon = PtutIcon.Work, onClick = null)
@@ -301,16 +311,15 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
     }
 }
 
-/** The grey card: who paid and how it splits in one line, and what that means for you under it. */
+/** The card: who paid and how it splits in one line, and what that means for you under it. */
 @Composable
 private fun PaidAndSplit(state: AddExpenseUiState.Ready, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.shared.expense
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r22)
-            .background(MaterialTheme.colorScheme.surface)
-            .tappable(PtutRadii.r22, Role.Button, onClick = onClick)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
     ) {
         Text(text.paidAndSplit, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -397,9 +406,10 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
     val modes = SplitMode.entries
     var payerOpen by rememberSaveable { mutableStateOf(false) }
     CloseOnBack { actions.onOpenSplit(false) }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = split.title, onBack = { actions.onOpenSplit(false) })
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -408,7 +418,7 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
-                Text(text.shared.paidBy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(text.shared.paidBy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Text(state.payerName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 if (!state.form.locked) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
             }
@@ -495,9 +505,9 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
 
 @Composable
 private fun Progress(fraction: Float, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().height(SkySizes.shareBar).clip(CircleShape).background(MaterialTheme.colorScheme.surface)) {
-        Box(Modifier.fillMaxWidth(fraction).height(SkySizes.shareBar).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-    }
+    val fill = MaterialTheme.colorScheme.onSurface
+    val rest = MaterialTheme.ptut.meterRest
+    Spacer(modifier.fillMaxWidth().height(SkySizes.shareBar).drawBehind { drawStripes(SkySizes.stripeSmall, SkySizes.stripeSmallGap, color = fill, rest = rest, share = fraction) })
 }
 
 /** p28's centre: the amount in its own currency, typed with the number keyboard. */
@@ -523,16 +533,17 @@ private fun AmountField(
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Text(symbol, style = MaterialTheme.ptutType.heroSymbol, color = MaterialTheme.colorScheme.onSurface)
         Box(contentAlignment = Alignment.CenterStart) {
-            if (text.isEmpty()) Text("0", style = MaterialTheme.ptutType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (text.isEmpty()) Text("0".inAppDigits(), style = MaterialTheme.ptutType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
             BasicTextField(
                 value = text,
                 onValueChange = onText,
                 readOnly = readOnly,
                 singleLine = true,
                 textStyle = MaterialTheme.ptutType.hero.copy(color = MaterialTheme.colorScheme.onSurface),
+                visualTransformation = AppDigits,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                modifier = Modifier.width(SkySizes.amountField).focusRequester(focus).semantics { contentDescription = label },
+                modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = Sizes.minTouchTarget).focusRequester(focus).semantics { contentDescription = label },
             )
         }
     }
@@ -545,18 +556,19 @@ private fun NumberField(text: String, onText: (String) -> Unit, label: String, m
         onValueChange = onText,
         singleLine = true,
         textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+        visualTransformation = AppDigits,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
             .heightIn(min = SkySizes.search)
             .clip(PtutRadii.r12)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.ptut.raised)
             .padding(horizontal = Spacing.s12, vertical = Spacing.s10)
             .semantics { contentDescription = label },
     )
 }
 
-/** p29: a grey field; the one being edited gets an ink outline. */
+/** p29: a white field; the one being edited gets an ink outline. */
 @Composable
 private fun WeightField(text: String, onText: (String) -> Unit, suffix: String, label: String) {
     var focused by rememberSaveable { mutableStateOf(false) }
@@ -565,8 +577,8 @@ private fun WeightField(text: String, onText: (String) -> Unit, suffix: String, 
             .width(SkySizes.weightField)
             .heightIn(min = SkySizes.search)
             .clip(PtutRadii.r14)
-            .background(MaterialTheme.colorScheme.surface)
-            .then(if (focused) Modifier.border(SkySizes.chipBorder, MaterialTheme.colorScheme.onSurface, PtutRadii.r14) else Modifier)
+            .background(MaterialTheme.ptut.raised)
+            .then(if (focused) Modifier.border(SkySizes.focusEdge, MaterialTheme.colorScheme.onSurface, PtutRadii.r14) else Modifier)
             .padding(horizontal = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -575,6 +587,7 @@ private fun WeightField(text: String, onText: (String) -> Unit, suffix: String, 
             onValueChange = onText,
             singleLine = true,
             textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.End),
+            visualTransformation = AppDigits,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             modifier = Modifier
@@ -586,7 +599,7 @@ private fun WeightField(text: String, onText: (String) -> Unit, suffix: String, 
     }
 }
 
-/** A pill-shaped chip: the group line, the sky currency chip, or a value with a chevron. */
+/** A pill-shaped chip: the group line, the currency chip, or a value with a chevron. */
 @Composable
 private fun Pill(
     text: String,
@@ -595,28 +608,23 @@ private fun Pill(
     modifier: Modifier = Modifier,
     sky: Boolean = false,
     chevron: Boolean = onClick != null && !sky,
-    white: Boolean = false,
 ) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (sky) scheme.onPrimaryContainer else scheme.onSurface
     Row(
         modifier = modifier
             .heightIn(min = SkySizes.search)
             .clip(CircleShape)
-            .background(
-                when {
-                    sky -> MaterialTheme.colorScheme.primaryContainer
-                    white -> MaterialTheme.colorScheme.tertiaryContainer
-                    else -> MaterialTheme.colorScheme.surface
-                },
-            )
+            .background(if (sky) scheme.primaryContainer else MaterialTheme.ptut.raised)
             .then(if (onClick != null) Modifier.tappable(CircleShape, Role.Button, onClick = onClick) else Modifier)
             .padding(horizontal = Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        icon?.let { Icon(it.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph)) }
-        Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-        if (chevron) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
-        if (sky && onClick != null) Icon(PtutIcon.ChevronDown.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
+        icon?.let { Icon(it.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph)) }
+        Text(text, style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
+        if (chevron) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+        if (sky && onClick != null) Icon(PtutIcon.ChevronDown.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
     }
 }
 

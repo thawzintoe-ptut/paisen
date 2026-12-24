@@ -48,7 +48,6 @@ import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
-import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Direction
@@ -375,7 +374,7 @@ private fun VoiceControls(
     }
 }
 
-/** "မြန်မာ ⌄": painted small inside a 44 tap area. */
+/** "မြန်မာ ⌄": painted small inside a 48 tap area. */
 @Composable
 private fun VoiceLanguagePill(language: SpeechLanguage, onClick: () -> Unit) {
     val text = LocalCopy.current.add
@@ -433,7 +432,7 @@ private fun VoiceLanguageSheet(
             SkyButton(
                 label = copy.add.downloadVoice(voice.language.fullName),
                 onClick = onDownload,
-                kind = SkyButtonKind.Outline,
+                kind = SkyButtonKind.Second,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             )
         }
@@ -469,7 +468,7 @@ private fun OnlineAsk(language: SpeechLanguage, onListen: () -> Unit, onTypeInst
             modifier = Modifier.padding(top = Spacing.xs),
         )
         SkyButton(text.listenOnline, onClick = { sheet.close(onListen) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(text.typeInstead, onClick = { sheet.close(onTypeInstead) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.typeInstead, onClick = { sheet.close(onTypeInstead) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -526,30 +525,26 @@ private fun DraftAmount(
     val common = LocalCopy.current.common
     val ink = if (kind == Direction.Income) MaterialTheme.ptut.ok else MaterialTheme.ptut.signatureInk
     val currencyTitle = currencyCopy().currencyTitle
-    Row(verticalAlignment = Alignment.Bottom) {
-        // A tap on the sign opens the currency list, in builds that offer it; a 44 tap area around it.
-        Text(
-            text = symbol,
-            style = MaterialTheme.ptutType.heroSymbol,
-            color = ink,
-            modifier = Modifier
-                .padding(end = Spacing.xxs, bottom = Spacing.xs)
-                .then(
-                    if (onSymbol == null) {
-                        Modifier
-                    } else {
-                        Modifier
-                            .sizeIn(minWidth = Sizes.minTouchTarget, minHeight = Sizes.minTouchTarget)
-                            .semantics { contentDescription = "$currencyTitle, $symbol" }
-                            .tappable(PtutRadii.r12, Role.Button, onClick = onSymbol)
-                    },
-                ),
-        )
-        KeyboardAmountField(entry = entry, onType = onType, label = common.amount, openOnStart = true, color = ink)
-    }
+    KeyboardAmountField(
+        entry = entry,
+        onType = onType,
+        label = common.amount,
+        openOnStart = true,
+        symbol = symbol,
+        color = ink,
+        // A tap on the sign opens the currency list, in builds that offer it; a 48 tap area around it.
+        symbolModifier = if (onSymbol == null) {
+            Modifier
+        } else {
+            Modifier
+                .sizeIn(minWidth = Sizes.minTouchTarget, minHeight = Sizes.minTouchTarget)
+                .semantics { contentDescription = "$currencyTitle, $symbol" }
+                .tappable(PtutRadii.r12, Role.Button, onClick = onSymbol)
+        },
+    )
 }
 
-/** The foreign amount in baht and its rate, or a prompt for one; a 44 tap target that opens [RateSheet]. */
+/** The foreign amount in baht and its rate, or a prompt for one; a 48 tap target that opens [RateSheet]. */
 @Composable
 private fun RateLine(line: String, asking: Boolean, onClick: () -> Unit) {
     val ink = if (asking) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -590,7 +585,7 @@ private fun RateSheet(uiState: AddUiState, onRate: (String) -> Unit, onClose: (k
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = common.cancel, onClick = { sheet.close { onClose(false) } }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = common.cancel, onClick = { sheet.close { onClose(false) } }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(label = common.done, onClick = { sheet.close { onClose(true) } }, modifier = Modifier.weight(1.6f))
         }
     }

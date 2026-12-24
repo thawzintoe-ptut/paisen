@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,12 +46,16 @@ import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.QrPaper
+import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.domain.shared.PaymentMethod
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.ui.AppDigits
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -83,10 +89,11 @@ fun RecordPaymentView(
     val leave: () -> Unit = { if (asksFirst) askDiscard = true else onClose() }
     // #6: back, the iOS swipe, ✕ and Cancel ask before a changed payment is lost.
     AskBeforeLeaving(changed = asksFirst, onAsk = { askDiscard = true })
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer).imePadding()) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(title = words.title, onBack = leave, backIcon = PtutIcon.Close, backLabel = text.common.close)
         if (state == null) return@Column GroupGone(status = text.shared.expense.goneStatus)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md)) {
+        Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.Center,
@@ -95,7 +102,7 @@ fun RecordPaymentView(
                 Person(name = state.fromName, label = state.fromLabel, isMe = state.fromIsMe)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = Spacing.sm)) {
                     if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Walk, width = SkySizes.crewSmall)
-                    Text(words.paidCaps, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(words.paid, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                     SkyHairline(Modifier.width(SkySizes.payAvatar))
                 }
                 Person(name = state.toName, label = state.toLabel, isMe = state.toIsMe)
@@ -108,9 +115,10 @@ fun RecordPaymentView(
                         onValueChange = onAmount,
                         singleLine = true,
                         textStyle = MaterialTheme.ptutType.hero.copy(color = MaterialTheme.colorScheme.onSurface),
+                        visualTransformation = AppDigits,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.width(SkySizes.amountField).semantics { contentDescription = words.amountPaid },
+                        modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = Sizes.minTouchTarget).semantics { contentDescription = words.amountPaid },
                     )
                 }
             }
@@ -138,7 +146,7 @@ fun RecordPaymentView(
             state.promptPayQr?.let { qr ->
                 val qrPainter = rememberQrCodePainter(qr)
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.md).clip(PtutRadii.r22).background(MaterialTheme.colorScheme.surface).padding(Spacing.md),
+                    modifier = Modifier.fillMaxWidth().padding(top = Spacing.md).glassCard().padding(Spacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     // White under the code in every theme, or a dark surface hides it from the camera.
@@ -152,7 +160,7 @@ fun RecordPaymentView(
             }
             state.askToPay?.let { ask ->
                 val share = rememberShareText()
-                SkyButton(ask.label, onClick = { share(ask.message) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+                SkyButton(ask.label, onClick = { share(ask.message) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
             }
             Text(
                 words.onlyRecords,
@@ -174,7 +182,7 @@ fun RecordPaymentView(
             modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(text.common.cancel, onClick = leave, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(text.common.cancel, onClick = leave, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(state.buttonLabel, onClick = onRecord, enabled = state.canSave, modifier = Modifier.weight(1.5f))
         }
     }
@@ -218,7 +226,7 @@ private fun OpenBankApp(qr: Painter) {
                 if (banks.canList) listing = true else banks.sharePng(png)
             }
         },
-        kind = SkyButtonKind.Outline,
+        kind = SkyButtonKind.Second,
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
     )
     line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs)) }
@@ -243,7 +251,7 @@ private fun OpenBankApp(qr: Painter) {
                             banks.open(app)
                         }
                     },
-                    kind = SkyButtonKind.Outline,
+                    kind = SkyButtonKind.Second,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12),
                 )
             }

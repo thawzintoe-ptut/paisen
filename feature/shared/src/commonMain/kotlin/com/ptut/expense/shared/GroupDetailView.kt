@@ -1,8 +1,5 @@
 package com.ptut.expense.shared
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -29,7 +25,6 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,18 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
-import com.ptut.expense.design.GlassBackdrop
-import com.ptut.expense.design.GlassSurface
 import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
@@ -58,12 +48,12 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
-import com.ptut.expense.design.glassSource
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
-import com.ptut.expense.design.ptutMotion
-import com.ptut.expense.design.ptutReduceMotion
-import com.ptut.expense.design.rememberGlassBackdrop
+import com.ptut.expense.design.raised
+import com.ptut.expense.design.skyGround
+import com.ptut.expense.design.skyStrip
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.shared.GroupRemoval
 import com.ptut.expense.domain.shared.GroupType
@@ -77,6 +67,7 @@ import com.ptut.expense.platform.notify.rememberNotificationAsk
 import com.ptut.expense.sync.push.pushConfigured
 import com.ptut.expense.ui.play.PlayStamp
 import com.ptut.expense.ui.play.StampTone
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -85,11 +76,14 @@ import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyLoadingRows
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyPlaceholderBlock
 import com.ptut.expense.ui.sky.SkyProgress
+import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.skyArrive
+import com.ptut.expense.ui.sky.skyShared
 
 /** #137: p27's sky field over a white sheet of expenses and payments, with the ink add button. */
 @Composable
@@ -122,7 +116,7 @@ fun GroupDetailView(
     // Only when the group had to be found first; one opened from the Shared tab is there already.
     val arrive = Modifier.skyArrive(ready = uiState != GroupDetailUiState.Loading)
     when (uiState) {
-        GroupDetailUiState.Loading -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+        GroupDetailUiState.Loading -> Column(modifier.fillMaxSize().skyGround()) {
             SkyTopBar(title = text.group, onBack = onBack)
             // The balance's place, then the expenses under it.
             SkyLoadingRows(
@@ -133,7 +127,7 @@ fun GroupDetailView(
             )
         }
 
-        GroupDetailUiState.Missing -> Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+        GroupDetailUiState.Missing -> Column(modifier.fillMaxSize().skyGround()) {
             SkyTopBar(title = text.group, onBack = onBack)
             SkyEmptyState(
                 headline = text.thisGroupIsGone,
@@ -147,12 +141,13 @@ fun GroupDetailView(
         }
 
         is GroupDetailUiState.Loaded -> Loaded(
-            uiState, onBack, onSettleUp, onBalances, onAddExpense, onOpenExpense, invite, onRepeat, onOpenRepeat, manage, refreshing, onRefresh, tabs, modifier.then(arrive), play, onAddAgain,
+            uiState, onBack, onSettleUp, onBalances, onAddExpense, onOpenExpense, invite, onRepeat, onOpenRepeat, manage, refreshing, onRefresh, tabs, modifier, play, onAddAgain, arrive,
         )
     }
 }
 
 private const val GROUP_LOADING_ROWS = 4
+private const val TABS_KEY = "tabs"
 
 @Composable
 private fun Loaded(
@@ -172,6 +167,7 @@ private fun Loaded(
     modifier: Modifier = Modifier,
     play: GroupPlayEntries = GroupPlayEntries(),
     onAddAgain: (amount: String, description: String) -> Unit = { _, _ -> },
+    arrive: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.shared
     var menu by rememberSaveable { mutableStateOf(false) }
@@ -218,22 +214,27 @@ private fun Loaded(
             inviteStep = STEP_SIGN_IN
         }
     }
-    // The feed scrolls under the add button, which shows it through iOS glass (#123).
-    val glass = rememberGlassBackdrop()
     val pull = rememberPullToRefreshState()
     val list = rememberLazyListState()
+    val bar = with(LocalDensity.current) { SkySizes.topBar.roundToPx() }
     Box(
         modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .skyGround()
+            // After the ground, so only the group fades in.
+            .then(arrive)
             .pullToRefresh(isRefreshing = refreshing, state = pull, enabled = state.canRefresh, onRefresh = onRefresh),
     ) {
         Column(Modifier.fillMaxSize()) {
-            // Back and the menu stay; the name rises into the bar as the big header scrolls under it.
-            CollapsingGroupBar(name = state.name, list = list, onBack = onBack, onMenu = { menu = true })
-            LazyColumn(Modifier.fillMaxSize().glassSource(glass), state = list) {
+            SkyTopBar(
+                title = state.name,
+                onBack = onBack,
+                titleModifier = Modifier.skyShared(SkySharedKey(state.groupId, SkySharedKey.Part.Name)),
+                trailing = { SkyBarIconAction(icon = PtutIcon.MoreHoriz, label = text.detail.more, onClick = { menu = true }) },
+            )
+            LazyColumn(Modifier.fillMaxSize(), state = list) {
                 item(key = "header") {
-                    Column(Modifier.fillMaxWidth().background(MaterialTheme.ptut.heroBg).padding(bottom = Spacing.lg)) {
+                    Column(Modifier.fillMaxWidth().padding(bottom = Spacing.sm)) {
                         GroupHeader(
                             state,
                             onSignIn = { inviteStep = STEP_SIGN_IN_AGAIN },
@@ -245,7 +246,14 @@ private fun Loaded(
                     }
                 }
                 play.allSquare?.let { square -> item(key = "all-square") { AllSquareCard(square) } }
-                stickyHeader(key = "tabs") { GroupTabRow(tabs.selected, activityCount = tabs.activity?.fresh?.size ?: 0, onSelect = tabs.onSelect) }
+                stickyHeader(key = TABS_KEY) {
+                    GroupTabRow(
+                        tabs.selected,
+                        activityCount = tabs.activity?.fresh?.size ?: 0,
+                        onSelect = tabs.onSelect,
+                        modifier = Modifier.skyStrip { bar + (list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == TABS_KEY }?.offset ?: 0) },
+                    )
+                }
                 when (tabs.selected) {
                     GroupTab.Expenses -> expensesTab(
                         state,
@@ -265,7 +273,7 @@ private fun Loaded(
         }
         // #65: an empty group asks for its first expense in place, so the + waits until there is one.
         if (state.hasActivity) {
-            AddButton(glass, onClick = onAddExpense, modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.md))
+            AddButton(onClick = onAddExpense, modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.md))
         }
         // Below the status bar, so the spinner never sits under the clock.
         PullToRefreshDefaults.Indicator(
@@ -289,9 +297,9 @@ private fun Loaded(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                GroupTile(icon = state.icon, ink = false, name = state.name)
+                GroupTile(icon = state.icon, name = state.name)
                 Column(Modifier.weight(1f)) {
-                    Text(state.name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    SkyName(state.name, style = MaterialTheme.typography.titleLarge)
                     Text(text.home.peopleCount(state.members.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
@@ -438,47 +446,6 @@ private fun Loaded(
             reason = text.sync.signInAgainReason,
             onSignedIn = { inviteStep = null },
             onDismiss = { inviteStep = null },
-        )
-    }
-}
-
-/**
- * The pinned top bar, as UIKit's large title runs it: the header's name scrolls under the bar, and once
- * it is gone the small title fades in on its own clock, not the finger's, and out the same way.
- */
-@Composable
-private fun CollapsingGroupBar(name: String, list: LazyListState, onBack: () -> Unit, onMenu: () -> Unit) {
-    val text = LocalCopy.current.shared
-    val motion = MaterialTheme.ptutMotion
-    val nameRow = with(LocalDensity.current) { SkySizes.groupFab.toPx() }
-    val collapsed by remember(list) {
-        derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset >= nameRow }
-    }
-    val shown by animateFloatAsState(
-        targetValue = if (collapsed) 1f else 0f,
-        animationSpec = if (ptutReduceMotion) {
-            snap()
-        } else {
-            tween(motion.scrim.inWholeMilliseconds.toInt(), easing = if (collapsed) motion.standard else motion.exit)
-        },
-    )
-    Box(Modifier.fillMaxWidth().background(MaterialTheme.ptut.heroBg).clipToBounds()) {
-        SkyTopBar(
-            title = "",
-            onBack = onBack,
-            trailing = { SkyBarIconAction(icon = PtutIcon.MoreHoriz, label = text.detail.more, onClick = onMenu) },
-        )
-        Text(
-            text = name,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.ptut.heroOn,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(horizontal = Sizes.minTouchTarget + Spacing.sm)
-                .graphicsLayer { alpha = shown }
-                .semantics { heading() },
         )
     }
 }
@@ -695,7 +662,7 @@ private fun RemovePeopleSheet(others: List<GroupPersonUiModel>, onRemove: (id: S
                 Text(words.removeUnsettled(person.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.ptut.warnInk, modifier = Modifier.padding(top = Spacing.xs))
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-                SkyButton(text.common.keepIt, onClick = { asking = null }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+                SkyButton(text.common.keepIt, onClick = { asking = null }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
                 SkyButton(
                     text.shared.expense.remove,
                     onClick = {
@@ -767,7 +734,7 @@ private fun RemoveGroupSheet(
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SkyButton(text.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(text.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(
                 when {
                     unsent -> words.leaveAnyway
@@ -815,22 +782,24 @@ internal fun ExpenseRow(row: GroupFeedRow.Expense, onClick: () -> Unit) {
             .heightIn(min = SkySizes.transactionRow)
             .tappable(PtutRadii.r12, Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.s20, vertical = Spacing.xs),
+            .padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GroupTile(icon = row.icon, ink = true)
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (row.isNew) NewDot()
-                Text(row.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(row.word, style = MaterialTheme.typography.bodySmall, color = row.tone.ink())
-            Text(row.amount, style = MaterialTheme.typography.titleMedium, color = row.tone.ink())
-        }
+        GroupTile(icon = row.icon)
+        WordsAndMoney(
+            words = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (row.isNew) NewDot()
+                    SkyName(row.title)
+                }
+                Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            },
+            money = {
+                Text(row.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                SkyAmount(row.amount, color = row.tone.ink())
+            },
+        )
     }
 }
 
@@ -847,12 +816,12 @@ private fun PaymentSheet(
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.detailTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
         Text(row.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xxs))
-        Text(row.amount, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs))
+        SkyAmount(row.amount, cents = MaterialTheme.ptut.cents, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = Spacing.xs))
         Text(row.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         Text(row.occurred, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(row.recorded, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         reactions?.let { ReactionRow(it, onReact, Modifier.padding(top = Spacing.md)) }
-        SkyButton(text.remove, onClick = { sheet.close(onRemove) }, kind = SkyButtonKind.DangerOutline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.remove, onClick = { sheet.close(onRemove) }, kind = SkyButtonKind.DangerSecond, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
     }
 }
 
@@ -870,7 +839,7 @@ private fun RemovePaymentSheet(shared: Boolean, onConfirm: () -> Unit, onDismiss
             modifier = Modifier.padding(top = Spacing.xs),
         )
         SkyButton(text.remove, onClick = { sheet.close(onConfirm) }, kind = SkyButtonKind.Danger, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(copy.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(copy.common.keepIt, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -883,50 +852,43 @@ internal fun PaymentRow(row: GroupFeedRow.Payment, onClick: () -> Unit) {
             .heightIn(min = SkySizes.transactionRow)
             .tappable(PtutRadii.r12, Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.s20, vertical = Spacing.xs),
+            .padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.ptut.raised),
         ) {
             Icon(PtutIcon.Cash.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (row.isNew) NewDot()
-                Text(row.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                SkyName(row.title, maxLines = Int.MAX_VALUE)
             }
             Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(row.amount, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        SkyAmount(row.amount)
     }
 }
 
-/** p27: a floating add button that keeps the group as context, in ruby like every Add. */
+/** p27: a floating add button that keeps the group as context, white like the bar's Add. */
 @Composable
-private fun AddButton(glass: GlassBackdrop, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = LocalCopy.current.shared.detail.addAnExpense
-    GlassSurface(
-        backdrop = glass,
-        shape = CircleShape,
-        fill = MaterialTheme.ptut.signature,
-        tint = ADD_GLASS_TINT,
+    Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(SkySizes.groupFab)
-            .tappable(CircleShape, Role.Button, onClick = onClick)
+            .size(SkySizes.navAdd)
+            .tappable(CircleShape, Role.Button, ground = Modifier.raised(), onClick = onClick)
             .semantics { contentDescription = label },
     ) {
-        Icon(PtutIcon.Add.image, contentDescription = null, tint = MaterialTheme.ptut.onSignature, modifier = Modifier.size(SkySizes.barGlyph))
+        Icon(PtutIcon.Add.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.navAddGlyph))
     }
 }
 
-/** Ruby glass over the feed: the white plus keeps 6.68:1 (day) and 4.70:1 (night) even over white. */
-private const val ADD_GLASS_TINT = 0.9f
-
-/** A row another member added since the last visit (research finding 5). Ruby: something waits for you. */
+/** A row another member added since the last visit (research finding 5). */
 @Composable
 internal fun NewDot() {
     val label = LocalCopy.current.shared.detail.newRow
@@ -953,7 +915,7 @@ private fun groupPlayRows(play: GroupPlayEntries, pick: (() -> Unit) -> () -> Un
     )
 }
 
-/** #95: everyone is settled, and a stamp is in this phone's book. Ink and sky, never ruby (R3). */
+/** #95: everyone is settled, and a stamp is in this phone's book. Never a warning (R3). */
 @Composable
 private fun AllSquareCard(square: AllSquareUiModel) {
     Row(
@@ -961,15 +923,17 @@ private fun AllSquareCard(square: AllSquareUiModel) {
             .fillMaxWidth()
             .padding(horizontal = Spacing.sm)
             .padding(top = Spacing.sm)
-            .clip(PtutRadii.r20)
-            .background(MaterialTheme.ptut.accent)
+            .glassCard()
             .padding(Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-            Text(square.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.ptut.accentOn)
-            Text(square.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.ptut.accentOn)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                Icon(PtutIcon.Check.image, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(SkySizes.cardGlyph))
+                Text(square.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Text(square.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (ptutCrewOn) {
                 Row(Modifier.padding(top = Spacing.xs), verticalAlignment = Alignment.Bottom) {
                     MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall)

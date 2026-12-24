@@ -53,6 +53,8 @@ data class TodayPlay(
     val firstWeek: Boolean = false,
     /** Which of the seven waiting days this is, 1 on the day of first run; 0 outside the first week. */
     val firstWeekDay: Int = 0,
+    /** The first seven days after first run, with Play on or off: last week was before this reader had the app. */
+    val newHere: Boolean = false,
     /** #104: the open jar and how full it is, or null with no goal or the jar switched off. */
     val jar: TodayJar? = null,
 ) {
@@ -110,8 +112,8 @@ class ObserveTodayPlayUseCase(
                 // M02: Not today puts the nudge away until tomorrow.
                 .let { jar -> if (goalDays.any { it.goalId == goal.id && it.day == today }) jar.copy(under = null) else jar }
         }
-        val firstWeek = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY) && (parts.any || extras.anyButJar)
-        if (firstWeek) {
+        val newHere = welcomedOn != null && today < welcomedOn.plus(FIRST_WEEK_DAYS, DateTimeUnit.DAY)
+        if (newHere && (parts.any || extras.anyButJar)) {
             val goalId = goals.lastOrNull { it.archivedAtEpochMillis == null }?.id.takeIf { extras.jar }
             return@combine TodayPlay(
                 // #147 (ADR 0002): the To check streak shows from day 1; games and stamps still wait.
@@ -119,6 +121,7 @@ class ObserveTodayPlayUseCase(
                 shelf = PlayShelf(jar = goalId != null, goalId = goalId),
                 firstWeek = true,
                 firstWeekDay = (welcomedOn.daysUntil(today) + 1).coerceIn(1, FIRST_WEEK_DAYS),
+                newHere = true,
                 jar = jar,
             )
         }
@@ -145,6 +148,7 @@ class ObserveTodayPlayUseCase(
                 closeMonth = closeMonth(today, months).takeIf { extras.close },
                 score = extras.score,
             ),
+            newHere = newHere,
             jar = jar,
         )
     }.distinctUntilChanged().flowOn(work)

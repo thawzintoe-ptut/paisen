@@ -44,9 +44,9 @@ fun DebugSlipPanel(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            SkyButton("Readable", onClick = onInjectReadable, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton("Same shop", onClick = onInjectSameMerchant, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
-            SkyButton("Thai only", onClick = onInjectUnreadable, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton("Readable", onClick = onInjectReadable, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
+            SkyButton("Same shop", onClick = onInjectSameMerchant, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
+            SkyButton("Thai only", onClick = onInjectUnreadable, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
         }
         Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
     }

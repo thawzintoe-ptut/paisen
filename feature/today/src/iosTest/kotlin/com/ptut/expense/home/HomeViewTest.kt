@@ -1,17 +1,32 @@
 package com.ptut.expense.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.PtutTheme
 import com.ptut.expense.domain.DEFAULT_COLOR
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.ImportFix
@@ -19,8 +34,12 @@ import com.ptut.expense.domain.MetaParts
 import com.ptut.expense.domain.PeriodSummary
 import com.ptut.expense.domain.Provenance
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.formatCompactParts
+import com.ptut.expense.locale.Language
+import com.ptut.expense.locale.LocalCopy
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class HomeViewTest {
@@ -128,9 +147,9 @@ class HomeViewTest {
             )
         }
 
-        listOf("A quiet day so far.", "17 slips need you", "Wed 12 Aug · Food & drink").forEach { text ->
-            onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text))
-            onNodeWithText(text).assertIsDisplayed()
+        listOf(hasText("A quiet day so far."), hasContentDescription("17 slips need you. Six new shops"), hasText("Wed 12 Aug · Food & drink")).forEach { it ->
+            onNode(hasScrollToNodeAction()).performScrollToNode(it)
+            onNode(it).assertIsDisplayed()
         }
     }
 
@@ -148,15 +167,75 @@ class HomeViewTest {
         assertEquals(true, openedLedger)
     }
 
+    @Test
+    fun onlyOneCardIsTinted() = runComposeUiTest {
+        var state by mutableStateOf(full())
+        setContent { Home(state) }
+        onAllNodesWithTag(WAITING_CARD).assertCountEquals(1)
+
+        state = full().copy(review = null, jar = jar(nudged = true))
+        onAllNodesWithTag(WAITING_CARD).assertCountEquals(1)
+
+        state = full().copy(importStatus = ImportStatusUiModel.Broken("4 days"))
+        onAllNodesWithTag(WAITING_CARD).assertCountEquals(0)
+    }
+
+    @Test
+    fun aSingleLastCardFillsTheRow() = runComposeUiTest {
+        setContent { Home(full().copy(review = null)) }
+
+        val week = onNodeWithContentDescription("This week ฿1,690").getUnclippedBoundsInRoot()
+        val goal = onNodeWithContentDescription("A trip, 64% full").getUnclippedBoundsInRoot()
+        assertTrue(goal.right - goal.left > (week.right - week.left) * 1.9f)
+    }
+
+    @Test
+    fun oneWaitingSlipOpensItself() = runComposeUiTest {
+        var opened: String? = null
+        setContent { Home(full(), onOpenReview = { opened = it }) }
+
+        onNodeWithTag(WAITING_CARD).performClick()
+        assertEquals("q1", opened)
+    }
+
+    /** AC-8: 360 wide, text at twice its size, a six-digit day, week and month. */
+    @Test
+    fun sixDigitsFitInThaiAndBurmeseAtTheLargestText() = runComposeUiTest {
+        var language by mutableStateOf(Language.Thai)
+        val amounts = "฿345,690"
+        setContent {
+            PtutTheme {
+                CompositionLocalProvider(LocalCopy provides language.copy, LocalDensity provides Density(LocalDensity.current.density, fontScale = 2f)) {
+                    Box(Modifier.width(360.dp)) {
+                        Home(full().copy(summary = summary(Satang(12_345_600)), week = MoneyTileUiModel(amounts, "฿12,210", "week"), month = MoneyTileUiModel(amounts, "฿12,210", "month")))
+                    }
+                }
+            }
+        }
+
+        listOf(Language.Thai, Language.Burmese).forEach { next ->
+            language = next
+            waitForIdle()
+            val amount = onNode(hasContentDescription("123,456", substring = true)).getUnclippedBoundsInRoot()
+            assertTrue(amount.left >= 0.dp && amount.right <= 360.dp, "$next: the amount runs off the screen")
+            listOf("week", "month").forEach { name ->
+                onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription(name))
+                val card = onNodeWithContentDescription(name).getUnclippedBoundsInRoot()
+                assertTrue(card.left >= 0.dp && card.right <= 360.dp, "$next: $name runs off the screen")
+            }
+        }
+    }
+
     @Composable
     private fun Home(
         uiState: HomeUiState,
+        onOpenReview: (String?) -> Unit = {},
         onFixImport: (ImportFix) -> Unit = {},
         onOpenTransaction: (String) -> Unit = {},
         onOpenLedger: () -> Unit = {},
     ) = HomeView(
         uiState = uiState,
-        onOpenReview = { _ -> },
+        onOpenReview = onOpenReview,
         onOpenLedger = onOpenLedger,
         onAddByHand = {},
         onFixImport = onFixImport,
@@ -173,12 +252,7 @@ class HomeViewTest {
         savedMore: Int = 0,
     ) = HomeUiState.Success(
         heroLabel = "Spent today · Fri 14 Aug",
-        summary = PeriodSummary(
-            income = Satang.Zero,
-            expense = spent,
-            net = -spent,
-            count = transactions.size,
-        ),
+        summary = summary(spent, transactions.size),
         transactions = transactions,
         importStatus = status,
         isScanning = false,
@@ -186,6 +260,33 @@ class HomeViewTest {
         review = review,
         savedToday = saved,
         savedTodayMore = savedMore,
+    )
+
+    private fun summary(spent: Satang, count: Int = 1) = PeriodSummary(income = Satang.Zero, expense = spent, net = -spent, count = count)
+
+    private fun full() = success(
+        spent = Satang(65_500),
+        review = ReviewCardUiModel(title = "1 slip to check", detail = "One new shop", slipId = "q1", count = "1"),
+    ).copy(
+        week = MoneyTileUiModel("฿1,690", "฿210 less", "This week ฿1,690"),
+        month = MoneyTileUiModel("฿1,230", null, "This month ฿1,230"),
+        jar = jar(),
+    )
+
+    private fun jar(nudged: Boolean = false) = JarCardUiModel(
+        open = ShelfItemUiModel(ShelfEntry.Jar, "Goal jar", "account_balance_wallet", "g1"),
+        goalId = "g1",
+        name = "A trip by October",
+        saved = Satang(512_000).formatCompactParts(),
+        ofTarget = "of ฿8,000",
+        fraction = 0.64f,
+        label = "64% full",
+        percent = "64",
+        goal = "A trip",
+        plan = null,
+        thisWeek = null,
+        nudge = "You spent ฿80 less than a usual Friday.".takeIf { nudged },
+        putIn = "Put ฿80 in the jar".takeIf { nudged },
     )
 
     private fun row() = TransactionRowUiModel(

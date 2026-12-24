@@ -7,8 +7,8 @@
 <title>Join a group on PaiSen</title>
 <style>
   /* #202: static, no scripts but the code reader and Copy, no tracking. */
-  :root { --ink: #0B0B0C; --soft: #5B6168; --sky: #A9DCF7; --card: #F3F5F7; --bg: #FFFFFF; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #F2F4F6; --soft: #A9B0B7; --sky: #2C5F7C; --card: #1C1F22; --bg: #0F1113; } }
+  :root { --ink: #232322; --main: #414140; --on-main: #FFFFFF; --soft: #575753; --card: #FFFFFF; --bg: #DFDFDC; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #F0F0EE; --main: #DFDFDC; --on-main: #232322; --soft: #B4B4AF; --card: #262625; --bg: #1B1B1A; } }
   body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 40px 16px; color: var(--ink); background: var(--bg); }
   main { max-width: 440px; margin: 0 auto; }
   h1 { font-weight: 400; font-size: 28px; margin: 0 0 8px; }
@@ -17,7 +17,7 @@
   .stores { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
   .store { display: block; text-align: center; padding: 14px 16px; border-radius: 999px; text-decoration: none; font-weight: 600; min-height: 20px; }
   button.store { width: 100%; font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
-  .ink { background: var(--ink); color: var(--bg); }
+  .ink { background: var(--main); color: var(--on-main); }
   .outline { border: 1px solid var(--ink); color: var(--ink); }
   .soon { opacity: 0.6; pointer-events: none; }
   .store[hidden] { display: none; }

@@ -1,28 +1,31 @@
 package com.ptut.expense.shared
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,23 +45,32 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.CardFill
+import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SharedArt
+import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.ink
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.raised
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.Separators
@@ -70,22 +82,26 @@ import com.ptut.expense.domain.shared.SharedTextLimits
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.sync.InviteLinks
+import com.ptut.expense.ui.sky.AmountSize
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
+import com.ptut.expense.ui.sky.SkyCardPiece
 import com.ptut.expense.ui.sky.SkyChange
 import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyChoice
 import com.ptut.expense.ui.sky.SkyChoiceSheet
-import com.ptut.expense.ui.sky.SkyHairline
-import com.ptut.expense.ui.sky.SkyHeroCard
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyLoadingRows
-import com.ptut.expense.ui.sky.SkyPageSheet
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkySharedKey
 import com.ptut.expense.ui.sky.SkySubChip
 import com.ptut.expense.ui.sky.SkyTextAction
+import com.ptut.expense.ui.sky.SkyViewAllPill
+import com.ptut.expense.ui.sky.SkyWordsAndPill
+import com.ptut.expense.ui.sky.largeText
 import com.ptut.expense.ui.sky.skyArrive
 import com.ptut.expense.ui.sky.skyItem
 import com.ptut.expense.ui.sky.skyShared
@@ -119,14 +135,17 @@ fun SharedView(
     }
 
     val arrive = Modifier.skyArrive(ready = uiState != SharedUiState.Loading)
+    val list = rememberLazyListState()
+    val scroll = rememberScrollState()
     val body: @Composable (Modifier) -> Unit = { inner ->
-        Box(inner.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+        Box(inner.fillMaxSize()) {
             // Group cards' place, under the bar, until the groups are read.
             SkyLoadingRows(loading = uiState == SharedUiState.Loading, rows = SHARED_LOADING_ROWS, modifier = Modifier.padding(top = SkySizes.topBar + Spacing.md))
             when (uiState) {
                 SharedUiState.Loading -> Unit
 
                 is SharedUiState.Empty -> NothingShared(
+                    scroll = scroll,
                     // One tap, one group: a trip by default, renamed later in Group settings if it is not one.
                     onStartGroup = { onCreateGroup(GroupType.Trip.label(), GroupType.Trip, GroupType.Trip.defaultIcon(), emptyList(), Home.money.code) },
                     onJoinCode = { sheet = SHEET_CODE },
@@ -135,6 +154,7 @@ fun SharedView(
 
                 is SharedUiState.Ready -> Balances(
                     state = uiState,
+                    list = list,
                     onAdd = { sheet = SHEET_CHOICE },
                     onPay = onPay,
                     onSignIn = { sheet = SHEET_SIGN_IN },
@@ -149,9 +169,9 @@ fun SharedView(
     }
     // Above everything, and only when there is something: what was typed and did not go is never hidden.
     if (uiState.lost.isEmpty()) {
-        body(modifier)
+        body(modifier.skyGround())
     } else {
-        Column(modifier) {
+        Column(modifier.skyGround()) {
             LostChanges(uiState.lost, onDismissLost)
             body(Modifier.weight(1f))
         }
@@ -204,7 +224,7 @@ fun SharedView(
 /** #194: one line per change a group that has left this phone would not take, each put away with Done. */
 @Composable
 private fun LostChanges(lost: List<LostChangeUiModel>, onDismiss: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.tertiaryContainer).statusBarsPadding().padding(horizontal = Spacing.md, vertical = Spacing.xs)) {
+    Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Spacing.md, vertical = Spacing.xs)) {
         lost.forEach { change ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(change.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -214,10 +234,11 @@ private fun LostChanges(lost: List<LostChangeUiModel>, onDismiss: (String) -> Un
     }
 }
 
-/** p26: the net first, its two halves in one line, the payment to make next, then groups and the way to People. */
+/** The net on the sky, its two halves in one line, the payment to make next, then groups, people and activity. */
 @Composable
 private fun Balances(
     state: SharedUiState.Ready,
+    list: LazyListState,
     onAdd: () -> Unit,
     onPay: (String, String, String, String) -> Unit,
     onSignIn: () -> Unit,
@@ -228,55 +249,33 @@ private fun Balances(
     modifier: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.shared
-    // Painted the sheet's colour, so a short sheet still reaches the bottom; the grey page is drawn
-    // only where the group cards and the sheet's rounded top sit.
-    LazyColumn(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    LazyColumn(state = list, modifier = modifier.fillMaxSize()) {
         item {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.tertiaryContainer)
-                    .padding(horizontal = Spacing.md)
-                    .padding(bottom = Spacing.md),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.topBar),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text.title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
+            Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().heightIn(min = SkySizes.topBar), verticalAlignment = Alignment.CenterVertically) {
                     // Join first: it is the one people look for when a friend sends a code.
                     SkyBarIconAction(icon = PtutIcon.Key, label = text.home.joinWithCode, onClick = onJoinCode)
+                    Text(
+                        text.title,
+                        style = MaterialTheme.ptutType.sectionTitle,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
                     SkyBarIconAction(icon = PtutIcon.GroupAdd, label = text.home.newGroupOrPerson, onClick = onAdd)
                 }
-                // #131: one hero card for every money, none while only solo groups have no balance.
-                // #48: a second money gets its own figure and line under the first, never one sum.
-                if (state.overall.isNotEmpty()) {
-                    SkyHeroCard(modifier = Modifier.padding(top = Spacing.sm)) {
-                        Box(Modifier.fillMaxWidth()) {
-                            Column {
-                                state.overall.forEachIndexed { index, line ->
-                                    SharedHero(
-                                        label = line.label,
-                                        amount = line.amount,
-                                        tint = line.tone.ink(),
-                                        labelColor = MaterialTheme.ptut.heroOn,
-                                        money = line.money,
-                                        modifier = if (index == 0) Modifier else Modifier.padding(top = Spacing.md),
-                                    )
-                                    if (line.showHalves) HalvesLine(line, modifier = Modifier.padding(top = Spacing.xs))
-                                }
-                            }
-                            // V2 C18: Money in the card's corner, as on Today's hero.
-                            if (ptutCrewOn) {
-                                MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside, modifier = Modifier.align(Alignment.TopEnd))
-                            }
-                        }
-                    }
+                // None while only solo groups have no balance (#131). A second money gets its own
+                // figure and line under the first, never one sum (#48).
+                state.overall.forEachIndexed { index, line ->
+                    SharedHero(
+                        label = line.label,
+                        amount = line.amount,
+                        tint = line.tone.ink(),
+                        money = line.money,
+                        size = if (index == 0) AmountSize.Page else AmountSize.Card,
+                        modifier = Modifier.padding(top = if (index == 0) Spacing.xs else Spacing.md),
+                    )
+                    if (line.showHalves) HalvesLine(line, modifier = Modifier.padding(top = Spacing.xs))
                 }
                 state.payNext?.let { pay ->
                     PayNextCard(
@@ -288,36 +287,34 @@ private fun Balances(
                 }
                 // #196: one quiet line while a change waits; nothing when all is sent.
                 SkyChange(target = state.syncLine) { line ->
-                    line?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs)) }
+                    line?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, modifier = Modifier.padding(top = Spacing.s12))
+                    }
                 }
-                if (state.signedOut) {
-                    SkyTextAction(label = text.signIn, onClick = onSignIn, enabled = true, modifier = Modifier.offset(x = -Spacing.xs))
-                }
+                if (state.signedOut) SkyTextAction(label = text.signIn, onClick = onSignIn, enabled = true)
             }
         }
         items(state.groups, key = { it.id }) { group ->
-            GroupCard(
-                group = group,
-                onClick = { onOpenGroup(group.id) },
-                modifier = skyItem().background(MaterialTheme.colorScheme.surface).padding(horizontal = Spacing.sm).padding(top = Spacing.s12),
-            )
+            val first = group.id == state.groups.first().id
+            // More air under the balance than between two cards.
+            val firstTop = if (state.payNext == null) Spacing.s12 else SkySizes.cardGap
+            SkyCardPiece(CardPart.of(first, last = group.id == state.groups.last().id), skyItem().padding(top = firstTop.takeIf { first } ?: Spacing.none)) {
+                GroupRow(group, onClick = { onOpenGroup(group.id) }, modifier = Modifier.padding(top = if (first) Spacing.s6 else Spacing.none))
+            }
+        }
+        if (onOpenPeople != null) {
+            item { PeopleCard(state.people, allNames = state.peopleLine, onClick = onOpenPeople, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
         }
         item {
-            Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface)) {
-                SkyPageSheet(modifier = Modifier.padding(top = Spacing.md)) {
-                    if (onOpenPeople != null) {
-                        LinkRow(icon = PtutIcon.Group, label = text.people, line = state.peopleLine, onClick = onOpenPeople)
-                        SkyHairline(modifier = Modifier.padding(vertical = Spacing.xs))
-                    }
-                    LinkRow(icon = PtutIcon.History, label = text.activity, onClick = onOpenActivity)
-                    Spacer(Modifier.height(SkySizes.pillClearance))
-                }
+            Box(Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.s6)) {
+                LinkRow(icon = PtutIcon.History, label = text.activity, onClick = onOpenActivity)
             }
+            Spacer(Modifier.height(SkySizes.pillClearance))
         }
     }
 }
 
-/** The two halves of the net in one line; what you owe keeps the ruby of money going out (15 Oct). */
+/** The two halves of the net in one line; what you owe keeps the ink of money going out. */
 @Composable
 private fun HalvesLine(line: OverallUiModel, modifier: Modifier = Modifier) {
     val owe = MaterialTheme.ptut.signatureInk
@@ -329,54 +326,102 @@ private fun HalvesLine(line: OverallUiModel, modifier: Modifier = Modifier) {
                 withStyle(SpanStyle(color = owe)) { append(oweLine) }
             }
         },
-        style = MaterialTheme.typography.bodyLarge,
-        color = LocalContentColor.current,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        textAlign = TextAlign.Center,
         modifier = modifier,
     )
 }
 
 @Composable
-private fun GroupCard(group: SharedGroupRowUiModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun GroupRow(group: SharedGroupRowUiModel, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r22)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .tappable(PtutRadii.r22, Role.Button, onClick = onClick)
+            .heightIn(min = SkySizes.transactionRow)
+            .tappable(PtutRadii.r12, Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+            .padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GroupTile(icon = group.icon, ink = group.inkTile, name = group.name, modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Circle)))
+        GroupTile(icon = group.icon, name = group.name)
+        WordsAndMoney(
+            words = {
+                SkyName(group.name, modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Name)))
+                Text(group.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // What others wrote since this phone last opened the group.
+                group.news?.let { news ->
+                    Text(news, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.ptut.signatureInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            money = {
+                SkyAmount(group.amount, color = group.tone.ink())
+                Text(group.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+        )
+    }
+}
+
+/** A row's words with its money at the end. Large text puts the money under them, or the name is cut to a few letters. */
+@Composable
+internal fun RowScope.WordsAndMoney(words: @Composable ColumnScope.() -> Unit, money: @Composable ColumnScope.() -> Unit) {
+    if (largeText) {
         Column(Modifier.weight(1f)) {
-            Text(
-                group.name,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.skyShared(SkySharedKey(group.id, SkySharedKey.Part.Name)),
-            )
-            Text(group.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // What others wrote since this phone last opened the group, in the ruby of "waiting for you".
-            group.news?.let { news ->
-                Text(news, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.ptut.signatureInk, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            words()
+            money()
         }
-        Column(horizontalAlignment = Alignment.End) {
-            Text(group.word, style = MaterialTheme.typography.bodySmall, color = group.tone.ink())
-            Text(group.amount, style = MaterialTheme.typography.titleMedium, color = group.tone.ink())
+    } else {
+        Column(Modifier.weight(1f), content = words)
+        Column(horizontalAlignment = Alignment.End, content = money)
+    }
+}
+
+/** Who you split with and where you stand with each. The whole card opens People. */
+@Composable
+private fun PeopleCard(people: List<SharedPersonUiModel>, allNames: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s6),
+    ) {
+        SkyWordsAndPill(
+            words = { Text(LocalCopy.current.shared.people, style = MaterialTheme.ptutType.sectionTitle, color = scheme.onSurface) },
+            pill = { SkyViewAllPill() },
+            ink = scheme.onSurface,
+            modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget),
+        )
+        if (people.size > PEOPLE_SHOWN) {
+            Text(allNames, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        people.take(PEOPLE_SHOWN).forEach { person ->
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.transactionRow),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MemberAvatar(label = person.initial, isMe = false)
+                WordsAndMoney(
+                    words = {
+                        SkyName(person.name)
+                        Text(person.word, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                    },
+                    money = { SkyAmount(person.amount, color = person.tone.ink()) },
+                )
+            }
         }
     }
 }
 
-/**
- * People's and Activity's way in, drawn as a row people can see is tappable: a glyph tile, the
- * name, its line, and a chevron, on the sheet's row height. A bare text action read as a heading.
- */
+private const val PEOPLE_SHOWN = 3
+
+/** Activity's way in, drawn as a row people can see is tappable: a glyph on a circle, the name and a chevron. */
 @Composable
-private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit, line: String? = null) {
+private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -388,15 +433,12 @@ private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit, line: St
     ) {
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.ptut.raised),
         ) {
             Icon(icon.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
         }
-        Column(Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            line?.takeIf { it.isNotEmpty() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        }
-        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.rowGlyph))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
     }
 }
 
@@ -405,28 +447,27 @@ private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit, line: St
  * when groups started to sync (13 Oct), so the copy is #136's.
  */
 @Composable
-private fun NothingShared(onStartGroup: () -> Unit, onJoinCode: () -> Unit, modifier: Modifier = Modifier) {
+private fun NothingShared(scroll: ScrollState, onStartGroup: () -> Unit, onJoinCode: () -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.shared
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(horizontal = Spacing.md),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.topBar),
         ) {
-            Text(text.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(text.title, style = MaterialTheme.ptutType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
         }
         Box(
             Modifier
                 .padding(top = Spacing.sm)
                 .fillMaxWidth()
                 .aspectRatio(SkySizes.illustrationRatio)
-                .clip(PtutRadii.r28)
-                .background(MaterialTheme.ptut.barTrack),
+                .glassCard(PtutRadii.r28),
+            contentAlignment = Alignment.Center,
         ) { if (ptutCrewOn) SharedCrew() else SharedArt() }
         Text(
             text.home.emptyTitle,
@@ -458,8 +499,8 @@ private fun AddChoiceSheet(onNewGroup: () -> Unit, onNewPerson: () -> Unit, onJo
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.home.add, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         SkyButton(text.newGroup, onClick = { sheet.close(onNewGroup) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
-        SkyButton(text.home.newPerson, onClick = { sheet.close(onNewPerson) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
-        SkyButton(text.home.joinWithCode, onClick = { sheet.close(onJoinCode) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.home.newPerson, onClick = { sheet.close(onNewPerson) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.home.joinWithCode, onClick = { sheet.close(onJoinCode) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 
@@ -697,23 +738,36 @@ private fun SharedCrew() {
 private const val SEAT_LINE = 2
 private const val SEAT_DASH = 3f
 
-/** Board 30: the one payment you owe, as a ruby row with a chevron. The whole card opens it. */
+/** The one payment you owe, on the charcoal of what waits for you. The whole card opens it; the pill only says so. */
 @Composable
 private fun PayNextCard(title: String, line: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.ptut.onSignature
+    val on = CardFill.Waiting.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
     Row(
         modifier = modifier
-            .clip(PtutRadii.r20)
-            .tappable(PtutRadii.r20, Role.Button, onClick = onClick)
-            .background(MaterialTheme.ptut.signature)
+            .glassCard(fill = CardFill.Waiting)
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
             .padding(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = ink)
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).background(on.inner, CircleShape)) {
+            Icon(PtutIcon.Schedule.image, contentDescription = null, tint = on.ink, modifier = Modifier.size(SkySizes.rowGlyph))
         }
-        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+        SkyWordsAndPill(
+            words = {
+                Column {
+                    SkyName(title, color = on.ink, maxLines = Int.MAX_VALUE)
+                    Text(line, style = MaterialTheme.typography.bodySmall, color = on.quiet)
+                }
+            },
+            pill = {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = SkySizes.chip).raised().padding(horizontal = Spacing.sm).clearAndSetSemantics {}) {
+                    Text(LocalCopy.current.shared.home.payAction, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                }
+            },
+            modifier = Modifier.weight(1f),
+            ink = on.ink,
+        )
     }
 }

@@ -12,6 +12,7 @@ import com.ptut.expense.domain.ReviewReason
 import com.ptut.expense.domain.TargetProgress
 import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.UsualDay
+import com.ptut.expense.domain.WeekPace
 import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.inside
 import com.ptut.expense.domain.ledger.LedgerSnapshot
@@ -24,6 +25,7 @@ import com.ptut.expense.domain.spendPerDay
 import com.ptut.expense.domain.summarise
 import com.ptut.expense.domain.thisWeek
 import com.ptut.expense.domain.usualDay
+import com.ptut.expense.domain.weekPace
 import kotlinx.datetime.LocalDate
 
 /** Home's three spans (#157, p05). The ranges are Reports' own, on Asia/Bangkok. */
@@ -55,6 +57,8 @@ data class HomeSummary(
     val usualDay: UsualDay?,
     /** The month so far beside a usual one, on the Today tab only; null until the whole ledger answers. */
     val monthPace: MonthPace?,
+    /** This week so far beside the same days of last week, on the Today tab only; null until the whole ledger answers. */
+    val weekPace: WeekPace?,
     /** #128: this week Monday to Sunday, a day each, on the Today tab only; null until the whole ledger answers. */
     val weekByDay: List<DaySpend>?,
     /** The period's spending by category, biggest first. */
@@ -105,6 +109,7 @@ class GetHomeSummaryUseCase {
             savedToday = history.savedOn(today),
             usualDay = if (period == HomePeriod.Today) history.usualDay(today) else null,
             monthPace = if (period == HomePeriod.Today && ledger is LedgerSnapshot.Rows) history.monthPace(today) else null,
+            weekPace = if (period == HomePeriod.Today && ledger is LedgerSnapshot.Rows) history.weekPace(today) else null,
             weekByDay = if (period == HomePeriod.Today && ledger is LedgerSnapshot.Rows) history.spendPerDay(ReportPeriod.Week.rangeContaining(today)) else null,
             byCategory = transactions.spendByCategory(categories, names.unknown, names.unsorted),
             target = target?.takeIf { period == HomePeriod.Week }?.let { TargetWeek(it.categoryId, history.thisWeek(it, today)) },

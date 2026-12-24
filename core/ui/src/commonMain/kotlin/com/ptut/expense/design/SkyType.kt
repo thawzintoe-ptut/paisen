@@ -4,10 +4,13 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.ptut.expense.resources.Res
+import com.ptut.expense.resources.fraunces_variable
 import com.ptut.expense.resources.geist_bold
 import com.ptut.expense.resources.geist_light
 import com.ptut.expense.resources.geist_medium
@@ -34,39 +37,67 @@ internal fun geistMonoFamily() = FontFamily(
     Font(Res.font.geist_mono_semibold, FontWeight.SemiBold),
 )
 
+/** Fraunces, the soft serif of amounts and, in English, of titles. One file holds every cut, so each family names its [weight]. */
+@Composable
+internal fun frauncesFamily(weight: Int) = FontFamily(
+    Font(
+        Res.font.fraunces_variable,
+        FontWeight.Normal,
+        variationSettings = FontVariation.Settings(
+            FontVariation.weight(weight),
+            FontVariation.Setting("SOFT", 60f),
+            FontVariation.Setting("WONK", 0f),
+            FontVariation.Setting("opsz", 30f),
+        ),
+    ),
+)
+
+internal const val AMOUNT_WEIGHT = 360
+internal const val WORD_WEIGHT = 400
+
 /**
- * Sky's slots are p02's sizes, line heights and tracking in Geist. Sky draws no 600, so a
- * SemiBold slot drops to Medium.
+ * Sky's slots are p02's sizes, line heights and tracking: titles in [words] when given, the rest in
+ * Geist. Sky draws no 600, so a SemiBold slot drops to Medium. Beside [words] a title asks for Normal,
+ * or a `฿` the phone's font fills in would stand out bold.
  */
-internal fun skyTypography(geist: FontFamily): Typography =
-    typographyOf(display = geist, reading = geist).atMostMedium()
+internal fun skyTypography(geist: FontFamily, words: FontFamily? = null): Typography =
+    (if (words == null) typographyOf(geist, geist) else typographyOf(words, geist, titles = FontWeight.Normal)).atMostMedium()
 
 /**
  * Sky's own roles, measured from its artboards where they and p02 disagree (spec 2026-10-09,
- * sections 5 and 6): tight amounts and medium titles. #127: amounts are medium, their symbol and
- * fraction regular (V2 A5); the display headline stays light.
+ * sections 5 and 6). Amounts are in [amounts], and titles and names in [words], the same serif a little
+ * heavier. The currency sign and everything under 15sp stay in [geist].
  */
-internal fun skyTypeOf(geist: FontFamily, mono: FontFamily = geist) = PtutType(
-    hero = style(geist, 52f, FontWeight.Medium, 0.92.em, (-0.04).em),
+internal fun skyTypeOf(geist: FontFamily, mono: FontFamily = geist, amounts: FontFamily = geist, words: FontFamily = amounts) = PtutType(
+    hero = style(amounts, 52f, FontWeight.Normal, 0.92.em, (-0.04).em),
     heroSymbol = style(geist, 26f, FontWeight.Normal, 1.2.em),
-    heroFraction = style(geist, 30f, FontWeight.Normal, 1.2.em),
-    sheet = style(geist, 48f, FontWeight.Medium, 0.95.em, (-0.04).em),
-    report = style(geist, 46f, FontWeight.Medium, 1.em, (-0.04).em),
-    display = style(geist, 52f, FontWeight.Light, 52.sp, (-0.04).em),
-    screenTitle = style(geist, 34f, FontWeight.Medium, 40.sp, (-0.02).em),
-    sectionTitle = style(geist, 17.5f, FontWeight.Medium, 23.sp),
-    // A row's name at the main text size, its meta and eyebrow at the 13 and 12 floors (UX pass, Nov 2026).
-    listHeadline = style(geist, 16f, FontWeight.Medium, 22.sp),
+    heroFraction = style(amounts, 30f, FontWeight.Normal, 1.2.em),
+    report = style(amounts, 64f, FontWeight.Normal, 1.1.em, (-0.045).em).snug(),
+    reportSymbol = style(geist, 27f, FontWeight.Normal, 1.2.em),
+    day = style(amounts, 88f, FontWeight.Normal, 1.05.em, (-0.045).em).snug(),
+    daySymbol = style(geist, 34f, FontWeight.Normal, 1.2.em),
+    raisedFraction = style(amounts, 28f, FontWeight.Normal, 1.2.em, (-0.02).em),
+    tile = style(amounts, 25f, FontWeight.Normal, 30.sp, (-0.02).em),
+    display = style(words, 52f, FontWeight.Normal, 52.sp, (-0.04).em),
+    screenTitle = style(words, 34f, FontWeight.Normal, 40.sp, (-0.02).em),
+    // Fraunces looks smaller than Geist, so a title, a name and an amount are a step or two larger than their Geist neighbours.
+    sectionTitle = style(words, 17f, FontWeight.Normal, 22.sp),
+    rowName = style(words, 16f, FontWeight.Normal, 22.sp),
+    rowAmount = style(amounts, 16f, FontWeight.Normal, 22.sp),
+    listHeadline = style(geist, 15f, FontWeight.Medium, 20.sp),
     meta = style(geist, 13f, FontWeight.Normal, 18.sp),
     eyebrow = style(geist, 12f, FontWeight.Bold, 16.sp, 0.08.em),
-    // headlineMedium and displaySmall at 300, the weight Sky's headings use.
-    sheetTitle = style(geist, 24f, FontWeight.Light, 30.sp, (-0.02).em),
-    pageTitle = style(geist, 28f, FontWeight.Light, 34.sp, (-0.02).em),
+    // headlineMedium and displaySmall at the one weight Fraunces has here.
+    sheetTitle = style(words, 24f, FontWeight.Normal, 30.sp, (-0.02).em),
+    pageTitle = style(words, 28f, FontWeight.Normal, 34.sp, (-0.02).em),
     // p09's receipt, measured off the artboard: lines at 14, the heading spaced out, the total large.
     receipt = style(mono, 14f, FontWeight.Normal, 22.sp),
     receiptHeading = style(mono, 13f, FontWeight.SemiBold, 18.sp, 0.2.em),
     receiptTotal = style(mono, 26f, FontWeight.SemiBold, 32.sp),
 )
+
+/** The serif asks for a line taller than its size; the two largest amounts keep to their own, so nothing drifts away from them. */
+private fun TextStyle.snug() = copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Proportional, LineHeightStyle.Trim.None))
 
 private fun Typography.atMostMedium() = copy(
     displayLarge = displayLarge.atMostMedium(),

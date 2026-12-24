@@ -3,7 +3,6 @@ package com.ptut.expense.shared
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,7 +23,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -47,6 +45,7 @@ import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
@@ -113,7 +112,7 @@ fun WhoPaysWheelView(
                 SkyButton(
                     result.addLabel,
                     onClick = { onAdd(result.memberId) },
-                    kind = SkyButtonKind.Outline,
+                    kind = SkyButtonKind.Second,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(top = Spacing.xs),
                 )
             }
@@ -127,11 +126,10 @@ private fun FairRow(state: WheelUiState.Loaded, onFair: (Boolean) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = Spacing.sm)
-            .clip(PtutRadii.r20)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
             .heightIn(min = SkySizes.transactionRow)
             .semantics { toggleableState = ToggleableState(state.fair) }
-            .tappable(PtutRadii.r20, Role.Switch) { onFair(!state.fair) }
+            .tappable(PtutRadii.card, Role.Switch) { onFair(!state.fair) }
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s14),
@@ -172,11 +170,12 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSp
     val total = state.slices.sumOf { it.weight }.coerceAtLeast(1)
     Column(Modifier.fillMaxWidth().padding(top = Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
         val ink = MaterialTheme.colorScheme.primary
+        val pale = MaterialTheme.ptut.heroInner
         val nameStyle = MaterialTheme.typography.titleSmall
         val measurer = rememberTextMeasurer()
         val labels = state.slices.mapIndexed { index, slice ->
             val fill = palette.sliceColor(index, state.slices.size)
-            measurer.measure(slice.name, nameStyle.copy(color = if (fill == ink) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface), maxLines = 1)
+            measurer.measure(slice.name, nameStyle.copy(color = if (fill == pale) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onPrimary), maxLines = 1)
         }
         // The canvas has no text a screen reader can find, so the names are read out here.
         Box(Modifier.size(PlaySizes.wheel).semantics { contentDescription = state.slices.joinToString { it.name } }, contentAlignment = Alignment.Center) {
@@ -222,6 +221,6 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSp
 private fun List<Color>.sliceColor(index: Int, count: Int): Color =
     if (index == count - 1 && count > 1 && index % size == 0) this[1] else this[index % size]
 
-/** Ink, sky and the hero's inner tint, in turn, so no two neighbours match. Never ruby: nobody owes here. */
+/** Charcoal, grey and the pale card, in turn, so no two neighbours match. */
 @Composable
-private fun wheelColors(): List<Color> = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.ptut.accent, MaterialTheme.ptut.heroInner)
+private fun wheelColors(): List<Color> = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.ptut.chartRest, MaterialTheme.ptut.heroInner)

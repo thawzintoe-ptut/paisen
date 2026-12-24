@@ -20,6 +20,7 @@ import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.shared.ObserveSyncStatusUseCase
 import com.ptut.expense.domain.shared.Overall
 import com.ptut.expense.domain.shared.Person
+import com.ptut.expense.domain.shared.PersonBalance
 import com.ptut.expense.domain.shared.PollSyncUseCase
 import com.ptut.expense.domain.shared.RepeatFrequency
 import com.ptut.expense.domain.shared.RepeatRule
@@ -51,8 +52,6 @@ data class SharedGroupRowUiModel(
     val id: String,
     val name: String,
     val icon: String,
-    /** A home's tile is ink, a trip's sky (p26). */
-    val inkTile: Boolean,
     val detail: String,
     val word: String,
     val amount: String,
@@ -75,6 +74,9 @@ data class OverallUiModel(
     val oweLine: String?,
     val showHalves: Boolean = oweLine != null,
 )
+
+/** One person on the People card: one row per money you share with them (#48). */
+data class SharedPersonUiModel(val name: String, val initial: String, val word: String, val amount: String, val tone: BalanceTone)
 
 /** The one payment to make next: the largest you owe, and the record-payment screen it opens. */
 data class PayNextUiModel(
@@ -106,9 +108,10 @@ sealed interface SharedUiState {
         /** One per money the groups count in, the home's first; two moneys are never one figure (#48). */
         val overall: List<OverallUiModel>,
         val groups: List<SharedGroupRowUiModel>,
-        /** "Aye, Mali": everyone you split with, under the People row that opens them. */
+        /** "Aye, Mali": everyone you split with, said when the People card cannot list them all. */
         val peopleLine: String,
         val knownPeople: List<Person>,
+        val people: List<SharedPersonUiModel> = emptyList(),
         /** Null while you owe nobody. */
         val payNext: PayNextUiModel? = null,
         val query: String,
@@ -241,7 +244,6 @@ class SharedViewModel(
                 id = group.id,
                 name = group.name,
                 icon = group.icon,
-                inkTile = group.type == GroupType.Flat,
                 detail = detail,
                 word = when (summary.net.tone()) {
                     BalanceTone.Owed -> text.youAreOwed
@@ -261,6 +263,7 @@ class SharedViewModel(
             groups = groupRows,
             peopleLine = people.map { it.name }.distinct().joinToString(", "),
             knownPeople = knownPeople,
+            people = people.map { it.uiModel() },
             payNext = payNext(snapshot),
             query = query,
         )
@@ -295,6 +298,14 @@ class SharedViewModel(
         )
     }
 }
+
+private fun PersonBalance.uiModel() = SharedPersonUiModel(
+    name = name,
+    initial = initialOf(name),
+    word = amount.tone().personWord(),
+    amount = amount.magnitude().format(Currencies.of(currency).toHomeMoney()),
+    tone = amount.tone(),
+)
 
 private fun Overall.uiModel(): OverallUiModel {
     val text = AppText.copy.shared.home

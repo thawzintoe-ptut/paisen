@@ -48,7 +48,7 @@ fun AssistantModelView(
                         AssistantAction.GetFromStore -> text.getFromPlay
                     },
                     onClick = { if (action == AssistantAction.GetFromStore) uri.openUri(PLAY_LISTING) else onAct(action) },
-                    kind = if (action == AssistantAction.Remove) SkyButtonKind.DangerOutline else SkyButtonKind.Ink,
+                    kind = if (action == AssistantAction.Remove) SkyButtonKind.DangerSecond else SkyButtonKind.Ink,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
                 )
             }

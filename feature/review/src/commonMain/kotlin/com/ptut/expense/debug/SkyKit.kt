@@ -40,7 +40,6 @@ import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyChip
-import com.ptut.expense.ui.sky.SkyConfidenceBadge
 import com.ptut.expense.ui.sky.SkyConfirmAction
 import com.ptut.expense.ui.sky.SkyDashedAddRow
 import com.ptut.expense.ui.sky.SkyEmptyState
@@ -50,6 +49,7 @@ import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyLargeTitle
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyPageSheet
+import com.ptut.expense.ui.sky.SkyPill
 import com.ptut.expense.ui.sky.SkySearchField
 import com.ptut.expense.ui.sky.SkySectionHeader
 import com.ptut.expense.ui.sky.SkySegmentedToggle
@@ -78,14 +78,14 @@ fun SkyKit(modifier: Modifier = Modifier) {
         SkyBars()
         SkyButton(label = "Save", onClick = {}, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s10)) {
-            SkyButton("Not mine", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Outline)
+            SkyButton("Not mine", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Second)
             SkyButton("Confirm", onClick = {}, modifier = Modifier.weight(1.6f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s10)) {
-            SkyButton("Keep it", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Outline)
+            SkyButton("Keep it", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Second)
             SkyButton("Delete", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Danger)
         }
-        SkyButton("Delete", onClick = {}, modifier = Modifier.fillMaxWidth(), kind = SkyButtonKind.DangerOutline)
+        SkyButton("Delete", onClick = {}, modifier = Modifier.fillMaxWidth(), kind = SkyButtonKind.DangerSecond)
         SkyButton("Save · 2 folders", onClick = {}, modifier = Modifier.fillMaxWidth(), enabled = false)
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -163,7 +163,8 @@ private fun SkySheetAndPills() {
         SkyStatusPill(label = "Not counted")
         SkyStatusPill(label = "Amount unclear", tone = SkyStatusPillTone.Loud)
     }
-    SkyConfidenceBadge(label = "Amount read clearly")
+    SkyPill("Amount read clearly", icon = PtutIcon.Check.image)
+    SkyPill("vs last week", change = "▼ 11%", good = true)
     // The surface only: a modal sheet would cover the screen the kit sits on.
     Box(
         modifier = Modifier
@@ -178,7 +179,7 @@ private fun SkySheetAndPills() {
                 modifier = Modifier.padding(top = Spacing.md, bottom = Spacing.sm),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s10)) {
-                SkyButton("Keep it", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Outline)
+                SkyButton("Keep it", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Second)
                 SkyButton("Delete", onClick = {}, modifier = Modifier.weight(1f), kind = SkyButtonKind.Danger)
             }
         }
@@ -232,7 +233,7 @@ private fun SkyCards() {
             ),
         )
         SkyPageSheet {
-            SkySectionHeader(text = "Purchases", onClick = {})
+            SkySectionHeader(text = "Purchases", viewAll = true, onClick = {})
             SkySectionHeader(text = "Top categories")
         }
     }

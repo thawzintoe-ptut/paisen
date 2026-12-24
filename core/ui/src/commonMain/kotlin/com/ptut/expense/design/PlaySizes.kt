@@ -42,7 +42,7 @@ object PlaySizes {
     val medal = 48.dp
 
     /** The − / + steps beside the guess, and the shortest a play row or button may be. */
-    val step = 44.dp
+    val step = 48.dp
 
     /** A versus row on the reveal (p02), and a plan row on Who pays whom (p14). */
     val versusRow = 52.dp

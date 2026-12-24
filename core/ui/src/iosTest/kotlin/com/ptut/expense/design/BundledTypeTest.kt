@@ -9,9 +9,12 @@ import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -46,19 +49,20 @@ class BundledTypeTest {
     }
 
     /**
-     * The three money sizes the design separates. Folding any two together is the drift this
-     * guards, and the hero is the one a font swap breaks first.
+     * The money sizes the design separates: Today, a page and a card. Folding any two
+     * together is the drift this guards, and the largest is the one a font swap breaks first.
      */
     @Test
-    fun theThreeMoneySizesStayApartAtTheSizesTheDesignSets() = runComposeUiTest {
+    fun theMoneySizesStayApartAtTheSizesTheDesignSets() = runComposeUiTest {
         var type: PtutType? = null
         setContent { PtutTheme { type = MaterialTheme.ptutType } }
 
         assertEquals(52.sp, type!!.hero.fontSize)
-        assertEquals(48.sp, type!!.sheet.fontSize)
-        assertEquals(46.sp, type!!.report.fontSize)
-        listOf(type!!.hero, type!!.sheet, type!!.report).forEach { assertEquals(FontWeight.Medium, it.fontWeight) }
-        assertNotNull(type!!.hero.fontFamily)
+        assertEquals(64.sp, type!!.report.fontSize)
+        assertEquals(88.sp, type!!.day.fontSize)
+        listOf(type!!.hero, type!!.report, type!!.day, type!!.heroFraction).forEach {
+            assertEquals(listOf(400), assertIs<FontListFontFamily>(it.fontFamily).fonts.map { font -> font.weight.weight })
+        }
         assertEquals("tnum", type!!.hero.fontFeatureSettings)
     }
 
@@ -67,7 +71,7 @@ class BundledTypeTest {
         var type: PtutType? = null
         setContent { PtutTheme { type = MaterialTheme.ptutType } }
 
-        listOf("hero" to type!!.hero, "sheet" to type!!.sheet, "report" to type!!.report)
+        listOf("hero" to type!!.hero, "sheet" to "report" to type!!.report)
             .forEach { (name, style) ->
                 assertTrue(style.letterSpacing.value < 0f, "$name is set loose at display size")
             }
@@ -82,9 +86,8 @@ class BundledTypeTest {
 
         assertEquals(0.92.em, type!!.hero.lineHeight)
         assertEquals((-0.04).em, type!!.hero.letterSpacing)
-        assertEquals(0.95.em, type!!.sheet.lineHeight)
-        assertEquals((-0.04).em, type!!.sheet.letterSpacing)
-        assertEquals(1.em, type!!.report.lineHeight)
+        assertEquals(1.1.em, type!!.report.lineHeight)
+        assertEquals(1.05.em, type!!.day.lineHeight)
     }
 
     @Test
@@ -99,9 +102,27 @@ class BundledTypeTest {
         assertEquals("tnum", type!!.heroFraction.fontFeatureSettings)
     }
 
-    /** The numpad keys and the Reports affix read `titleLarge`, so the 17.5 is a role of its own. */
+    /** Fraunces has no Thai or Burmese letters, and its digits beside the phone's letters look like a mistake. */
     @Test
-    fun aSectionTitleIsSeventeenAndAHalfAndLeavesTitleLargeAtTwenty() = runComposeUiTest {
+    fun aTitleInThaiKeepsThePlainFontAndItsAmountsDoNot() = runComposeUiTest {
+        var type: PtutType? = null
+        val before = AppText.language.value
+        AppText.use(Language.Thai)
+        try {
+            setContent { PtutTheme { type = MaterialTheme.ptutType } }
+            waitForIdle()
+        } finally {
+            AppText.use(before)
+        }
+
+        val plain = type!!.heroSymbol.fontFamily
+        listOf(type!!.screenTitle, type!!.display, type!!.sectionTitle, type!!.sheetTitle, type!!.pageTitle).forEach { assertEquals(plain, it.fontFamily) }
+        listOf(type!!.hero, type!!.tile, type!!.rowName, type!!.rowAmount).forEach { assertNotEquals(plain, it.fontFamily) }
+    }
+
+    /** The numpad keys and the sheets read `titleLarge`, so a card's title is a role of its own. */
+    @Test
+    fun aSectionTitleIsSeventeenAndLeavesTitleLargeAtTwenty() = runComposeUiTest {
         var type: PtutType? = null
         var typography: Typography? = null
         setContent {
@@ -111,8 +132,8 @@ class BundledTypeTest {
             }
         }
 
-        assertEquals(17.5.sp, type!!.sectionTitle.fontSize)
-        assertEquals(FontWeight.Medium, type!!.sectionTitle.fontWeight)
+        assertEquals(17.sp, type!!.sectionTitle.fontSize)
+        assertEquals(FontWeight.Normal, type!!.sectionTitle.fontWeight)
         assertEquals(20.sp, typography!!.titleLarge.fontSize)
     }
 
@@ -143,20 +164,23 @@ class BundledTypeTest {
         assertTrue(body.lineHeight.value / body.fontSize.value >= 1.45f, "body is set at ${body.lineHeight}")
     }
 
-    /** #150. Five cuts from 300 to 700 is Geist, so a missing cut shows. */
+    /** #150. Five cuts from 300 to 700 is Geist, and one cut is Fraunces, so a missing one shows. */
     @Test
-    fun everyMaterialSlotWearsGeist() = runComposeUiTest {
+    fun theTitleSlotsWearFrauncesAndTheRestGeist() = runComposeUiTest {
         var typography: Typography? = null
         setContent { PtutTheme { typography = MaterialTheme.typography } }
 
         typography!!.namedSlots().forEach { (name, style) ->
             val family = assertIs<FontListFontFamily>(style.fontFamily, "$name fell back to the system face")
-            assertEquals(GEIST_WEIGHTS, family.fonts.map { it.weight.weight }, "$name is not set in Geist")
+            val cuts = if (name in TITLE_SLOTS) listOf(400) else GEIST_WEIGHTS
+            assertEquals(cuts, family.fonts.map { it.weight.weight }, "$name is set in the other font")
         }
     }
 }
 
 private val GEIST_WEIGHTS = listOf(300, 400, 500, 600, 700)
+
+private val TITLE_SLOTS = setOf("displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge")
 
 private fun Typography.namedSlots(): List<Pair<String, TextStyle>> = listOf(
     "displayLarge" to displayLarge,

@@ -1,5 +1,6 @@
 package com.ptut.expense.detail
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -34,33 +34,32 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.SlipDropArt
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutIcon
-import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.Copy
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.locale.noteCopy
 import com.ptut.expense.ui.MetaField
-import com.ptut.expense.ui.rememberScreenReader
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyEmptyState
-import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyLoadingRows
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkySharedKey
@@ -95,7 +94,8 @@ fun TransactionDetailView(
     sharedId: String? = null,
 ) {
     val text = LocalCopy.current.record
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val scroll = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize().skyGround()) {
         when (uiState) {
             TransactionDetailUiState.Loading -> Column {
                 SkyTopBar(title = "", onBack = onBack)
@@ -115,7 +115,7 @@ fun TransactionDetailView(
 
             is TransactionDetailUiState.Loaded -> {
                 var picking by rememberSaveable { mutableStateOf(false) }
-                Record(uiState, onBack, onEdit, onAskToDelete, onOpenShopRule, onShare = { picking = true }, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
+                Record(uiState, scroll, onBack, onEdit, onAskToDelete, onOpenShopRule, onShare = { picking = true }, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
                 if (uiState.confirmingDelete) {
                     DeleteSheet(state = uiState, onKeepIt = onKeepIt, onConfirmDelete = onConfirmDelete, onSetAlsoRemove = onSetAlsoRemove)
                 }
@@ -139,6 +139,7 @@ private const val RECORD_LOADING_ROWS = 4
 @Composable
 private fun Record(
     state: TransactionDetailUiState.Loaded,
+    scroll: ScrollState,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -159,8 +160,8 @@ private fun Record(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.md),
+                .verticalScroll(scroll)
+                .padding(horizontal = Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val tint = categoryTint(state.categoryColor)
@@ -175,21 +176,17 @@ private fun Record(
             ) {
                 Icon(ptutIcon(state.categoryIcon), contentDescription = null, tint = tint.on, modifier = Modifier.size(SkySizes.barGlyph))
             }
-            Text(
+            SkyName(
                 text = state.merchant,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
+                style = MaterialTheme.ptutType.sectionTitle.copy(textAlign = TextAlign.Center),
                 // #71: a long name takes two lines at most, so the amount below keeps its place.
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = Spacing.s12),
             )
             SignedAmount(state)
 
-            Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md)) {
-                SkyHairline()
-                state.rows.forEach { row -> SkyKeyValueRow(label = row.field.skyLabel(copy), value = row.value) }
+            Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.xxs)) {
+                state.rows.forEach { row -> SkyKeyValueRow(label = row.field.skyLabel(copy), value = row.value, last = !state.offersPlanned && row == state.rows.last()) }
                 if (state.offersPlanned) {
                     val words = noteCopy()
                     SkySwitchRow(label = words.planned, hint = words.plannedHint, checked = state.planned, onCheckedChange = onSetPlanned)
@@ -226,7 +223,7 @@ private fun Record(
                 icon = PtutIcon.Info.image,
                 modifier = Modifier.padding(top = Spacing.s12),
             )
-            // Beside the other notice, on pale sky (K16): a delete never undoes the shop's sorting.
+            // Beside the other notice, on the pale card (K16): a delete never undoes the shop's sorting.
             SkyNoticeCard(
                 text = state.ruleFooter,
                 icon = PtutIcon.AutoAwesome.image,
@@ -237,13 +234,13 @@ private fun Record(
             modifier = Modifier.fillMaxWidth().padding(Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = copy.common.delete, onClick = onDelete, kind = SkyButtonKind.DangerOutline, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.delete, onClick = onDelete, kind = SkyButtonKind.DangerSecond, modifier = Modifier.weight(1f))
             SkyButton(label = copy.common.edit, onClick = onEdit, modifier = Modifier.weight(1.6f))
         }
     }
 }
 
-/** "฿642.50": the symbol smaller, the satang in grey only when there are some, ruby or green by direction. */
+/** "฿642.50": the symbol smaller, the satang in grey only when there are some, ink or green by direction. */
 @Composable
 private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
     SkyRollingAmount(
@@ -251,13 +248,10 @@ private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
         whole = state.amount.whole,
         fraction = state.amount.fraction,
         color = if (state.isIncome) MaterialTheme.ptut.ok else MaterialTheme.ptut.signatureInk,
-        fractionColor = MaterialTheme.colorScheme.onSurfaceVariant,
         // The record slides in with its circle growing from the row; a counting figure on top read as a glitch.
         rollIn = false,
-        // #71: measured at its own width, so the figure never shrinks or breaks onto a second line.
         modifier = Modifier
             .padding(top = Spacing.xs)
-            .wrapContentWidth(unbounded = true)
             .clearAndSetSemantics { contentDescription = state.spoken },
     )
 }
@@ -282,7 +276,6 @@ private fun DeleteSheet(
                 .fillMaxWidth()
                 .aspectRatio(SkySizes.deleteIllustrationRatio)
                 .clip(PtutRadii.r22)
-                // p17 draws this slot paler than the empty state's: infoBg's #EEF7FD exactly.
                 .background(MaterialTheme.ptut.infoBg),
         ) { SlipDropArt() }
         Text(
@@ -322,7 +315,7 @@ private fun DeleteSheet(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
-            SkyButton(label = copy.common.keepIt, onClick = { sheet.close(onKeepIt) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.keepIt, onClick = { sheet.close(onKeepIt) }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(label = copy.common.delete, onClick = { sheet.close(onConfirmDelete) }, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
         }
     }
@@ -335,9 +328,8 @@ private fun ShareRow(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = Spacing.md)
-            .clip(PtutRadii.r16)
-            .background(MaterialTheme.colorScheme.surface)
-            .tappable(PtutRadii.r16, Role.Button, onClick = onClick)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = SkySizes.transactionRow)
             .padding(horizontal = Spacing.sm),

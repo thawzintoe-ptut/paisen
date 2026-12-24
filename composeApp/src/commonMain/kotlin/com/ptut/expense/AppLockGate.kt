@@ -1,11 +1,9 @@
 package com.ptut.expense
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +16,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.platform.lock.AppLock
@@ -65,7 +64,7 @@ internal fun AppLockGate(content: @Composable () -> Unit) {
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .skyGround()
             .safeDrawingPadding()
             .padding(Spacing.lg),
     ) {

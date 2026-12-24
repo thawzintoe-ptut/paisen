@@ -1,6 +1,5 @@
 package com.ptut.expense.shared
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,7 +20,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import com.ptut.expense.design.CrewKind
@@ -30,7 +28,9 @@ import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptutCrewOn
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.platform.notify.rememberNotificationAsk
@@ -64,10 +64,11 @@ fun JoinView(
         if (pushConfigured) ask.request()
         onJoined(uiState.groupId)
     }
-    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).imePadding()) {
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(title = words.title, onBack = onBack)
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.md),
+            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.s12),
         ) {
             when (uiState) {
@@ -95,7 +96,7 @@ fun JoinView(
                     SkyButton(
                         words.notOnList,
                         onClick = { onPick(null) },
-                        kind = SkyButtonKind.Outline,
+                        kind = SkyButtonKind.Second,
                         enabled = !uiState.joining,
                         modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
                     )
@@ -144,7 +145,7 @@ fun JoinView(
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(words.pickAgain, onClick = { sheet.close { asking = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(words.pickAgain, onClick = { sheet.close { asking = null } }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
     }
 }
@@ -154,9 +155,8 @@ private fun NameRow(name: String, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r22)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .tappable(PtutRadii.r22, Role.Button, enabled, onClick = onClick)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, enabled, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .heightIn(min = SkySizes.transactionRow)
             .padding(horizontal = Spacing.sm),
@@ -171,5 +171,5 @@ private fun NameRow(name: String, enabled: Boolean, onClick: () -> Unit) {
 /** [com.ptut.expense.ui.sky.SkyIntro]'s words without its own inset: this column is already 24 in. */
 @Composable
 private fun Intro(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
 }

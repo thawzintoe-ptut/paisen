@@ -29,10 +29,12 @@ import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.orStill
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 
 /**
- * Sky's switch (p21): an ink track with a light knob when on, painted 44 by 26 in a 44 square target.
+ * Sky's switch (p21): an ink track with a light knob when on, painted 44 by 26 in a 48 square target.
+ * Off, its track is close to the card under it, so an edge draws the control.
  * A null [onCheckedChange] draws the state only, for a row that toggles as a whole.
  */
 @Composable
@@ -62,6 +64,7 @@ fun SkySwitch(
                 .size(SkySizes.switchWidth, SkySizes.switchHeight)
                 .clip(CircleShape)
                 .background(track)
+                .border(SkySizes.hairline, if (checked) Color.Transparent else MaterialTheme.ptut.controlEdge, CircleShape)
                 .padding(SkySizes.switchInset),
         ) {
             Box(
@@ -69,14 +72,14 @@ fun SkySwitch(
                     .offset(x = knobAt)
                     .size(SkySizes.switchKnob)
                     .clip(CircleShape)
-                    .background(if (checked) scheme.onPrimary else scheme.tertiaryContainer),
+                    .background(MaterialTheme.ptut.raised),
             )
         }
     }
 }
 
 /**
- * Sky's checkbox (p18, p22): ink with a tick, painted 24 in a 44 square target. Unticked, its edge
+ * Sky's checkbox (p18, p22): ink with a tick, painted 24 in a 48 square target. Unticked, its edge
  * is `outline` rather than the artboard's #C9CED3, which is 1.6:1 and would hide the control.
  */
 @Composable
@@ -109,7 +112,7 @@ fun SkyCheckbox(
     }
 }
 
-/** No ripple: the control's own fill changing is the answer, and a 44 square ripple outgrows it. */
+/** No ripple: the control's own fill changing is the answer, and a 48 square ripple outgrows it. */
 @Composable
 private fun ToggleTarget(
     checked: Boolean,

@@ -1,6 +1,7 @@
 package com.ptut.expense.shared
 
 import com.ptut.expense.domain.shared.Currency
+import com.ptut.expense.locale.inWesternDigits
 
 /** Other phones drop an amount of 10^13 minor units or more, so a field never holds one. */
 private const val MAX_MINOR_DIGITS = 13
@@ -9,7 +10,8 @@ private const val MAX_MINOR_DIGITS = 13
  * Digits and at most one '.'. A keyboard with a decimal comma types "12,50", which is 12.50, not
  * 1250; a lone comma before three digits ("1,500") is a thousands mark and goes.
  */
-internal fun cleanDecimal(text: String): String {
+internal fun cleanDecimal(raw: String): String {
+    val text = raw.inWesternDigits()
     val thousands = Regex("""^\d{1,3}(,\d{3})+$""").matches(text.trim())
     val pointed = if (thousands || '.' in text) text.replace(",", "") else text.replace(',', '.')
     val kept = pointed.filter { it.isDigit() || it == '.' }

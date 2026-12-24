@@ -18,6 +18,7 @@ import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.UsualDay
+import com.ptut.expense.domain.WeekPace
 import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.colorName
 import com.ptut.expense.domain.dateIn
@@ -95,9 +96,6 @@ import kotlin.time.Clock
 /** One of today's three biggest categories: its name, glyph and total, in rank order. */
 data class TopCategoryUiModel(val name: String, val icon: String, val amount: String)
 
-/** #128: the hero card's seven bars, Monday first, and the days so far in words for a screen reader. */
-data class WeekBarsUiModel(val days: List<WeekBar>, val spoken: String)
-
 /**
  * The one card under the amount. Today shows a single next step, so the reader has one thing
  * to do, not a stack: slips waiting (only while the import is fresh), then the jar, then the run.
@@ -109,6 +107,9 @@ sealed interface NextStepUiModel {
 
     data class Play(val strip: PlayStripUiModel) : NextStepUiModel
 }
+
+/** The small cards under the amount, in the order they are drawn. */
+enum class HomeTile { Slips, Week, Month, Goal }
 
 /** One row of the day's list, with every string already resolved. */
 data class TransactionRowUiModel(
@@ -136,8 +137,11 @@ sealed interface HomeUiState {
      * like a measurement.
      */
     data class Success(
-        /** "Spent today · Fri 14 Aug" — the hero number is useless without the span it covers. */
+        /** "Spent today · Fri 14 Aug", read aloud with the amount, which is useless without the span it covers. */
         val heroLabel: String,
+        /** Its two halves, drawn apart: the day over the import line, "Spent today" over the amount. */
+        val dateLabel: String = "",
+        val spentLabel: String = "",
         /** Today's money: the amount, and Income and Net beside it (#146, K1). */
         val summary: PeriodSummary,
         /** "Income ฿0.00 · Net −฿655.00", or null while the ledger holds no income at all. */
@@ -172,10 +176,9 @@ sealed interface HomeUiState {
         val topCategories: List<TopCategoryUiModel> = emptyList(),
         /** The line under the amount, today beside a usual one; null with too little history (#119). */
         val compared: ComparedUiModel? = null,
-        /** #128: this week by day in the hero card; null in the first week and until the ledger answers. */
-        val weekBars: WeekBarsUiModel? = null,
-        /** The month so far and its pace, Reports' door; null in a month with no spending yet. */
-        val monthLine: MonthLineUiModel? = null,
+        /** This week and this month so far; null while each one is ฿0 and until the ledger answers. */
+        val week: MoneyTileUiModel? = null,
+        val month: MoneyTileUiModel? = null,
         /** p07 and p08's card under the tabs: yesterday before noon, today after 18:00 (#121, #122). */
         val moodCard: MoodCardUiModel? = null,
         /** #20: Monday's look back at last week, on the Today tab only. */
@@ -207,7 +210,7 @@ sealed interface HomeUiState {
         /** #145: "We found 42 slips" once the first import has filed some, until Got it. */
         val firstFind: FirstFindUiModel? = null,
     ) : HomeUiState {
-        /** Only this one is drawn; [review], [jar] and [play] stay as facts for whatever else reads them. */
+        /** The one thing to do. [review], [jar] and [play] stay as facts for whatever else reads them. */
         val nextStep: NextStepUiModel? = when {
             // #111: an import problem has its own banner above, and it replaces every next step.
             importStatus !is ImportStatusUiModel.Fresh -> null
@@ -220,17 +223,23 @@ sealed interface HomeUiState {
 
             play != null -> NextStepUiModel.Play(play)
 
-            jar != null -> NextStepUiModel.Jar(jar)
-
             else -> null
         }
+
+        /** The jar is a small card on every day it is not the next step, so the goal shows once. */
+        val tiles: List<HomeTile> = listOfNotNull(
+            HomeTile.Slips.takeIf { nextStep is NextStepUiModel.Slips },
+            HomeTile.Week.takeIf { week != null },
+            HomeTile.Month.takeIf { month != null },
+            HomeTile.Goal.takeIf { jar != null && nextStep !is NextStepUiModel.Jar },
+        )
     }
 }
 
 /** The way into the review queue, stated as a count and a reason rather than a bare badge. */
 
-/** [slipId] is set when one slip waits: the row opens it straight away, not the list. */
-data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null)
+/** [slipId] is set when one slip waits: the card opens it straight away, not the list. [count] is drawn, [title] is read. */
+data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null, val count: String = "")
 
 /**
  * #145: what the first import found. [line] is null while this month holds no spending; [toCheck]
@@ -241,11 +250,17 @@ data class FirstFindUiModel(val title: String, val line: String?, val toCheck: S
 /** The period's income and its signed net; [netBelowZero] is the one case that is money out. */
 data class IncomeLineUiModel(val income: String, val net: String, val netBelowZero: Boolean)
 
-/** "฿180 less than a usual Friday" and its trend glyph's name (#119); [over] when the day is above the usual one. */
-data class ComparedUiModel(val line: String, val glyph: String, val over: Boolean = false)
+/**
+ * "฿180 less than a usual Friday" and its trend glyph's name (#119); [over] when the day is above the
+ * usual one. Drawn in two parts, [badge] on the amount and [pill] under it, and read as [line].
+ */
+data class ComparedUiModel(val line: String, val glyph: String, val over: Boolean = false, val pill: String = line, val badge: BadgeUiModel? = null)
 
-/** "฿12,400" and "฿800 less than your usual by this day"; [pace] is null with no whole earlier month. */
-data class MonthLineUiModel(val total: String, val pace: String?)
+/** "▼ ฿220" beside a large amount. Green when [good], which is spending less and nothing else. */
+data class BadgeUiModel(val text: String, val good: Boolean)
+
+/** "฿1,690" with "฿210 less" under it. [spoken] says what it is less than; [bars] is the week by day. */
+data class MoneyTileUiModel(val total: String, val note: String?, val spoken: String, val bars: List<WeekBar>? = null)
 
 /** "Good morning" or "Your day, wrapped", its sentence, its glyph, and the day its receipt opens on (#120). */
 data class MoodCardUiModel(val lead: String, val line: String, val glyph: String, val receiptDate: String)
@@ -465,7 +480,7 @@ class HomeViewModel(
         }
     }
 
-    /** #128: the category line in the hero card opened Reports. */
+    /** #128: the category line opened Reports. */
     fun reportsTapped() {
         usage.log(UsageEvent.ReportsOpened, mapOf(UsageFlag.FromToday to true))
     }
@@ -523,6 +538,8 @@ class HomeViewModel(
             val coach = if (weeklyCard == null) extras.play.coachCard(today, categories) else null
             HomeUiState.Success(
                 heroLabel = "${AppText.copy.home.spentToday}${Separators.DOT}${today.dayLabel()}",
+                dateLabel = today.dayLabel(),
+                spentLabel = AppText.copy.home.spentToday,
                 summary = home.summary,
                 incomeLine = home.summary.takeIf { home.history.any { it.direction == Direction.Income } }?.let {
                     IncomeLineUiModel(income = it.income.format(), net = it.net.formatNet(), netBelowZero = it.net < Satang.Zero)
@@ -538,10 +555,10 @@ class HomeViewModel(
                 review = home.review?.asReviewCard(),
                 savedToday = home.savedToday.take(SAVED_TODAY_SHOWN).map { it.asSavedRow(categories, subCategories) },
                 savedTodayMore = (home.savedToday.size - SAVED_TODAY_SHOWN).coerceAtLeast(0),
-                // #128: the first week shows the day's total alone, with no pill and no bars (S04).
+                // #128: the first week shows the day's total alone, with no pill (S04).
                 compared = home.usualDay?.takeUnless { extras.play.firstWeek }?.asCompared(),
-                weekBars = home.weekByDay?.takeUnless { extras.play.firstWeek }?.asWeekBars(today),
-                monthLine = home.monthPace?.asMonthLine(),
+                week = home.weekPace?.asTile(home.weekByDay, today, alone = extras.play.newHere),
+                month = home.monthPace?.asTile(),
                 moodCard = if (extras.mood) getMoodRecap(home.history, now)?.asMoodCard() else null,
                 weeklyCard = weeklyCard,
                 play = extras.play.run?.strip(extras.play.stampWaiting, queued.size),
@@ -592,6 +609,7 @@ private fun ReviewCounts.asReviewCard(): ReviewCardUiModel {
         title = text.slipsToCheck(total),
         detail = reasons.joinToString(AppText.copy.phrases.listComma).replaceFirstChar { it.uppercase() },
         slipId = onlySlipId,
+        count = text.slipsCount(total),
     )
 }
 
@@ -644,24 +662,38 @@ private fun LedgerSnapshot.firstFind(toCheck: Int, month: MonthPace?): FirstFind
 private val Transaction.filedByImporter: Boolean
     get() = source == TransactionSource.Scan && ruleId != null
 
-private fun List<DaySpend>.asWeekBars(today: LocalDate): WeekBarsUiModel {
+private fun List<DaySpend>.asWeekBars(today: LocalDate): List<WeekBar> {
     val biggest = maxOf { it.spent }
-    val letters = AppText.copy.reports.weekAxis
-    val names = AppText.copy.calendar.weekdaysShort
-    return WeekBarsUiModel(
-        days = mapIndexed { index, day ->
-            WeekBar(letters[index], day.spent.ratioTo(biggest), today = day.date == today, future = day.date > today)
-        },
-        spoken = filter { it.date <= today }
-            .mapIndexed { index, day -> "${names[index]} ${day.spent.formatCompact()}" }
-            .joinToString(AppText.copy.phrases.listComma),
-    )
+    return map { day -> WeekBar(day.spent.ratioTo(biggest), today = day.date == today) }
 }
 
-private fun UsualDay.asCompared() = ComparedUiModel(line = differencePhrase(), glyph = difference.trendGlyph(), over = difference > Satang.Zero)
+private fun UsualDay.asCompared() = ComparedUiModel(
+    line = differencePhrase(),
+    glyph = difference.trendGlyph(),
+    over = difference > Satang.Zero,
+    pill = pillPhrase(),
+    badge = when {
+        difference < Satang.Zero -> BadgeUiModel("▼ ${(-difference).formatCompact()}", good = true)
+        difference > Satang.Zero -> BadgeUiModel("▲ ${difference.formatCompact()}", good = false)
+        else -> null
+    },
+)
 
-private fun MonthPace.asMonthLine(): MonthLineUiModel? =
-    takeIf { spent > Satang.Zero }?.let { MonthLineUiModel(total = spent.formatCompact(), pace = pacePhrase()) }
+/** [alone] in a new reader's first days, whose last week would compare against days before the app. */
+private fun WeekPace.asTile(byDay: List<DaySpend>?, today: LocalDate, alone: Boolean): MoneyTileUiModel? {
+    if (spent == Satang.Zero) return null
+    val pace = if (alone) copy(lastWeek = null) else this
+    return moneyTile(AppText.copy.common.thisWeek, spent, pace.difference, pace.pacePhrase(), byDay?.takeUnless { alone }?.asWeekBars(today))
+}
+
+private fun MonthPace.asTile(): MoneyTileUiModel? =
+    if (spent == Satang.Zero) null else moneyTile(AppText.copy.common.thisMonth, spent, difference, pacePhrase())
+
+private fun moneyTile(name: String, spent: Satang, difference: Satang?, phrase: String?, bars: List<WeekBar>? = null): MoneyTileUiModel {
+    val total = spent.formatCompact()
+    val said = listOfNotNull("$name $total", phrase).joinToString(AppText.copy.phrases.listComma)
+    return MoneyTileUiModel(total = total, note = difference?.shortPhrase(), spoken = said, bars = bars)
+}
 
 private fun MoodRecap.asMoodCard(): MoodCardUiModel = when (this) {
     is MoodRecap.Morning -> MoodCardUiModel(

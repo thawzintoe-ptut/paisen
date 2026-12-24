@@ -121,8 +121,8 @@ class PtutIconTest {
     }
 
     /**
-     * N06's rule for the set: 24 grid, 1.6 outline, round caps and joins, no colour of its own.
-     * Detail dots are the one exception, drawn at 2.4 so they read at 20dp (#108).
+     * N06's rule for the set: 24 grid, 1.75 outline, round caps and joins, no colour of its own.
+     * Detail dots are the one exception, drawn at 2.7 so they read at 20dp (#108).
      */
     @Test
     fun everyGlyphIsAnOutlineAtTheSpecsWeight() {
@@ -134,7 +134,7 @@ class PtutIconTest {
             assertEquals(24f, icon.image.viewportHeight, "${icon.designName} is not a 24 viewport")
 
             paths.forEach { path ->
-                assertTrue(path.strokeLineWidth in setOf(1.6f, 2.4f), "${icon.designName} is not stroke 1.6 (or 2.4 for a dot)")
+                assertTrue(path.strokeLineWidth in setOf(1.75f, 2.7f), "${icon.designName} is not stroke 1.75 (or 2.7 for a dot)")
                 assertEquals(StrokeCap.Round, path.strokeLineCap, "${icon.designName} has square caps")
                 assertEquals(StrokeJoin.Round, path.strokeLineJoin, "${icon.designName} has hard joins")
                 assertEquals(null, path.fill, "${icon.designName} is filled, not an outline")

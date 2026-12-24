@@ -4,6 +4,7 @@ import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.pow10
 import com.ptut.expense.domain.shared.MAX_AMOUNT_WHOLE_DIGITS
+import com.ptut.expense.locale.inWesternDigits
 
 /** The numpad's state. Kept as typed text, never a Double — money never touches a float. */
 data class AmountEntry(
@@ -82,7 +83,7 @@ data class AmountEntry(
          * second `.`, a third satang digit or a whole part past the cap, so the field can refuse that key.
          */
         fun ofText(text: String, digits: Int = Home.money.digits): AmountEntry? {
-            val typed = text.replace(',', '.')
+            val typed = text.replace(',', '.').inWesternDigits()
             val allowed = typed.all { it in '0'..'9' || it == '.' } &&
                 typed.count { it == '.' } <= (if (digits == 0) 0 else 1) &&
                 typed.substringAfter('.', "").length <= digits &&

@@ -15,19 +15,19 @@ import kotlin.test.assertEquals
  */
 class SkyTypeTest {
 
-    private val slots = skyTypography(FontFamily.Default).namedSlots()
-    private val type = skyTypeOf(FontFamily.Default)
+    private val slots = skyTypography(geist = FontFamily.Default, words = FontFamily.Serif).namedSlots()
+    private val type = skyTypeOf(geist = FontFamily.Default, amounts = FontFamily.Serif)
 
     @Test
     fun everySlotKeepsItsSizeAndLineHeightAndDrawsNothingHeavierThanMedium() {
         listOf(
-            Slot("displayLarge", 40.sp, 46.sp, FontWeight.Medium),
-            Slot("displayMedium", 34.sp, 40.sp, FontWeight.Medium),
-            Slot("displaySmall", 28.sp, 34.sp, FontWeight.Medium),
-            Slot("headlineLarge", 26.sp, 32.sp, FontWeight.Medium),
-            Slot("headlineMedium", 24.sp, 30.sp, FontWeight.Medium),
-            Slot("headlineSmall", 22.sp, 28.sp, FontWeight.Medium),
-            Slot("titleLarge", 20.sp, 26.sp, FontWeight.Medium),
+            Slot("displayLarge", 40.sp, 46.sp, FontWeight.Normal),
+            Slot("displayMedium", 34.sp, 40.sp, FontWeight.Normal),
+            Slot("displaySmall", 28.sp, 34.sp, FontWeight.Normal),
+            Slot("headlineLarge", 26.sp, 32.sp, FontWeight.Normal),
+            Slot("headlineMedium", 24.sp, 30.sp, FontWeight.Normal),
+            Slot("headlineSmall", 22.sp, 28.sp, FontWeight.Normal),
+            Slot("titleLarge", 20.sp, 26.sp, FontWeight.Normal),
             Slot("titleMedium", 16.sp, 22.sp, FontWeight.Medium),
             Slot("titleSmall", 14.5.sp, 20.sp, FontWeight.Medium),
             Slot("bodyLarge", 16.sp, 24.sp, FontWeight.Normal),
@@ -52,34 +52,45 @@ class SkyTypeTest {
     }
 
     @Test
-    fun theAmountsAreMediumAndTight() {
+    fun theAmountsAreTheNumberFontAtItsOneWeightAndTight() {
         listOf(
-            "hero" to (type.hero to 52.sp),
-            "sheet" to (type.sheet to 48.sp),
-            "report" to (type.report to 46.sp),
-        ).forEach { (name, pair) ->
-            val (style, size) = pair
+            Triple("hero", type.hero, 52.sp to (-0.04).em),
+            Triple("report", type.report, 64.sp to (-0.045).em),
+            Triple("day", type.day, 88.sp to (-0.045).em),
+        ).forEach { (name, style, want) ->
+            val (size, tracking) = want
             assertEquals(size, style.fontSize, "$name size")
-            assertEquals(FontWeight.Medium, style.fontWeight, "$name weight")
-            assertEquals((-0.04).em, style.letterSpacing, "$name tracking")
+            assertEquals(FontWeight.Normal, style.fontWeight, "$name weight")
+            assertEquals(FontFamily.Serif, style.fontFamily, "$name font")
+            assertEquals(tracking, style.letterSpacing, "$name tracking")
         }
     }
 
     @Test
-    fun theFirstRunHeadlineStaysLightAndTight() {
+    fun theFirstRunHeadlineAndTheScreenTitleTakeTheNumberFont() {
+        listOf(type.display, type.screenTitle).forEach {
+            assertEquals(FontFamily.Serif, it.fontFamily)
+            assertEquals(FontWeight.Normal, it.fontWeight)
+        }
         assertEquals(52.sp, type.display.fontSize)
-        assertEquals(FontWeight.Light, type.display.fontWeight)
+        assertEquals(34.sp, type.screenTitle.fontSize)
         assertEquals((-0.04).em, type.display.letterSpacing)
     }
 
     @Test
-    fun theTitlesAreMedium() {
-        assertEquals(34.sp, type.screenTitle.fontSize)
-        assertEquals(17.5.sp, type.sectionTitle.fontSize)
-        assertEquals(16.sp, type.listHeadline.fontSize)
-        listOf(type.screenTitle, type.sectionTitle, type.listHeadline).forEach {
-            assertEquals(FontWeight.Medium, it.fontWeight)
-        }
+    fun titlesNamesAndAmountsWearTheSerifAndASettingsRowDoesNot() {
+        assertEquals(17.sp, type.sectionTitle.fontSize)
+        listOf(type.rowName, type.rowAmount).forEach { assertEquals(16.sp, it.fontSize) }
+        listOf(type.sectionTitle, type.rowName, type.rowAmount).forEach { assertEquals(FontFamily.Serif, it.fontFamily) }
+        assertEquals(15.sp, type.listHeadline.fontSize)
+        assertEquals(FontWeight.Medium, type.listHeadline.fontWeight)
+        assertEquals(FontFamily.Default, type.listHeadline.fontFamily)
+    }
+
+    @Test
+    fun theBahtSignStaysInGeistBecauseTheNumberFontHasNone() {
+        listOf(type.heroSymbol, type.reportSymbol, type.daySymbol).forEach { assertEquals(FontFamily.Default, it.fontFamily) }
+        listOf(type.heroFraction, type.raisedFraction, type.tile).forEach { assertEquals(FontFamily.Serif, it.fontFamily) }
     }
 
     @Test
@@ -91,9 +102,9 @@ class SkyTypeTest {
     }
 
     @Test
-    fun theSheetAndPageTitlesAreTheirSlotsAtLight() {
-        assertEquals(slots.getValue("headlineMedium").copy(fontWeight = FontWeight.Light), type.sheetTitle)
-        assertEquals(slots.getValue("displaySmall").copy(fontWeight = FontWeight.Light), type.pageTitle)
+    fun theSheetAndPageTitlesAreTheirSlots() {
+        assertEquals(slots.getValue("headlineMedium"), type.sheetTitle)
+        assertEquals(slots.getValue("displaySmall"), type.pageTitle)
     }
 
     @Test
@@ -130,11 +141,17 @@ private fun PtutType.namedRoles(): Map<String, TextStyle> = mapOf(
     "hero" to hero,
     "heroSymbol" to heroSymbol,
     "heroFraction" to heroFraction,
-    "sheet" to sheet,
     "report" to report,
+    "reportSymbol" to reportSymbol,
+    "day" to day,
+    "daySymbol" to daySymbol,
+    "raisedFraction" to raisedFraction,
+    "tile" to tile,
     "display" to display,
     "screenTitle" to screenTitle,
     "sectionTitle" to sectionTitle,
+    "rowName" to rowName,
+    "rowAmount" to rowAmount,
     "listHeadline" to listHeadline,
     "meta" to meta,
     "eyebrow" to eyebrow,

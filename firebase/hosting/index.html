@@ -16,23 +16,26 @@
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <script>document.documentElement.classList.add("js");</script>
 <style>
-  /* Static on purpose: no analytics, no third-party requests. Geist is the app's own font (OFL). */
+  /* Static on purpose: no analytics, no third-party requests. Geist and Fraunces are the app's own fonts (OFL). */
   @font-face { font-family: "Geist"; src: url(assets/fonts/geist-regular.ttf) format("truetype"); font-weight: 400; font-display: swap; }
   @font-face { font-family: "Geist"; src: url(assets/fonts/geist-semibold.ttf) format("truetype"); font-weight: 600; font-display: swap; }
   @font-face { font-family: "Geist Mono"; src: url(assets/fonts/geist-mono-regular.ttf) format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Fraunces"; src: url(assets/fonts/fraunces-variable.ttf) format("truetype"); font-weight: 100 900; font-display: swap; }
 
-  /* The app's Sky palette (core/ui Palette.kt). Ruby is money going out, nothing else. */
+  /* The app's palette (core/ui Palette.kt): pearl grey, white and charcoal. */
   :root {
-    --sky: #A9DCF7; --sky-soft: #D8EFFB; --ink: #0B0B0C; --surface: #F4F6F8; --paper: #FFFFFF;
-    --slate: #63686F; --ruby: #9B1B33; --line: rgba(99, 104, 111, 0.2);
-    --field: var(--sky); --on-field: #0B0B0C; --on-ink: #FFFFFF;
+    --main: #414140; --on-main: #FFFFFF; --soft: #DFDFDC; --ink: #232322; --surface: #F0F0EE; --paper: #FFFFFF;
+    --slate: #575753; --line: rgba(87, 87, 83, 0.2);
+    --field: #DFDFDC; --on-field: #232322;
     --sans: "Geist", "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", system-ui, -apple-system, sans-serif;
+    --serif: "Fraunces", "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", Georgia, serif;
+    --serif-cut: "SOFT" 60, "WONK" 0, "opsz" 30;
     --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --sky-soft: #1E3644; --ink: #F2F4F6; --surface: #0F1113; --paper: #1A1D20; --slate: #A9B0B7;
-      --ruby: #E3828F; --line: rgba(169, 176, 183, 0.22); --field: #24536D; --on-field: #F2F4F6; --on-ink: #0F1113;
+      --main: #DFDFDC; --on-main: #232322; --soft: #3A3A38; --ink: #F0F0EE; --surface: #1B1B1A; --paper: #262625; --slate: #B4B4AF;
+      --line: rgba(180, 180, 175, 0.22); --field: #333332; --on-field: #F0F0EE;
     }
   }
 
@@ -52,12 +55,13 @@
   .brand img { width: 32px; height: 32px; border-radius: 9px; }
   .lang { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
   .lang button { font: inherit; font-size: 14px; line-height: 1; color: var(--slate); background: none; border: 0; border-radius: 999px; padding: 9px 13px; min-height: 36px; cursor: pointer; }
-  .lang button[aria-pressed="true"] { background: var(--ink); color: var(--on-ink); }
+  .lang button[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 
-  /* Hero: the sky field the app's Home opens on, with a slip turning into a ledger row */
+  /* Hero: the pearl grey the app opens on, with a slip turning into a ledger row */
   .hero { background: var(--field); color: var(--on-field); border-radius: 0 0 36px 36px; }
   .hero .wrap { display: grid; gap: 36px; padding-top: 28px; padding-bottom: 44px; }
-  h1 { font-weight: 600; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 18px; max-width: 13ch; text-wrap: balance; }
+  h1, h2 { font-family: var(--serif); font-variation-settings: var(--serif-cut); }
+  h1 { font-weight: 500; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1.02; letter-spacing: -0.02em; margin: 0 0 18px; max-width: 13ch; text-wrap: balance; }
   html[lang="my"] h1 { font-size: clamp(1.9rem, 6.5vw, 3.1rem); line-height: 1.45; letter-spacing: 0; max-width: 16ch; text-wrap: balance; }
   .keep { white-space: nowrap; }
   .lead { margin: 0 0 24px; max-width: 34em; font-size: 18px; }
@@ -69,26 +73,26 @@
   .fine { margin: 16px 0 0; font-size: 15px; opacity: 0.8; }
 
   .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; border: 1.5px solid var(--ink); }
-  .btn.primary { background: var(--ink); color: var(--on-ink); }
+  .btn.primary { border-color: var(--main); background: var(--main); color: var(--on-main); }
   .btn.ghost { background: transparent; color: var(--ink); }
   .hero .btn.ghost { border-color: var(--on-field); color: var(--on-field); }
   .btn.small { min-height: 44px; padding: 0 18px; font-size: 15px; margin-top: 12px; }
 
   .demo { margin: 0; position: relative; max-width: 380px; width: 100%; justify-self: center; }
-  .slip { position: relative; background: #FFFFFF; color: #0B0B0C; padding: 20px 20px 26px; transform: rotate(-2.5deg); box-shadow: 0 18px 40px rgba(11, 11, 12, 0.18);
+  .slip { position: relative; background: #FFFFFF; color: #232322; padding: 20px 20px 26px; transform: rotate(-2.5deg); box-shadow: 0 18px 40px rgba(35, 35, 34, 0.18);
     -webkit-mask: radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 0 / 16px 100% repeat-x;
             mask: radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 0 / 16px 100% repeat-x; }
-  .slip .done { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: #1F7A55; }
+  .slip .done { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: #18651F; }
   .slip .amount { font: 400 2.3rem/1.1 var(--mono); letter-spacing: -0.02em; margin: 10px 0 14px; }
   .slip dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font: 400 13px/1.4 var(--mono); }
-  .slip dt { color: #63686F; }
+  .slip dt { color: #575753; }
   .slip dd { margin: 0; text-align: right; }
   .thread { height: 34px; width: 2px; margin: 0 auto; background: repeating-linear-gradient(to bottom, var(--on-field) 0 5px, transparent 5px 10px); opacity: 0.45; }
-  .row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; background: var(--paper); color: var(--ink); border-radius: 22px; padding: 14px 18px 14px 14px; box-shadow: 0 10px 30px rgba(11, 11, 12, 0.14); }
-  .row .glyph { width: 48px; height: 48px; border-radius: 50%; background: var(--ink); color: var(--on-ink); display: grid; place-items: center; }
-  .row .name { font-weight: 600; font-size: 17px; line-height: 1.3; }
+  .row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; background: var(--paper); color: var(--ink); border-radius: 22px; padding: 14px 18px 14px 14px; box-shadow: 0 10px 30px rgba(35, 35, 34, 0.14); }
+  .row .glyph { width: 48px; height: 48px; border-radius: 50%; background: var(--main); color: var(--on-main); display: grid; place-items: center; }
+  .row .name { font: 500 18px/1.3 var(--serif); font-variation-settings: var(--serif-cut); }
   .row .sub { color: var(--slate); font-size: 14px; line-height: 1.4; }
-  .row .money { color: var(--ruby); font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .row .money { color: var(--ink); font: 500 22px/1.2 var(--serif); font-variation-settings: var(--serif-cut); }
   .demo figcaption { margin-top: 14px; font-size: 14px; opacity: 0.8; text-align: center; }
 
   /* The amount rolls like the app's odometer (SkyRollingAmount), once, on load. */
@@ -102,7 +106,7 @@
 
   /* Sections */
   section.block { padding-top: 56px; }
-  h2 { font-weight: 600; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 18px; }
+  h2 { font-weight: 500; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 18px; }
   html[lang="my"] h2 { font-size: 1.5rem; line-height: 1.6; letter-spacing: 0; }
   h3 { font-weight: 600; font-size: 1.15rem; line-height: 1.3; margin: 0 0 4px; }
   html[lang="my"] h3 { line-height: 1.7; }
@@ -110,11 +114,11 @@
 
   .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); margin-bottom: 22px; }
   .tabs button { font: inherit; font-weight: 600; font-size: 15px; color: var(--slate); background: none; border: 0; border-radius: 999px; padding: 0 20px; min-height: 44px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
+  .tabs button[aria-selected="true"] { background: var(--main); color: var(--on-main); }
 
   .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; max-width: 640px; }
   .steps > li { counter-increment: step; position: relative; padding: 0 0 26px 58px; }
-  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--sky); color: #0B0B0C; font-weight: 600; display: grid; place-items: center; }
+  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--main); color: var(--on-main); font-weight: 600; display: grid; place-items: center; }
   .steps > li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 46px; bottom: 6px; width: 2px; background: var(--line); }
   .steps p { margin: 0; color: var(--slate); }
   .note { color: var(--slate); font-size: 15px; margin: 0 0 22px; }
@@ -129,7 +133,7 @@
 
   .promises { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; max-width: 760px; }
   .promises li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
-  .promises .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--sky-soft); display: grid; place-items: center; color: var(--ink); }
+  .promises .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; color: var(--ink); }
   .promises p { margin: 0; color: var(--slate); }
   .more { display: inline-block; margin-top: 20px; font-weight: 600; }
 
@@ -317,7 +321,7 @@
 
 <script>
 (function () {
-  // Burmese counts use Myanmar digits; amounts (฿) and dates keep 0–9, as the app does.
+  // Burmese counts use Myanmar digits; amounts (฿) and dates here still use 0–9; the app shows both in Myanmar digits.
   var MY = {
     title: "PaiSeN: ငွေလွှဲစလစ်ကနေ သုံးငွေစာရင်း",
     heroTitle: "<span class=\"keep\">ငွေလွှဲစလစ်တွေကနေ</span> <span class=\"keep\">သုံးငွေစာရင်း</span> <span class=\"keep\">အလိုလိုဖြစ်လာမယ်</span>",

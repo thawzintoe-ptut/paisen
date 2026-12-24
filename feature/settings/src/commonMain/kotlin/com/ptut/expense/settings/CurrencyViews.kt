@@ -73,7 +73,7 @@ private fun ConvertSheet(converting: ConvertUiModel, onRate: (String) -> Unit, o
         )
         converting.problem?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.ptut.warnInk, modifier = Modifier.padding(top = Spacing.xs)) }
         Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SkyButton(label = words.backupFirst, onClick = onExport, kind = SkyButtonKind.Outline, enabled = !converting.working, modifier = Modifier.weight(1f))
+            SkyButton(label = words.backupFirst, onClick = onExport, kind = SkyButtonKind.Second, enabled = !converting.working, modifier = Modifier.weight(1f))
             SkyButton(label = words.convertAction, onClick = onConfirm, enabled = !converting.working, modifier = Modifier.weight(1f))
         }
     }

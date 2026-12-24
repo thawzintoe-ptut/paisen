@@ -29,11 +29,11 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.STAMP_TILT
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.ui.play.PlayMeter
 import com.ptut.expense.ui.play.PlayStamp
-import com.ptut.expense.ui.sky.SkyGroupTitle
 import com.ptut.expense.ui.sky.SkyListScreen
 
 /** Three stamps a row in the book (p04). */
@@ -76,7 +76,7 @@ fun StampBookView(uiState: StampBookUiState?, onBack: () -> Unit, modifier: Modi
 private fun NoSpendCalendar(state: StampBookUiState, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
-        modifier = modifier.fillMaxWidth().clip(PtutRadii.r20).background(scheme.tertiaryContainer).padding(Spacing.sm),
+        modifier = modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.s6),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -129,7 +129,7 @@ private fun CalendarCell(cell: CalendarDayUiModel, modifier: Modifier = Modifier
 private fun NextSetCard(state: StampBookUiState, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.ptut
     Column(
-        modifier = modifier.fillMaxWidth().clip(PtutRadii.r20).background(colors.heroBg).padding(Spacing.sm),
+        modifier = modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -137,7 +137,7 @@ private fun NextSetCard(state: StampBookUiState, modifier: Modifier = Modifier) 
             state.nextSet?.let { Text(it.count, style = MaterialTheme.typography.titleMedium, color = colors.heroOn) }
         }
         state.nextSet?.let { set ->
-            PlayMeter(fraction = set.fraction, label = set.line, track = colors.heroInner)
+            PlayMeter(fraction = set.fraction, label = set.line)
             Text(set.note, style = MaterialTheme.typography.bodyMedium, color = colors.heroOn)
         }
     }

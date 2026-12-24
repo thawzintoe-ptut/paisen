@@ -46,6 +46,7 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.Celebration
 import com.ptut.expense.ui.Haptics
@@ -145,7 +146,7 @@ data class AddUiState(
             if (currency.isHome) return null
             val words = currencyCopy()
             val rate = Rate.parse(rateText, currency.rateUnit) ?: return words.setRate(currency.code)
-            val typed = rate.typedFor(currency.rateUnit)
+            val typed = rate.typedFor(currency.rateUnit).inAppDigits()
             return foreign?.let { words.converted(it.inHome.format(), Home.money.symbol, typed, rateUnit) } ?: words.rateOnly(Home.money.symbol, typed, rateUnit)
         }
 

@@ -100,7 +100,7 @@ graph TD
   domain --> data
   services --> data["data → core:platform · core:util · core:locale"]
   ui --> data
-  classDef module fill:#A9DCF7,stroke:#0B0B0C,color:#0B0B0C
+  classDef module fill:#DFDFDC,stroke:#414140,color:#232322
   class androidApp,iosApp,composeApp,features,domain,services,ui,data module
 ```
 
@@ -119,7 +119,7 @@ The module layout follows [android/architecture-samples](https://github.com/andr
 
 | Area | Tools |
 |---|---|
-| UI | Compose Multiplatform, Material 3, the Geist typeface |
+| UI | Compose Multiplatform, Material 3, the Geist and Fraunces typefaces |
 | Storage | Room (KMP) with bundled SQLite |
 | Dependency injection | Koin |
 | Slip reading | ML Kit Text Recognition (Android), Apple Vision (iOS) |

@@ -45,7 +45,7 @@ data class TipUiModel(val eyebrow: String, val title: String, val body: String, 
 enum class TipPointer { Down, Up }
 
 /**
- * A just-in-time tip (V3 section 4, `.pl-tip`): ink card, eyebrow, title, body, Skip all tips and
+ * A just-in-time tip (V3 section 4, `.pl-tip`): charcoal card, eyebrow, title, body, Skip all tips and
  * Got it. It slides up into place; nothing fades, and under reduced motion it is simply there.
  */
 @Composable
@@ -85,7 +85,7 @@ fun PlayTipCard(
                 .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.s14, bottom = Spacing.xs),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            Text(tip.eyebrow.uppercase(), style = MaterialTheme.ptutType.eyebrow, color = scheme.onPrimary.copy(alpha = SOFT))
+            Text(tip.eyebrow, style = MaterialTheme.ptutType.eyebrow, color = scheme.onPrimary.copy(alpha = SOFT))
             Text(tip.title, style = MaterialTheme.typography.titleMedium, color = scheme.onPrimary)
             Text(tip.body, style = MaterialTheme.typography.bodyMedium, color = scheme.onPrimary)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -100,11 +100,11 @@ fun PlayTipCard(
                     modifier = Modifier
                         .heightIn(min = PlaySizes.step)
                         .clip(CircleShape)
-                        .background(MaterialTheme.ptut.accent)
+                        .background(MaterialTheme.ptut.raised)
                         .tappable(PtutRadii.r28, Role.Button, onClick = onGotIt)
                         .padding(horizontal = Spacing.sm),
                 ) {
-                    Text(tip.gotIt, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.ptut.accentOn)
+                    Text(tip.gotIt, style = MaterialTheme.typography.labelLarge, color = scheme.onSurface)
                 }
             }
         }

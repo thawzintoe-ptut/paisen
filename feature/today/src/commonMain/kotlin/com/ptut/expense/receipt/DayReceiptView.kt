@@ -2,7 +2,6 @@ package com.ptut.expense.receipt
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,16 +18,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyTopBar
 
@@ -40,13 +44,14 @@ import com.ptut.expense.ui.sky.SkyTopBar
 @Composable
 fun DayReceiptView(uiState: DayReceiptUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.receipt
-    Column(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    val scroll = rememberScrollState()
+    Column(modifier = modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = (uiState as? DayReceiptUiState.Loaded)?.title.orEmpty(), onBack = onBack)
         if (uiState is DayReceiptUiState.Loaded) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scroll)
                     .padding(horizontal = Spacing.md, vertical = Spacing.sm),
             ) {
                 Paper(uiState)
@@ -66,14 +71,13 @@ fun DayReceiptView(uiState: DayReceiptUiState, onBack: () -> Unit, modifier: Mod
 private fun Paper(state: DayReceiptUiState.Loaded) {
     val text = LocalCopy.current.receipt
     val paper = MaterialTheme.colorScheme.tertiaryContainer
-    val page = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
     val type = MaterialTheme.ptutType
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .perforated(paper = paper, page = page)
+            .perforated(paper = paper)
             .padding(horizontal = Spacing.md, vertical = Spacing.lg),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -170,16 +174,21 @@ private fun DashedRule(color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** The paper, with a row of page-coloured bites along the top and bottom edges: a torn-off receipt. */
-private fun Modifier.perforated(paper: Color, page: Color): Modifier = drawWithContent {
-    drawRect(paper)
-    drawContent()
+/** The paper, with a row of bites cut out along the top and bottom edges: a torn-off receipt. */
+private fun Modifier.perforated(paper: Color): Modifier = drawWithCache {
     val radius = Spacing.xxs.toPx()
-    val step = radius * 3
-    var x = radius
-    while (x < size.width) {
-        drawCircle(color = page, radius = radius, center = Offset(x, 0f))
-        drawCircle(color = page, radius = radius, center = Offset(x, size.height))
-        x += step
+    val bites = Path().apply {
+        var x = radius
+        while (x < size.width) {
+            addOval(Rect(center = Offset(x, 0f), radius = radius))
+            addOval(Rect(center = Offset(x, size.height), radius = radius))
+            x += radius * 3
+        }
+    }
+    onDrawWithContent {
+        clipPath(bites, ClipOp.Difference) {
+            drawRect(paper)
+            this@onDrawWithContent.drawContent()
+        }
     }
 }

@@ -61,16 +61,21 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.folders.DeviceFolder
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.inAppDigits
+import com.ptut.expense.ui.AppDigits
+import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
@@ -78,7 +83,6 @@ import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkyTextAction
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * First run in Sky, in three steps (S01 to S03): what PaiSeN does and the photo ask, the one K PLUS
@@ -113,10 +117,11 @@ fun OnboardingView(
     val text = LocalCopy.current.onboarding
     // System Back steps back too; on step one it is left to the system, which closes the app.
     BackHandler(enabled = state.step != OnboardingStep.Promise, onBack = onBack)
+    val scroll = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .skyGround()
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding(),
@@ -124,7 +129,7 @@ fun OnboardingView(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Spacing.md),
         ) {
             // S02's Skip passes the setting and goes on to the goal; S03's opens Today. S01 has none (#156).
@@ -228,22 +233,27 @@ private fun StepText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier.padding(top = Spacing.s12),
     )
 }
+
+/** The headline is 52sp already; past this a word of it no longer fits a narrow phone and breaks in two. */
+private const val HEADLINE_FONT_SCALE = 1.2f
 
 /** S01: the mark, the headline, then two lines that say what happens and where it stays. */
 @Composable
 private fun PromiseStep() {
     val text = LocalCopy.current.onboarding
     Image(PtutBrandMark, contentDescription = "PaiSeN", modifier = Modifier.padding(top = Spacing.md).size(SkySizes.brandMark))
-    Text(
-        text = text.headline,
-        style = MaterialTheme.ptutType.display,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = Spacing.lg),
-    )
+    CappedFontScale(max = HEADLINE_FONT_SCALE) {
+        Text(
+            text = text.headline,
+            style = MaterialTheme.ptutType.display,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(top = Spacing.lg),
+        )
+    }
     PromiseRow(PtutIcon.ReceiptLong, text.promise, Modifier.padding(top = Spacing.lg))
     PromiseRow(PtutIcon.Lock, text.privacy, Modifier.padding(top = Spacing.sm))
     Text(text.usageNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.md))
@@ -257,11 +267,11 @@ private fun PromiseRow(icon: PtutIcon, line: String, modifier: Modifier = Modifi
     }
 }
 
-/** `.sk-row__circle` on a white screen: a grey disc with the glyph in ink. */
+/** `.sk-row__circle`: a white disc with the glyph in ink. */
 @Composable
 private fun IconCircle(icon: PtutIcon) {
     Box(
-        modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.ptut.raised),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
@@ -317,19 +327,18 @@ private fun KPlusSetting(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r20)
-            .background(scheme.surface)
+            .glassCard()
             .padding(Spacing.sm)
             .clearAndSetSemantics { contentDescription = spoken },
     ) {
-        Text(text.kplusCard.uppercase(), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+        Text(text.kplusCard, style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
         Row(
             modifier = Modifier
                 .padding(top = Spacing.s10)
                 .fillMaxWidth()
                 .heightIn(min = SkySizes.fieldRow)
                 .clip(PtutRadii.r14)
-                .background(scheme.tertiaryContainer)
+                .background(MaterialTheme.ptut.raised)
                 .padding(horizontal = Spacing.s14),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
             verticalAlignment = Alignment.CenterVertically,
@@ -417,7 +426,7 @@ private fun GoalNameField(name: String, placeholder: String, onName: (String) ->
             .fillMaxWidth()
             .heightIn(min = SkySizes.fieldRow)
             .clip(PtutRadii.r16)
-            .background(scheme.surface)
+            .background(MaterialTheme.ptut.raised)
             .padding(horizontal = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -480,7 +489,7 @@ private fun GoalAmountField(amount: String, onAmount: (String) -> Unit, modifier
             .fillMaxWidth()
             .heightIn(min = SkySizes.fieldRow)
             .clip(PtutRadii.r16)
-            .background(scheme.surface)
+            .background(MaterialTheme.ptut.raised)
             .padding(horizontal = Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -493,11 +502,12 @@ private fun GoalAmountField(amount: String, onAmount: (String) -> Unit, modifier
             singleLine = true,
             textStyle = number,
             cursorBrush = SolidColor(scheme.primary),
+            visualTransformation = AppDigits,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.width(SkySizes.goalAmountField).semantics { contentDescription = text.goalAmount },
             decorationBox = { field ->
                 Box(contentAlignment = Alignment.CenterEnd) {
-                    if (amount.isEmpty()) Text("0", style = number, color = scheme.onSurfaceVariant)
+                    if (amount.isEmpty()) Text("0".inAppDigits(), style = number, color = scheme.onSurfaceVariant)
                     field()
                 }
             },
@@ -537,7 +547,7 @@ private fun RestorePreviewSheet(holds: String, working: Boolean, onImport: () ->
         Text(copy.settings.inThisFile, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(holds, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         SkyButton(label = copy.settings.importLedger, onClick = onImport, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(label = copy.common.cancel, onClick = { sheet.close(onCancel) }, kind = SkyButtonKind.Outline, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(label = copy.common.cancel, onClick = { sheet.close(onCancel) }, kind = SkyButtonKind.Second, enabled = !working, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }
 

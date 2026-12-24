@@ -4,12 +4,14 @@ import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.formatCompact
+import com.ptut.expense.domain.groupThousands
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.QuickSplit
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SplitCheck
 import com.ptut.expense.domain.shared.SplitMember
 import com.ptut.expense.domain.shared.SplitMode
+import com.ptut.expense.domain.shared.WHOLE_PERCENT
 import com.ptut.expense.domain.shared.convertOrNull
 import com.ptut.expense.domain.shared.dropsShareDecimal
 import com.ptut.expense.domain.shared.formatMinor
@@ -19,6 +21,7 @@ import com.ptut.expense.domain.shared.moneyFormat
 import com.ptut.expense.domain.shared.percentText
 import com.ptut.expense.domain.shared.wholeShares
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.inAppDigits
 
 /** Add expense's screen, worked out from the form, the group and its [members]. No coroutines, no repository. */
 internal class AddExpenseUiMapper(private val categories: List<Category>, private val isEdit: Boolean) {
@@ -41,15 +44,15 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             isEdit = isEdit,
             groupLine = text.groupLine(group.name, members.size),
             currencies = Currencies.all,
-            amountShown = form.amountText.ifEmpty { "0" },
+            amountShown = form.amountText.ifEmpty { "0" }.inAppDigits(),
             groupMoneyLine = if (own) {
                 null
             } else if (inGroup == null) {
-                text.typeGroupMoney(group.currency, if (unit == 1L) "1" else formatUnit(unit), form.currency.symbol)
+                text.typeGroupMoney(group.currency, formatUnit(unit), form.currency.symbol)
             } else {
-                text.bahtAtRate(inGroup.formatCompact(group.moneyFormat()), symbol, form.rateText, if (unit == 1L) form.currency.symbol else "${formatUnit(unit)} ${form.currency.symbol}")
+                text.bahtAtRate(inGroup.formatCompact(group.moneyFormat()), symbol, form.rateText.inAppDigits(), if (unit == 1L) form.currency.symbol else "${formatUnit(unit)} ${form.currency.symbol}")
             },
-            rateUnitLabel = if (own) null else text.ratePer(symbol, if (unit == 1L) "1" else formatUnit(unit), form.currency.code),
+            rateUnitLabel = if (own) null else text.ratePer(symbol, formatUnit(unit), form.currency.code),
             categories = categories,
             categoryName = category?.name,
             categoryIcon = category?.icon,
@@ -190,14 +193,14 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             } else if (form.splitMode == SplitMode.Exact) {
                 if (left >= 0) text.leftToAssign(formatMinor(left, form.currency)) else text.tooMuch(formatMinor(-left, form.currency))
             } else {
-                if (left >= 0) text.leftToAssign("${percentText(left)}%") else text.tooMuch("${percentText(-left)}%")
+                if (left >= 0) text.leftToAssign(shownPercent(left)) else text.tooMuch(shownPercent(-left))
             },
             leftBody = if (!showCheck) {
                 null
             } else if (form.splitMode == SplitMode.Exact) {
                 text.splitSoFar(formatMinor(check?.assigned ?: 0, form.currency), formatMinor(total, form.currency))
             } else {
-                text.splitSoFar("${percentText(check?.assigned ?: 0)}%", "100%")
+                text.splitSoFar(shownPercent(check?.assigned ?: 0), shownPercent(WHOLE_PERCENT))
             },
             giveToLabel = if (showCheck && lastName != null && left > 0) text.giveTo(lastName) else null,
             progress = when {
@@ -220,7 +223,7 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             form.rateIn(group)?.let { rate -> convertOrNull(partMinor, form.currency, rate, group.money)?.let { "≈ ${it.formatCompact(group.moneyFormat())}" } },
         ).joinToString(Separators.DOT)
         val dropped = form.splitMode == SplitMode.Shares && dropsShareDecimal(typed)
-        return if (dropped) "${AppText.copy.shared.expense.countsAs(typed, wholeShares(typed).toString())}${Separators.DOT}$pays" else pays
+        return if (dropped) "${AppText.copy.shared.expense.countsAs(typed.inAppDigits(), wholeShares(typed).toString().inAppDigits())}${Separators.DOT}$pays" else pays
     }
 }
 
@@ -234,7 +237,9 @@ fun SplitMode.label(): String {
     }
 }
 
-private fun formatUnit(unit: Long): String = unit.toString().reversed().chunked(3).joinToString(",").reversed()
+private fun formatUnit(unit: Long): String = groupThousands(unit).inAppDigits()
+
+private fun shownPercent(basisPoints: Long): String = "${percentText(basisPoints).inAppDigits()}%"
 
 /** A progress bar's fill, the one place a count meets a float: nothing spendable comes back out. */
 private fun Long.toFloatRatio(of: Long): Float = if (of <= 0L) 0f else (this * PROGRESS_STEPS / of).coerceIn(0L, PROGRESS_STEPS) / PROGRESS_STEPS_F

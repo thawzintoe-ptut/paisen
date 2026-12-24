@@ -35,6 +35,6 @@ fun SkyDiscardSheet(onKeep: () -> Unit, onDiscard: () -> Unit) {
             modifier = Modifier.padding(top = Spacing.xs),
         )
         SkyButton(text.keepEditing, onClick = { sheet.close(onKeep) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(text.discard, onClick = { sheet.close(onDiscard) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.discard, onClick = { sheet.close(onDiscard) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

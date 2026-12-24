@@ -42,6 +42,7 @@ import com.ptut.expense.domain.spoken
 import com.ptut.expense.domain.timeOfDayIn
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.MetaField
 import com.ptut.expense.ui.MetaGlyph
@@ -260,7 +261,7 @@ class TransactionDetailViewModel(
         // #33: what was paid in kyat and the rate that made it baht.
         foreign?.let { paid ->
             val currency = Currencies.of(paid.currency)
-            TransactionMetaRow(MetaField.Paid, currencyCopy().atRate(formatMinor(paid.originalMinor, currency), Home.money.symbol, paid.rate.typedFor(currency.rateUnit), currency.rateUnitLabel()), icon = MetaGlyph.Tag)
+            TransactionMetaRow(MetaField.Paid, currencyCopy().atRate(formatMinor(paid.originalMinor, currency), Home.money.symbol, paid.rate.typedFor(currency.rateUnit).inAppDigits(), currency.rateUnitLabel()), icon = MetaGlyph.Tag)
         },
         // In full here: a row's name is only the note's first line, cut to fit (#210).
         memo?.let { TransactionMetaRow(MetaField.Note, it, icon = MetaGlyph.Note) },

@@ -23,6 +23,7 @@ import com.ptut.expense.domain.ledger.LedgerSpan
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
 import com.ptut.expense.domain.minorPerWhole
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.inWesternDigits
 import com.ptut.expense.locale.targetCopy
 import com.ptut.expense.ui.Haptics
 import com.ptut.expense.ui.ToastMessage
@@ -160,7 +161,7 @@ class EditCategoryViewModel(
 
     /** #21: digits only, at most seven, so the field can hold nothing that is not a whole amount. */
     fun typeTarget(typed: String) {
-        typedTarget.value = typed.filter(Char::isDigit).take(MAX_TARGET_DIGITS)
+        typedTarget.value = typed.inWesternDigits().filter(Char::isDigit).take(MAX_TARGET_DIGITS)
     }
 
     /** Saves everything the screen holds together: one screen, one Save, one write. */

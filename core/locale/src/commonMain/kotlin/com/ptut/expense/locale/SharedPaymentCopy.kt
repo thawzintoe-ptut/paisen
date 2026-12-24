@@ -3,7 +3,7 @@ package com.ptut.expense.locale
 /** Record a payment, with the PromptPay QR and the bank app hand-off. */
 data class SharedPaymentCopy(
     val title: String = "Record a payment",
-    val paidCaps: String = "PAID",
+    val paid: String = "Paid",
     val amountPaid: String = "Amount paid",
     val howPaid: String = "How was it paid?",
     val date: String = "Date",
@@ -45,7 +45,7 @@ data class SharedPaymentCopy(
 
 val BurmeseSharedPayment = SharedPaymentCopy(
     title = "ပေးချေမှု မှတ်မယ်",
-    paidCaps = "ပေးခဲ့",
+    paid = "ပေးခဲ့",
     amountPaid = "ပေးခဲ့တဲ့ ပမာဏ",
     howPaid = "ဘယ်လို ပေးခဲ့လဲ",
     date = "ရက်စွဲ",
@@ -84,7 +84,7 @@ val BurmeseSharedPayment = SharedPaymentCopy(
 
 val ThaiSharedPayment = SharedPaymentCopy(
     title = "บันทึกการจ่ายเงิน",
-    paidCaps = "จ่ายแล้ว",
+    paid = "จ่ายแล้ว",
     amountPaid = "จำนวนที่จ่าย",
     howPaid = "จ่ายด้วยวิธีไหน",
     date = "วันที่",

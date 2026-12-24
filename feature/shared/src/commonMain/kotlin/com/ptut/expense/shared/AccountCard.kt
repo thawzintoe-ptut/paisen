@@ -1,6 +1,5 @@
 package com.ptut.expense.shared
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,10 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyBottomSheet
@@ -41,8 +39,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r22)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
             .padding(Spacing.sm),
     ) {
         Text(words.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -74,7 +71,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                SkyButton(text.shared.signIn, onClick = { sheet = SHEET_SIGN_IN }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+                SkyButton(text.shared.signIn, onClick = { sheet = SHEET_SIGN_IN }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
             }
         }
     }
@@ -115,7 +112,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
                 kind = SkyButtonKind.Danger,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.common.keepIt, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
 
         // #218: asked first. Sign-out still sends what waits, and stops rather than lose it.
@@ -137,7 +134,7 @@ fun AccountCard(modifier: Modifier = Modifier) {
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
             )
-            SkyButton(text.common.cancel, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.common.cancel, onClick = { skySheet.close { sheet = null } }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
     }
 }

@@ -71,6 +71,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -1101,9 +1102,10 @@ class HomeViewModelTest : ViewModelTest() {
         val viewModel = viewModel(transactions = today, saved = earlier)
 
         viewModel.uiState.test {
-            val line = assertNotNull(awaitSuccess().monthLine)
-            assertEquals("฿300", line.total)
-            assertEquals("฿200 less than your usual by this day", line.pace)
+            val month = assertNotNull(awaitSuccess().month)
+            assertEquals("฿300", month.total)
+            assertEquals("฿200 less", month.note)
+            assertEquals("This month ฿300, ฿200 less than your usual by this day", month.spoken)
         }
     }
 
@@ -1114,9 +1116,9 @@ class HomeViewModelTest : ViewModelTest() {
         val viewModel = viewModel(transactions = today, saved = joinedInJuly)
 
         viewModel.uiState.test {
-            val line = assertNotNull(awaitSuccess().monthLine)
-            assertEquals("฿200", line.total)
-            assertNull(line.pace)
+            val month = assertNotNull(awaitSuccess().month)
+            assertEquals("฿200", month.total)
+            assertNull(month.note)
         }
     }
 
@@ -1126,7 +1128,7 @@ class HomeViewModelTest : ViewModelTest() {
         val viewModel = viewModel(transactions = emptyList(), saved = july)
 
         viewModel.uiState.test {
-            assertNull(awaitSuccess().monthLine)
+            assertNull(awaitSuccess().month)
         }
     }
 
@@ -1142,20 +1144,9 @@ class HomeViewModelTest : ViewModelTest() {
         val viewModel = viewModel(transactions = today, saved = earlier)
 
         viewModel.uiState.test {
-            val bars = assertNotNull(awaitSuccess().weekBars)
-            assertEquals(AppText.copy.reports.weekAxis, bars.days.map { it.letter })
-            assertEquals(listOf(1f / 3, 0f, 1f, 0f, 2f / 3, 0f, 0f), bars.days.map { it.share })
-            assertEquals(listOf(4), bars.days.indices.filter { bars.days[it].today })
-        }
-    }
-
-    @Test
-    fun theDaysAfterTodayAreMarkedSoOnlyTheyDrawNoStub() = runTest {
-        val viewModel = viewModel(transactions = listOf(spent("f", at(2026, 8, 14, 10, 0), Satang(20_000))))
-
-        viewModel.uiState.test {
-            val bars = assertNotNull(awaitSuccess().weekBars)
-            assertEquals(listOf(false, false, false, false, false, true, true), bars.days.map { it.future })
+            val bars = assertNotNull(awaitSuccess().week?.bars)
+            assertEquals(listOf(1f / 3, 0f, 1f, 0f, 2f / 3, 0f, 0f), bars.map { it.share })
+            assertEquals(listOf(4), bars.indices.filter { bars[it].today })
         }
     }
 
@@ -1168,7 +1159,7 @@ class HomeViewModelTest : ViewModelTest() {
         )
 
         viewModel.uiState.test {
-            assertNull(awaitSuccess().weekBars)
+            assertNull(assertNotNull(awaitSuccess().week).bars)
         }
     }
 
@@ -1262,6 +1253,103 @@ class HomeViewModelTest : ViewModelTest() {
         }
         viewModel(transactions = emptyList()).uiState.test {
             assertNull(awaitSuccess().nextStep)
+        }
+    }
+
+    @Test
+    fun theGridShowsSlipsWeekMonthAndGoal() = runTest {
+        val viewModel = viewModel(
+            transactions = lightFriday,
+            queued = listOf(slip("q1", "Cafe", ReviewReason.NewMerchant), slip("q2", "Shop", ReviewReason.NewMerchant)),
+            play = PlayFixture(FakePlayBook(goals = listOf(jar))),
+        )
+
+        viewModel.uiState.test {
+            val state = awaitSuccess()
+            assertEquals(listOf(HomeTile.Slips, HomeTile.Week, HomeTile.Month, HomeTile.Goal), state.tiles)
+            assertEquals("2", state.review?.count)
+        }
+    }
+
+    /** The nudged jar keeps its own card, with its buttons. */
+    @Test
+    fun aNudgedJarLeavesTheGridSoTheGoalShowsOnce() = runTest {
+        val viewModel = viewModel(
+            transactions = lightFriday,
+            saved = usualFridays,
+            play = PlayFixture(FakePlayBook(goals = listOf(jar))),
+            now = FRIDAY_EVENING,
+        )
+
+        viewModel.uiState.test {
+            val state = awaitSuccess()
+            assertIs<NextStepUiModel.Jar>(state.nextStep)
+            assertEquals(listOf(HomeTile.Week, HomeTile.Month), state.tiles)
+        }
+    }
+
+    @Test
+    fun aGoalWithNoNudgeIsATileUnderThePlayRun() = runTest {
+        val book = FakePlayBook(days = listOf(cleared(2026, 8, 12), cleared(2026, 8, 13)), goals = listOf(jar))
+        viewModel(transactions = emptyList(), play = PlayFixture(book)).uiState.test {
+            val state = awaitSuccess()
+            assertIs<NextStepUiModel.Play>(state.nextStep)
+            assertEquals(listOf(HomeTile.Goal), state.tiles)
+        }
+        viewModel(transactions = emptyList(), play = PlayFixture(FakePlayBook(goals = listOf(jar)), PlayChoices(run = false))).uiState.test {
+            val state = awaitSuccess()
+            assertNull(state.nextStep)
+            assertEquals(listOf(HomeTile.Goal), state.tiles)
+        }
+    }
+
+    @Test
+    fun aStoppedImportShowsNoSlipsTile() = runTest {
+        val viewModel = viewModel(
+            transactions = lightFriday,
+            sinceLastImportMillis = 4L * 24 * 60 * 60 * 1000,
+            queued = listOf(slip("q1", "Cafe", ReviewReason.NewMerchant)),
+        )
+
+        viewModel.uiState.test { assertEquals(listOf(HomeTile.Week, HomeTile.Month), awaitSuccess().tiles) }
+    }
+
+    /** ฿20 on this Friday, and ฿100 by last Friday. */
+    @Test
+    fun thisWeekStandsBesideTheSameDaysLastWeek() = runTest {
+        viewModel(transactions = lightFriday, saved = usualFridays).uiState.test {
+            val week = assertNotNull(awaitSuccess().week)
+            assertEquals("฿20", week.total)
+            assertEquals("฿80 less", week.note)
+            assertEquals("This week ฿20, ฿80 less than the same days last week", week.spoken)
+        }
+    }
+
+    /** Last week was before this reader had the app, so it says nothing about them, with Play on or off. */
+    @Test
+    fun aNewUserSeesTheWeekWithNoComparison() = runTest {
+        listOf(PlayChoices(welcomedOn = "2026-08-10"), PlayChoices(on = false, welcomedOn = "2026-08-10")).forEach { choices ->
+            val viewModel = viewModel(transactions = lightFriday, saved = usualFridays, play = PlayFixture(FakePlayBook(), choices))
+            viewModel.uiState.test {
+                val week = assertNotNull(awaitSuccess().week)
+                assertNull(week.note)
+                assertEquals("This week ฿20", week.spoken)
+            }
+        }
+    }
+
+    @Test
+    fun spendingLessThanUsualIsGoodNewsAndMoreIsNot() = runTest {
+        viewModel(transactions = lightFriday, saved = usualFridays).uiState.test {
+            val compared = assertNotNull(awaitSuccess().compared)
+            assertEquals(BadgeUiModel("▼ ฿80", good = true), compared.badge)
+            assertEquals("less than a usual Friday", compared.pill)
+        }
+        val heavy = listOf(spent("f4", at(2026, 8, 14, 10, 0), Satang(15_000)))
+        viewModel(transactions = heavy, saved = usualFridays).uiState.test {
+            val compared = assertNotNull(awaitSuccess().compared)
+            assertEquals(BadgeUiModel("▲ ฿50", good = false), compared.badge)
+            assertEquals("more than a usual Friday", compared.pill)
         }
     }
 

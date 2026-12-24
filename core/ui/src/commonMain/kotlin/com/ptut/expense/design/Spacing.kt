@@ -41,7 +41,7 @@ object Sizes {
     val settingsTrailing = 20.dp
 
     /** The design's floor for anything tappable. The brand bar draws [touchTarget] instead. */
-    val minTouchTarget = 44.dp
+    val minTouchTarget = 48.dp
     val touchTarget = 48.dp
 
     val medallionGlyph = 36.dp

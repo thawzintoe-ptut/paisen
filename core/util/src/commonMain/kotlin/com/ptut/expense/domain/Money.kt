@@ -2,6 +2,7 @@ package com.ptut.expense.domain
 
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.locale.inAppDigits
 import kotlin.jvm.JvmInline
 
 /**
@@ -74,6 +75,9 @@ fun Satang.formatNet(money: HomeMoney = Home.money): String = when {
     else -> format(money)
 }
 
+/** [formatNet] on a small card: "−฿1,690", with the satang only when there are some. */
+fun Satang.formatNetCompact(money: HomeMoney = Home.money): String = formatNet(money).withoutEmptySatang(money)
+
 /**
  * A hero amount set in one size buries the digits among the decoration, so the symbol and
  * the satang are drawn smaller than the baht. The split belongs here, not in a composable,
@@ -90,9 +94,9 @@ fun Satang.formatSignedParts(direction: Direction, money: HomeMoney = Home.money
 
 /**
  * [formatParts] with no sign and the satang only when there are some: "฿642" or "฿642.50". The
- * record screen draws the direction in colour, ruby for spending and green for income.
+ * record screen draws the direction in colour, ink for spending and green for income.
  */
-fun Satang.formatCompactParts(money: HomeMoney = Home.money): MoneyParts = formatParts(money).let { if (it.fraction.trimEnd('0') == ".") it.copy(fraction = "") else it }
+fun Satang.formatCompactParts(money: HomeMoney = Home.money): MoneyParts = formatParts(money).let { if (raw % minorPerWhole(money) == 0L) it.copy(fraction = "") else it }
 
 /** #42: the symbol is the home's own, one character or several ("HK$"), and kyat has no fraction. */
 fun Satang.formatParts(money: HomeMoney = Home.money): MoneyParts {
@@ -116,8 +120,9 @@ fun Satang.spoken(money: HomeMoney = Home.money): String =
  * are some, so `฿485` and `฿485.50` are both honest. Never use it in a column: without a fixed
  * fraction the digits stop aligning.
  */
-fun Satang.formatCompact(money: HomeMoney = Home.money): String =
-    if (money.digits == 0) format(money) else format(money).removeSuffix("." + "0".repeat(money.digits))
+fun Satang.formatCompact(money: HomeMoney = Home.money): String = format(money).withoutEmptySatang(money)
+
+private fun String.withoutEmptySatang(money: HomeMoney): String = if (money.digits == 0) this else removeSuffix("." + "0".repeat(money.digits).inAppDigits())
 
 /**
  * For a label under a chart bar, where a four-digit baht figure is wider than the bar it sits
@@ -129,10 +134,10 @@ fun Satang.formatCompact(money: HomeMoney = Home.money): String =
  */
 fun Satang.abbreviated(money: HomeMoney = Home.money): String {
     val whole = (if (raw < 0) -raw else raw) / minorPerWhole(money)
-    if (whole < THOUSAND) return whole.toString()
+    if (whole < THOUSAND) return whole.toString().inAppDigits()
     // Truncated to one decimal of a thousand: 1,299 is "1.2k", never "1.3k".
     val thousands = whole / HUNDRED / TENTHS_PER_ONE
-    return if (whole % THOUSAND < HUNDRED / 2) "${whole / THOUSAND}k" else "${thousands}k"
+    return (if (whole % THOUSAND < HUNDRED / 2) "${whole / THOUSAND}k" else "${thousands}k").inAppDigits()
 }
 
 private const val THOUSAND = 1_000L
@@ -145,8 +150,11 @@ private const val TENTHS_PER_ONE = 10.0
  */
 fun Satang.format(money: HomeMoney = Home.money): String = "${money.symbol}${formatDigits(money)}"
 
-/** [format] without the symbol: "1,250.00", or "29,500" for kyat. */
-fun Satang.formatDigits(money: HomeMoney = Home.money): String {
+/** [format] without the symbol: "1,250.00", or "29,500" for kyat, in the app's own digits. */
+fun Satang.formatDigits(money: HomeMoney = Home.money): String = plainDigits(money).inAppDigits()
+
+/** [formatDigits] in 0–9 in every language, for a field, a search or anything that reads it back. */
+fun Satang.plainDigits(money: HomeMoney = Home.money): String {
     val digits = money.digits
     val absolute = if (raw < 0) -raw else raw
     val unit = minorPerWhole(money)

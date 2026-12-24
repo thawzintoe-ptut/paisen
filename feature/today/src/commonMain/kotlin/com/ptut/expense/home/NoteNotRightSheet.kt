@@ -32,8 +32,8 @@ fun NoteNotRightSheet(onPlanned: () -> Unit, onWrongCategory: () -> Unit, onHide
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(words.somePlanned, onClick = { sheet.close(onPlanned) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
-        SkyButton(words.wrongCategory, onClick = { sheet.close(onWrongCategory) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
-        SkyButton(words.hideWeek, onClick = { sheet.close(onHideWeek) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(words.somePlanned, onClick = { sheet.close(onPlanned) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(words.wrongCategory, onClick = { sheet.close(onWrongCategory) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(words.hideWeek, onClick = { sheet.close(onHideWeek) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

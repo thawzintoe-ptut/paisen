@@ -53,7 +53,7 @@ fun DailyQuestionView(
         when (uiState) {
             QuestionUiState.Loading -> Unit
 
-            is QuestionUiState.None -> item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md)) }
+            is QuestionUiState.None -> item { PlayLine(uiState.line, Modifier.padding(horizontal = Spacing.md), first = true) }
 
             is QuestionUiState.Asking -> {
                 item { Ask(uiState.ask, uiState.disc, uiState.picked) }
@@ -90,12 +90,12 @@ fun DailyQuestionView(
     }
 }
 
-/** p07: the question on the sky hero, edge to edge, with PaiSeN's line under it. */
+/** p07: the question on the sky, with PaiSeN's line under it. */
 @Composable
 private fun Ask(ask: String, disc: String, picked: String) {
     val colors = MaterialTheme.ptut
     Column(
-        modifier = Modifier.fillMaxWidth().background(colors.heroBg).padding(horizontal = Spacing.md, vertical = Spacing.md),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         Text(ask, style = MaterialTheme.typography.headlineSmall, color = colors.heroOn)
@@ -117,7 +117,7 @@ private fun Picks(a: QuestionCardUiModel, b: QuestionCardUiModel, enabled: Boole
 @Composable
 private fun PickCard(card: QuestionCardUiModel, enabled: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    // The right card's sky fill is the same in both themes, so its ink is too.
+    // The right card is dark, so its words are white.
     val ink = if (card.right) MaterialTheme.ptut.accentOn else scheme.onSurface
     Column(
         modifier = modifier

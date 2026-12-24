@@ -46,8 +46,8 @@ fun AllowAllPhotosSheet(
         )
         SkyButton(text.openSettings, onClick = { sheet.close(onOpenSettings) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
         if (onPickPhotos != null) {
-            SkyButton(text.pickPhotos, onClick = { sheet.close(onPickPhotos) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+            SkyButton(text.pickPhotos, onClick = { sheet.close(onPickPhotos) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         }
-        SkyButton(text.notNow, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
+        SkyButton(text.notNow, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
 }

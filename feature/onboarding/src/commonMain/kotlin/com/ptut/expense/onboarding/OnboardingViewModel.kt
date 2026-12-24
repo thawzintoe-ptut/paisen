@@ -22,6 +22,7 @@ import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.domain.usage.UsageStep
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.inWesternDigits
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
 import com.ptut.expense.platform.photos.PhotoSettings
@@ -278,7 +279,7 @@ class OnboardingViewModel(
     }
 
     fun setGoalAmount(text: String) {
-        state.update { it.copy(goalAmount = text.filter { c -> c.isDigit() || c == '.' }) }
+        state.update { it.copy(goalAmount = text.inWesternDigits().filter { c -> c.isDigit() || c == '.' }) }
     }
 
     fun setGoalName(text: String) {

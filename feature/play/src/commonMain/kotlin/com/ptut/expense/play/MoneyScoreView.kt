@@ -1,7 +1,6 @@
 package com.ptut.expense.play
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -23,8 +21,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.ptut.expense.design.PlaySizes
-import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.ui.play.PlayMeter
@@ -42,14 +40,13 @@ fun MoneyScoreView(uiState: MoneyScoreUiState?, onBack: () -> Unit, modifier: Mo
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Spacing.sm)
-                    .clip(PtutRadii.r20)
-                    .background(colors.heroBg)
+                    .glassCard()
                     .padding(Spacing.md)
                     .clearAndSetSemantics { contentDescription = "${uiState.score} ${uiState.outOf}" },
                 horizontalAlignment = Alignment.Start,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.CenterVertically) {
-                    ScoreRing(uiState.fraction, track = colors.heroInner, fill = MaterialTheme.colorScheme.primary) {
+                    ScoreRing(uiState.fraction, track = colors.barTrack, fill = MaterialTheme.colorScheme.primary) {
                         SkyRollingNumber(text = uiState.score, style = MaterialTheme.ptutType.hero, color = colors.heroOn)
                     }
                     Column(Modifier.weight(1f)) {
@@ -59,11 +56,11 @@ fun MoneyScoreView(uiState: MoneyScoreUiState?, onBack: () -> Unit, modifier: Mo
                 }
             }
         }
-        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md)) } }
+        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md), first = true) } }
         uiState.parts.forEach { part ->
             item(key = part.name) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).clip(PtutRadii.r20).background(MaterialTheme.colorScheme.tertiaryContainer).padding(Spacing.sm),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).glassCard().padding(Spacing.sm),
                     verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

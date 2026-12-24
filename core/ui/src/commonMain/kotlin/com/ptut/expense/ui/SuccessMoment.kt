@@ -2,6 +2,7 @@ package com.ptut.expense.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,9 +25,9 @@ import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.domain.MoneyParts
 import com.ptut.expense.ui.sky.SkyButton
-import com.ptut.expense.ui.sky.SkyHeroCard
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.skyDialogArrive
@@ -47,7 +48,7 @@ fun JarFullMoment(jar: String, amount: MoneyParts, words: JarFullWords, onDone: 
                 .padding(horizontal = Spacing.sm, vertical = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            SkyHeroCard {
+            Box(Modifier.fillMaxWidth().glassCard().padding(Spacing.s20)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
                     horizontalArrangement = Arrangement.Center,
@@ -71,7 +72,6 @@ fun JarFullMoment(jar: String, amount: MoneyParts, words: JarFullWords, onDone: 
                 whole = amount.whole,
                 fraction = amount.fraction,
                 color = MaterialTheme.colorScheme.onSurface,
-                fractionColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.xs),
             )
             Text(

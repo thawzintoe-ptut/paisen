@@ -16,7 +16,6 @@ import com.ptut.expense.domain.WeeklyTarget
 import com.ptut.expense.domain.abbreviated
 import com.ptut.expense.domain.bucketSize
 import com.ptut.expense.domain.dayAndMonth
-import com.ptut.expense.domain.format
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.inCalendarDigits
 import com.ptut.expense.domain.label
@@ -25,6 +24,7 @@ import com.ptut.expense.domain.reports.CategoryComparison
 import com.ptut.expense.domain.reports.GetPeriodReportUseCase
 import com.ptut.expense.domain.reports.PeriodReport
 import com.ptut.expense.domain.weekdayAndDay
+import com.ptut.expense.domain.weekdayShort
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.targetCopy
 import com.ptut.expense.ui.SpendWords
@@ -39,18 +39,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 
-/** A signed movement against the period before. Carries its direction so the UI never has to
- *  infer meaning from the colour alone. */
+/** The movement against the period before. Its [badge] and [note] say the direction in a sign and a word, never by colour alone. */
 data class DeltaUiModel(
     /** The whole sentence, read aloud: "20% less than last week". */
     val text: String,
     val direction: TrendDirection,
     /** Over the figure on the tile: "vs last week". */
-    val label: String = "",
-    /** The tile's figure: "20% less". */
-    val value: String = text,
-    /** V2 board 14: the gap in money under the percent, "฿1,660 under"; null when flat. */
-    val gap: String? = null,
+    val label: String,
+    /** On the total: "▼ 20%"; null when nothing changed. */
+    val badge: String?,
+    /** The tile's figure: the gap in money, "฿210", or "No change". */
+    val figure: String,
+    /** Under the gap: "less" or "more"; null when flat. */
+    val note: String?,
 )
 
 /** One bar of the chart (#164): a day, a week or a month, by period. */
@@ -62,8 +63,10 @@ data class BarUiModel(
      * recorded, which is not the same claim as nothing was spent.
      */
     val amount: String,
-    /** The bucket in words, for the caption over the total: "Fri 14", "Week of 6 Oct", "Oct". */
+    /** The bucket in words: "Fri 14", "Week of 6 Oct", "Oct". */
     val name: String,
+    /** What the chart says beside the selected bar: "Wed ฿655". */
+    val value: String,
     /** 0f–1f of the tallest bar in the period. */
     val fraction: Float,
     /** The bucket today falls in. */
@@ -75,9 +78,6 @@ data class BarUiModel(
     /** Only a bar with spending opens History: an empty one has no rows to show. */
     val opensHistory: Boolean,
 )
-
-/** The dashed line (p14): "avg ฿836", at [fraction] of the tallest bar. */
-data class AverageUiModel(val text: String, val fraction: Float)
 
 /**
  * A category's movement against the same category last period.
@@ -120,7 +120,7 @@ sealed interface ReportsUiState {
         /** The period's first and last day, ISO, for a category row's History (#220). */
         val from: String,
         val to: String,
-        /** "This week · Fri 14": the period, then the bar the reader has selected (p14). */
+        /** Over the total: "This week". */
         val caption: String,
         val total: Satang,
         val income: Satang,
@@ -135,8 +135,6 @@ sealed interface ReportsUiState {
          */
         val hasTransactions: Boolean,
         val bars: List<BarUiModel>,
-        /** Null when nothing was spent: a line at zero would only say the chart is empty twice. */
-        val average: AverageUiModel?,
         val categories: List<CategoryRowUiModel>,
     ) : ReportsUiState
 }
@@ -177,13 +175,13 @@ class ReportsViewModel(
         this.period.value = period
     }
 
-    /** A tap on a bar. The total stays the period's; the caption and the bar's own figure follow the tap. */
+    /** A tap on a bar. The total stays the period's; the chart's own figure follows the tap. */
     fun select(bar: Int) {
         selected.value = bar
     }
 }
 
-/** The total stays the period's; the caption and the bar's own figure follow [picked]. */
+/** The total stays the period's; the chart's own figure follows [picked]. */
 private fun PeriodReport.toUiState(picked: Int?): ReportsUiState.Success {
     val chosenBar = picked?.takeIf { it in buckets.indices } ?: current
     val text = AppText.copy.reports
@@ -192,8 +190,7 @@ private fun PeriodReport.toUiState(picked: Int?): ReportsUiState.Success {
         periodLabel = text.spent(range.label()),
         from = range.start.toString(),
         to = range.endInclusive.toString(),
-        caption = listOfNotNull(period.title(), buckets.getOrNull(chosenBar)?.name(period.bucketSize))
-            .joinToString(Separators.DOT),
+        caption = period.title(),
         total = summary.expense,
         income = summary.income,
         net = summary.net,
@@ -201,7 +198,6 @@ private fun PeriodReport.toUiState(picked: Int?): ReportsUiState.Success {
         delta = delta(chosen = period, trend = trend, gap = summary.expense - previousExpense),
         hasTransactions = hasTransactions,
         bars = bars(buckets, period, current = current, chosenBar = chosenBar, tallest = tallest),
-        average = average?.let { AverageUiModel(text = text.average(it.formatCompact()), fraction = it.ratioTo(tallest)) },
         categories = categoryRows(categories, summary.expense),
     )
 }
@@ -217,6 +213,7 @@ private fun bars(
         axis = bucket.axis(chosen, index, buckets.size),
         amount = if (bucket.spent == Satang.Zero) Separators.DASH else bucket.spent.abbreviated(),
         name = bucket.name(chosen.bucketSize),
+        value = bucket.value(chosen),
         fraction = bucket.spent.ratioTo(tallest),
         isCurrent = index == current,
         isSelected = index == chosenBar,
@@ -234,12 +231,12 @@ private fun categoryRows(comparisons: List<CategoryComparison>, spent: Satang): 
             name = spend.category.name,
             icon = spend.category.icon,
             color = spend.category.color,
-            amount = spend.total.format(),
+            amount = spend.total.formatCompact(),
             share = spend.share,
             fraction = spend.total.ratioTo(spent),
             trend = categoryTrend(trend),
             purchases = text.purchases(spend.count),
-            subCategories = spend.subCategories.map { sub -> SubCategorySpendUiModel(sub.name, sub.total.format()) },
+            subCategories = spend.subCategories.map { sub -> SubCategorySpendUiModel(sub.name, sub.total.formatCompact()) },
             target = target?.let { targetCopy().ofTarget(it.formatCompact()) },
         )
     }
@@ -258,6 +255,12 @@ private fun BucketSpend.name(size: BucketSize): String = when (size) {
     BucketSize.Day -> start.weekdayAndDay()
     BucketSize.Week -> AppText.copy.reports.weekOf(start.dayAndMonth())
     BucketSize.Month -> start.monthShort()
+}
+
+/** "Wed ฿655": a week's days need no date, and every other bucket keeps its name. */
+private fun BucketSpend.value(period: ReportPeriod): String {
+    val name = if (period == ReportPeriod.Week) start.weekdayShort() else name(period.bucketSize)
+    return "$name ${if (spent == Satang.Zero) Separators.DASH else spent.formatCompact()}"
 }
 
 /**
@@ -291,15 +294,17 @@ private fun delta(chosen: ReportPeriod, trend: Trend, gap: Satang): DeltaUiModel
         text = phrase,
         direction = trend.direction,
         label = text.versus(baseline),
-        value = when (trend.direction) {
-            TrendDirection.Flat -> text.noChange
-            TrendDirection.Up -> text.percentMore(percent)
-            TrendDirection.Down -> text.percentLess(-percent)
+        // Under 1% the cards below still say the difference in money.
+        badge = when {
+            percent == 0 || trend.direction == TrendDirection.Flat -> null
+            trend.direction == TrendDirection.Up -> "▲ ${percent.inCalendarDigits()}%"
+            else -> "▼ ${(-percent).inCalendarDigits()}%"
         },
-        gap = when (trend.direction) {
+        figure = if (trend.direction == TrendDirection.Flat) text.noChange else gap.abs().formatCompact(),
+        note = when (trend.direction) {
             TrendDirection.Flat -> null
-            TrendDirection.Up -> text.amountOver(gap.formatCompact())
-            TrendDirection.Down -> text.amountUnder(gap.abs().formatCompact())
+            TrendDirection.Up -> text.more
+            TrendDirection.Down -> text.less
         },
     )
 }
@@ -313,8 +318,8 @@ private fun categoryTrend(trend: Trend): CategoryTrendUiModel? {
     return CategoryTrendUiModel(
         text = when (trend.direction) {
             TrendDirection.Flat -> AppText.copy.reports.same
-            TrendDirection.Up -> "+$percent%"
-            TrendDirection.Down -> "−${-percent}%"
+            TrendDirection.Up -> "+${percent.inCalendarDigits()}%"
+            TrendDirection.Down -> "−${(-percent).inCalendarDigits()}%"
         },
         direction = trend.direction,
     )

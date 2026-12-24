@@ -57,6 +57,7 @@ import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
@@ -66,6 +67,9 @@ import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.locale.inAppDigits
+import com.ptut.expense.ui.AppDigits
+import com.ptut.expense.ui.sky.SkyAmount
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -75,8 +79,10 @@ import com.ptut.expense.ui.sky.SkyChoiceRow
 import com.ptut.expense.ui.sky.SkyEditableKeyValueRow
 import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyListScreen
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkyTextAction
+import com.ptut.expense.ui.sky.largeText
 import kotlinx.coroutines.launch
 import kotlin.math.sin
 
@@ -151,9 +157,16 @@ fun GoalJarView(
 
             is GoalJarUiState.Editing -> {
                 item {
-                    Column(Modifier.padding(horizontal = Spacing.md)) {
+                    Column(Modifier.padding(horizontal = Spacing.sm).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.xxs)) {
                         SkyEditableKeyValueRow(label = uiState.nameLabel, value = uiState.name, onValueChange = onName, placeholder = uiState.nameLabel)
-                        SkyEditableKeyValueRow(label = "${uiState.targetLabel} ${uiState.symbol}", value = uiState.target, onValueChange = onTarget, placeholder = "0")
+                        SkyEditableKeyValueRow(
+                            label = "${uiState.targetLabel} ${uiState.symbol}",
+                            value = uiState.target,
+                            onValueChange = onTarget,
+                            placeholder = "0".inAppDigits(),
+                            last = true,
+                            visualTransformation = AppDigits,
+                        )
                     }
                 }
                 if (uiState.fillFrom.isNotEmpty()) {
@@ -178,7 +191,7 @@ fun GoalJarView(
                         PlanCard(uiState.plan)
                         SkyButton(uiState.putIn, onClick = onPutIn, modifier = Modifier.fillMaxWidth())
                         uiState.savesTo?.let { savesTo ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, itemVerticalAlignment = Alignment.CenterVertically) {
                                 Text(savesTo, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 SkyTextAction(label = uiState.change, onClick = onChangeAccount, enabled = true)
                             }
@@ -194,7 +207,7 @@ fun GoalJarView(
                     }
                 }
                 item { PlayLine(uiState.footer, Modifier.padding(horizontal = Spacing.md)) }
-                item { SkyButton(uiState.archive, onClick = { askArchive = true }, kind = SkyButtonKind.Outline, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)) }
+                item { SkyButton(uiState.archive, onClick = { askArchive = true }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md)) }
             }
         }
     }
@@ -218,7 +231,7 @@ private fun ArchiveJarSheet(jar: GoalJarUiState.Jar, onConfirm: () -> Unit, onDi
         Text(jar.archiveAsk, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
         Text(jar.archiveBody, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         Row(Modifier.fillMaxWidth().padding(top = Spacing.lg), horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
-            SkyButton(jar.keep, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Outline, modifier = Modifier.weight(1f))
+            SkyButton(jar.keep, onClick = { sheet.close(onDismiss) }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
             SkyButton(jar.archive, onClick = { sheet.close(onConfirm) }, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
         }
     }
@@ -268,13 +281,13 @@ private fun PlanCard(plan: String) {
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r20)
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
+            .glassCard()
             .padding(horizontal = Spacing.md, vertical = Spacing.s14),
     )
 }
 
 /** "Saves to Savings ••4821 · Change": J04 asked once, changed here. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DepositRow(row: DepositRowUiModel, onRemove: (String) -> Unit) {
     Row(
@@ -289,17 +302,20 @@ private fun DepositRow(row: DepositRowUiModel, onRemove: (String) -> Unit) {
             Icon((if (row.fromSlip) PtutIcon.AccountBalance else PtutIcon.Check).image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Sizes.toastIcon))
         }
         Column(Modifier.weight(1f)) {
-            Text(row.name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            SkyName(row.name, maxLines = Int.MAX_VALUE)
             Text(row.meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text(row.amount, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-        if (row.remove != null) {
-            SkyTextAction(
-                label = row.remove,
-                onClick = { onRemove(row.id) },
-                enabled = true,
-                modifier = Modifier.semantics { contentDescription = row.removeLabel.orEmpty() },
-            )
+        // Large text puts Remove under the amount, or the name is left one letter wide.
+        FlowRow(maxItemsInEachRow = if (largeText) 1 else 2, horizontalArrangement = Arrangement.spacedBy(Spacing.s12, Alignment.End), itemVerticalAlignment = Alignment.CenterVertically) {
+            SkyAmount(row.amount)
+            if (row.remove != null) {
+                SkyTextAction(
+                    label = row.remove,
+                    onClick = { onRemove(row.id) },
+                    enabled = true,
+                    modifier = Modifier.semantics { contentDescription = row.removeLabel.orEmpty() },
+                )
+            }
         }
     }
 }
@@ -334,7 +350,7 @@ private fun JarSheet(sheet: JarSheetUiModel, actions: JarSheetActions) {
                 SkyButton(
                     sheet.moved,
                     onClick = actions.onMoved,
-                    kind = if (openBank == null) SkyButtonKind.Ink else SkyButtonKind.Outline,
+                    kind = if (openBank == null) SkyButtonKind.Ink else SkyButtonKind.Second,
                     modifier = Modifier.fillMaxWidth().padding(top = if (openBank == null) Spacing.md else Spacing.xs),
                 )
             }
@@ -464,7 +480,7 @@ private fun bottle(sx: Float, sy: Float, inset: Float): Path = Path().apply {
 }
 
 /**
- * #130, V2 J02 and J03: a soft sky glow behind the big jar, which shows through the Put money in
+ * #130, V2 J02 and J03: a soft glow behind the big jar, which shows through the Put money in
  * sheet too. It fades in once; with reduce motion it is simply there.
  */
 private fun Modifier.jarGlow(): Modifier = composed {

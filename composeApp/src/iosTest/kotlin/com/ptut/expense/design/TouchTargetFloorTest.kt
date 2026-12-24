@@ -83,8 +83,7 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Spec page 24: "No interactive target below 44dp / 44pt, including numpad keys, chips, and the
- * close affordances on sheets."
+ * No interactive target below 48dp, numpad keys, chips and the close buttons on sheets included.
  *
  * Measured off the rendered tree rather than off the declared sizes, because those are not the
  * same question. The design draws 40dp ledger rows and 42dp glyph tiles, and neither is a target —
@@ -93,13 +92,13 @@ import kotlin.test.fail
  * of them too small?
  *
  * The laid-out bounds of an *interactive* node, which is a narrower question than "is any declared
- * size under 44". [SemanticsNode.touchBoundsInRoot] looked like the right reading and is not: Compose
+ * size under 48". [SemanticsNode.touchBoundsInRoot] looked like the right reading and is not: Compose
  * expands every clickable to the platform minimum before reporting it, so a 22dp control comes back
  * as 48 and the check can never fail. That is what [aTargetUnderTheFloorIsReportedRatherThanMissed]
  * is for — it drew a 22dp target and the first version of this test waved it through.
  *
- * There is no allowlist. #44 recorded what the app drew under the floor and left the choice open;
- * the choice went to 44. Five of those were Material defaults nobody had overridden, one was the
+ * There is no allowlist. #44 recorded what the app drew under the floor, which was 44 until the
+ * forest look raised it to 48. Five of those were Material defaults nobody had overridden, one was the
  * 38dp filter pill, and one was the sheet drag handle, which takes a `width` after all. Putting an
  * exception back here is a design decision, not a test edit.
  */
@@ -148,11 +147,11 @@ class TouchTargetFloorTest {
             assertEveryTargetClearsTheFloor(on = "a deliberately small control", expectAtLeast = 1)
         }
 
-        assertTrue(failure.message.orEmpty().contains("are under 44.0.dp"), failure.message.orEmpty())
+        assertTrue(failure.message.orEmpty().contains("are under 48.0.dp"), failure.message.orEmpty())
     }
 
     /**
-     * Sky paints several controls under 44 (#151); each pads its tap area out to the floor instead.
+     * Sky paints several controls under 48 (#151); each pads its tap area out to the floor instead.
      * Scrolled because the kit outgrows the window, and a squeezed row would measure 0 tall.
      */
     @Test

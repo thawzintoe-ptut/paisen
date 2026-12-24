@@ -20,11 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import com.ptut.expense.design.CardFill
+import com.ptut.expense.design.CardInk
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.PtutIcon
-import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.ink
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.domain.play.DayMark
@@ -93,35 +96,35 @@ fun PlayRunCard(
     onOpenStamps: () -> Unit,
     onTurnStamp: (String) -> Unit,
     modifier: Modifier = Modifier,
+    fill: CardFill = CardFill.Clear,
 ) {
-    val scheme = MaterialTheme.colorScheme
+    val on = fill.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r20)
-            .background(scheme.tertiaryContainer)
+            .glassCard(fill = fill)
             .padding(Spacing.sm),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s12)) {
             Column(Modifier.weight(1f)) {
-                Text(strip.eyebrow.uppercase(), style = MaterialTheme.ptutType.eyebrow, color = scheme.onSurfaceVariant)
+                Text(strip.eyebrow, style = MaterialTheme.ptutType.eyebrow, color = on.quiet)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.s10)) {
-                    Text(strip.runTitle, style = MaterialTheme.typography.titleLarge, color = scheme.onSurface)
+                    Text(strip.runTitle, style = MaterialTheme.typography.titleLarge, color = on.ink)
                     strip.freezes?.let { FreezeToken(it) }
                 }
             }
-            SkyButton(label = strip.stampsLabel, onClick = onOpenStamps, kind = SkyButtonKind.Outline)
+            SkyButton(label = strip.stampsLabel, onClick = onOpenStamps, kind = SkyButtonKind.Second)
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            strip.dots.forEach { DayDot(it) }
+            strip.dots.forEach { DayDot(it, fill, on) }
         }
         Text(
             text = strip.nextLine,
             style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
+            color = on.quiet,
             modifier = Modifier.padding(top = Spacing.s12),
         )
         strip.stampId?.let { id ->
@@ -129,12 +132,13 @@ fun PlayRunCard(
                 label = strip.turnLabel,
                 onClick = { onTurnStamp(id) },
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12),
+                kind = if (fill == CardFill.Waiting) SkyButtonKind.Second else SkyButtonKind.Ink,
             )
         }
     }
 }
 
-/** A freeze is a sky pill with ink words: a thing kept, never a warning. */
+/** A freeze is a grey pill with white words: a thing kept, never a warning. */
 @Composable
 private fun FreezeToken(label: String) {
     Row(
@@ -151,14 +155,15 @@ private fun FreezeToken(label: String) {
     }
 }
 
-/** A missed day is a plain blank, never red (R7). Today wears an ink ring with a gap of page inside it. */
+/** A missed day is a plain blank, never red (R7). Today wears a ring with a gap of card inside it. */
 @Composable
-private fun DayDot(dot: DayDotUiModel) {
+private fun DayDot(dot: DayDotUiModel, card: CardFill, on: CardInk) {
     val scheme = MaterialTheme.colorScheme
+    val waiting = card == CardFill.Waiting
     val (fill, ink) = when (dot.mark) {
-        DayMark.Cleared -> scheme.primary to scheme.onPrimary
-        DayMark.Frozen -> MaterialTheme.ptut.accent to MaterialTheme.ptut.accentOn
-        DayMark.Missed, DayMark.Today, DayMark.Ahead -> scheme.surfaceContainerHigh to scheme.onSurfaceVariant
+        DayMark.Cleared -> if (waiting) on.ink to scheme.primary else scheme.primary to scheme.onPrimary
+        DayMark.Frozen -> if (waiting) on.quiet to scheme.primary else MaterialTheme.ptut.accent to MaterialTheme.ptut.accentOn
+        DayMark.Missed, DayMark.Today, DayMark.Ahead -> on.inner to on.quiet
     }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -171,7 +176,7 @@ private fun DayDot(dot: DayDotUiModel) {
                 .size(PlaySizes.dayDot)
                 .then(
                     if (dot.mark == DayMark.Today) {
-                        Modifier.border(PlaySizes.dayRing, scheme.primary, CircleShape).padding(PlaySizes.dayRing * 2)
+                        Modifier.border(PlaySizes.dayRing, if (waiting) on.ink else scheme.primary, CircleShape).padding(PlaySizes.dayRing * 2)
                     } else {
                         Modifier
                     },
@@ -185,6 +190,6 @@ private fun DayDot(dot: DayDotUiModel) {
                 dot.waiting != null -> Text("${dot.waiting}", style = MaterialTheme.typography.labelSmall, color = ink)
             }
         }
-        Text(dot.letter, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+        Text(dot.letter, style = MaterialTheme.typography.labelSmall, color = on.quiet)
     }
 }

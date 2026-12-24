@@ -1,6 +1,6 @@
 # Burmese review: the site home page
 
-The Burmese on `firebase/hosting/index.html` (the `MY` table in its script). A native reader should check it before the page goes live. Counts use ၀–၉ and stay on one line with their unit; amounts (฿) and dates keep 0–9, as in the app. Tab names follow `ShellCopy.kt`.
+The Burmese on `firebase/hosting/index.html` (the `MY` table in its script). A native reader should check it before the page goes live. Counts use ၀–၉ and stay on one line with their unit; amounts (฿) and dates on this page keep 0–9. The app shows both in ၀–၉ (24 Dec). Tab names follow `ShellCopy.kt`.
 
 | English | Burmese | Key |
 |---|---|---|

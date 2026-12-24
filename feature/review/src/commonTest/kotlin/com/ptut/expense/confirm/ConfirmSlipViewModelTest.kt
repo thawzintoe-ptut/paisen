@@ -174,8 +174,8 @@ class ConfirmSlipViewModelTest : ViewModelTest() {
 
         val suggested = viewModel.uiState.value
         assertEquals(food, suggested.category)
-        assertEquals(listOf("food", "transport", "groceries"), suggested.chips.shown.map { it.id })
-        assertEquals(4, suggested.chips.moreCount)
+        assertEquals(listOf("food", "transport", "groceries", "bills"), suggested.chips.shown.map { it.id })
+        assertEquals(3, suggested.chips.moreCount)
         assertEquals("Picked from the shop name. Change it if it's wrong.", suggested.suggestionNote)
 
         viewModel.choose(groceries)

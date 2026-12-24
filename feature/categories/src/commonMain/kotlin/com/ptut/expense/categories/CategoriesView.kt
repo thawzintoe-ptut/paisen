@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +40,13 @@ import com.ptut.expense.design.categoryTint
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyDashedAddRow
 import com.ptut.expense.ui.sky.SkyHairline
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.skyItem
@@ -67,7 +70,8 @@ fun CategoriesView(
     var reordering by rememberSaveable { mutableStateOf(false) }
     val copy = LocalCopy.current
     val text = copy.categories
-    LazyColumn(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val list = rememberLazyListState()
+    LazyColumn(state = list, modifier = modifier.fillMaxSize().skyGround()) {
         item {
             SkyTopBar(
                 title = text.title,
@@ -84,7 +88,7 @@ fun CategoriesView(
                 Text(
                     text = text.intro,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
                 SkyTextAction(
@@ -144,7 +148,7 @@ private fun CategoryRow(
                 Icon(ptutIcon(row.icon), contentDescription = null, tint = tint.on, modifier = Modifier.size(SkySizes.rowGlyph))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text(row.name, style = type.listHeadline, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                SkyName(row.name)
                 Text(
                     text = row.subCategories.joinToString(" · ").ifEmpty { text.noSubCategories },
                     style = type.meta,

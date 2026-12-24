@@ -1,5 +1,6 @@
 package com.ptut.expense.edit
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,12 +31,14 @@ import androidx.compose.ui.platform.LocalFocusManager
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
-import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.detail.skyLabel
 import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.KeyboardAmountField
 import com.ptut.expense.ui.MemoSheet
@@ -46,7 +49,6 @@ import com.ptut.expense.ui.sky.SkyConfirmAction
 import com.ptut.expense.ui.sky.SkyDateTimeRow
 import com.ptut.expense.ui.sky.SkyDiscardSheet
 import com.ptut.expense.ui.sky.SkyEmptyState
-import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyNoticeCard
 import com.ptut.expense.ui.sky.SkySubChipBox
@@ -76,7 +78,8 @@ fun EditTransactionView(
     modifier: Modifier = Modifier,
 ) {
     val text = LocalCopy.current.record
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val scroll = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize().skyGround()) {
         when (uiState) {
             EditTransactionUiState.Loading -> EditBar(title = text.editPurchase, canSave = false, onClose = onClose, onSave = onSave)
 
@@ -102,7 +105,7 @@ fun EditTransactionView(
                     }
                 }
                 AskBeforeLeaving(changed = uiState.changed, onAsk = { askDiscard = true })
-                Form(uiState, leave, onType, onCategory, onSubCategory, onTime, onOpenMemo, onSave)
+                Form(uiState, scroll, leave, onType, onCategory, onSubCategory, onTime, onOpenMemo, onSave)
                 if (uiState.editingMemo) MemoSheet(memo = uiState.memo, onMemo = onMemo, onDismiss = onCloseMemo)
                 if (askDiscard) {
                     SkyDiscardSheet(
@@ -132,6 +135,7 @@ private fun EditBar(title: String, canSave: Boolean, onClose: () -> Unit, onSave
 @Composable
 private fun Form(
     state: EditTransactionUiState.Loaded,
+    scroll: ScrollState,
     onClose: () -> Unit,
     onType: (AmountEntry) -> Unit,
     onCategory: (Category) -> Unit,
@@ -160,8 +164,8 @@ private fun Form(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.md),
+                .verticalScroll(scroll)
+                .padding(horizontal = Spacing.sm),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             UnderlinedAmount(state = state, onType = onType)
@@ -183,8 +187,7 @@ private fun Form(
                 )
             }
 
-            Column {
-                SkyHairline()
+            Column(Modifier.glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.xxs)) {
                 // Evidence, not preferences: what the row already says, never typed over.
                 state.evidence.forEach { row -> SkyKeyValueRow(label = row.field.skyLabel(copy), value = row.value) }
                 SkyDateTimeRow(epochMillis = state.occurredAtEpochMillis, onPick = onTime)
@@ -207,19 +210,19 @@ private fun UnderlinedAmount(state: EditTransactionUiState.Loaded, onType: (Amou
     val ink = MaterialTheme.colorScheme.onSurface
     val copy = LocalCopy.current
     Column {
-        Text(copy.common.amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(copy.common.amount, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = Spacing.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("${Home.money.symbol} ", style = MaterialTheme.ptutType.heroSymbol, color = ink)
             KeyboardAmountField(
                 entry = state.entry,
                 onType = onType,
-                label = copy.record.amountSpoken(state.entry.display),
+                label = copy.record.amountSpoken(state.entry.display.inAppDigits()),
                 openOnStart = false,
+                symbol = Home.money.symbol,
                 modifier = Modifier.weight(1f),
             )
             Icon(PtutIcon.Edit.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.barGlyph))

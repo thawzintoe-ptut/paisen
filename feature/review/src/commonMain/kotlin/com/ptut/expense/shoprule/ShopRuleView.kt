@@ -74,7 +74,7 @@ fun ShopRuleView(
                     SkyButton(
                         label = text.forgetShop,
                         onClick = onForget,
-                        kind = SkyButtonKind.DangerOutline,
+                        kind = SkyButtonKind.DangerSecond,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm).padding(top = Spacing.xs),
                     )
                 }

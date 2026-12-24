@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- Compose owns the real theme. This only styles the window before first frame,
-         so it must not fight PtutTheme's surface colour. -->
-    <style name="Theme.PtutExpense" parent="android:Theme.Material.Light.NoActionBar" />
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Compose owns the real theme. This styles the window before the first frame, and keeps it
+         light on a phone set to dark: there is no night twin, and Android may not darken it. -->
+    <style name="Theme.PtutExpense" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_ground</item>
+        <item name="android:statusBarColor">@color/launch_ground</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
+    </style>
 </resources>

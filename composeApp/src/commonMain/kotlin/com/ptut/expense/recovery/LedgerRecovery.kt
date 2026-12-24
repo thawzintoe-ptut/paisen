@@ -61,7 +61,7 @@ fun LedgerRecoveryScreen(gate: LedgerGate<PtutDatabase>) {
         SkyButton(
             label = words.export,
             onClick = { gate.readKeptCopy()?.let { share.shareFile(it, UNOPENED_FILE, "application/octet-stream") } },
-            kind = SkyButtonKind.Outline,
+            kind = SkyButtonKind.Second,
             modifier = Modifier.fillMaxWidth(),
         )
         SkyButton(label = words.startFresh, onClick = gate::startFresh, modifier = Modifier.fillMaxWidth())
@@ -71,7 +71,7 @@ fun LedgerRecoveryScreen(gate: LedgerGate<PtutDatabase>) {
                 RestoreAfterRecovery.offer()
                 gate.startFresh()
             },
-            kind = SkyButtonKind.Outline,
+            kind = SkyButtonKind.Second,
             modifier = Modifier.fillMaxWidth(),
         )
     }

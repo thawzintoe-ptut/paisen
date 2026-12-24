@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,18 +29,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
+import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.shared.ActivityFilter
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.SharedLogCopy
+import com.ptut.expense.ui.sky.SkyCardPiece
 import com.ptut.expense.ui.sky.SkyChip
-import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyLargeTitle
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyTopBar
 
 /**
@@ -49,7 +53,8 @@ import com.ptut.expense.ui.sky.SkyTopBar
 @Composable
 fun SharedActivityView(uiState: SharedActivityUiState, onBack: () -> Unit, onFilter: (ActivityFilter) -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.shared.log
-    LazyColumn(modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val list = rememberLazyListState()
+    LazyColumn(state = list, modifier = modifier.fillMaxSize().skyGround()) {
         item { SkyTopBar(title = "", onBack = onBack) }
         item { SkyLargeTitle(text = uiState.title) }
         item {
@@ -87,9 +92,15 @@ internal fun LazyListScope.activityDays(
     itemModifier: @Composable LazyItemScope.() -> Modifier,
     open: (SharedEntryUiModel) -> (() -> Unit)? = { null },
 ) {
-    days.forEach { day ->
-        item(key = "activity-day-${day.date}") { ActivityHeading(day.label, itemModifier()) }
-        items(day.entries, key = { "entry-${it.id}" }) { entry -> Box(itemModifier()) { ActivityEntryRow(entry, onClick = open(entry)) } }
+    days.forEachIndexed { index, day ->
+        item(key = "activity-day-${day.date}") {
+            SkyCardPiece(CardPart.of(first = index == 0, last = false), itemModifier().padding(top = if (index == 0) Spacing.xs else Spacing.none)) { DayLabel(day.label) }
+        }
+        items(day.entries, key = { "entry-${it.id}" }) { entry ->
+            SkyCardPiece(CardPart.of(first = false, last = index == days.lastIndex && entry.id == day.entries.last().id), itemModifier()) {
+                ActivityEntryRow(entry, onClick = open(entry))
+            }
+        }
     }
 }
 
@@ -108,40 +119,36 @@ internal fun ActivityHeading(label: String, modifier: Modifier = Modifier) {
 internal fun ActivityEntryRow(entry: SharedEntryUiModel, isNew: Boolean = false, onClick: (() -> Unit)? = null) {
     val changedTo = LocalCopy.current.shared.log.changedTo
     val (fill, ink) = when (entry.kind) {
-        SharedEntryKind.Added -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
         SharedEntryKind.Payment -> MaterialTheme.ptut.ok.copy(alpha = PAYMENT_TINT) to MaterialTheme.ptut.ok
-        SharedEntryKind.Edited, SharedEntryKind.Removed -> MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurface
+        SharedEntryKind.Added, SharedEntryKind.Edited, SharedEntryKind.Removed -> MaterialTheme.ptut.raised to MaterialTheme.colorScheme.onSurface
     }
-    Column(Modifier.padding(horizontal = Spacing.md)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = SkySizes.transactionRow)
-                .then(if (onClick != null) Modifier.tappable(PtutRadii.r12, Role.Button, onClick = onClick) else Modifier)
-                .semantics(mergeDescendants = true) {}
-                .padding(vertical = Spacing.s12),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-            verticalAlignment = Alignment.Top,
-        ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(fill)) {
-                Icon(PtutIcon.named(entry.icon).image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.rowGlyph))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SkySizes.transactionRow)
+            .then(if (onClick != null) Modifier.tappable(PtutRadii.r12, Role.Button, onClick = onClick) else Modifier)
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = Spacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(fill)) {
+            Icon(PtutIcon.named(entry.icon).image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.rowGlyph))
+        }
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isNew) NewDot()
+                SkyName(entry.title, maxLines = Int.MAX_VALUE)
             }
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (isNew) NewDot()
-                    Text(entry.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                entry.before?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Icon(PtutIcon.ChevronRight.image, contentDescription = changedTo, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    entry.before?.let {
-                        Text(it, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Icon(PtutIcon.ChevronRight.image, contentDescription = changedTo, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
-                    }
-                    entry.after?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
-                    Text(entry.line, style = MaterialTheme.typography.bodyMedium, color = entry.tone.ink())
-                }
+                entry.after?.let { Text(it, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface) }
+                Text(entry.line, style = MaterialTheme.typography.bodyMedium, color = entry.tone.ink())
             }
         }
-        SkyHairline()
     }
 }
 

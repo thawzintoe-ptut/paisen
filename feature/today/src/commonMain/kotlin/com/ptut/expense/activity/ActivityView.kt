@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,20 +23,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.ptut.expense.design.PtutIcon
+import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutIcon
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyEmptyState
-import com.ptut.expense.ui.sky.SkyHairline
+import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.skyItem
 
@@ -64,7 +67,8 @@ fun ActivityView(
             ActivityTarget.PhotoFolders -> onOpenFolders()
         }
     }
-    LazyColumn(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val list = rememberLazyListState()
+    LazyColumn(state = list, modifier = modifier.fillMaxSize().skyGround()) {
         item { SkyTopBar(title = text.activityTitle, onBack = onBack) }
         if (uiState.loading) return@LazyColumn
         if (uiState.entries.isEmpty()) {
@@ -87,49 +91,48 @@ fun ActivityView(
 private fun EntryRow(entry: ActivityEntryUiModel, onOpen: () -> Unit) {
     val text = LocalCopy.current.slips
     val (fill, ink) = entry.colours()
-    Column(modifier = Modifier.padding(horizontal = Spacing.md)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = SkySizes.transactionRow)
-                .then(
-                    if (entry.target == ActivityTarget.None) Modifier else Modifier.tappable(RectangleShape, Role.Button, onClick = onOpen),
-                )
-                .semantics(mergeDescendants = true) {
-                    if (entry.tone == ActivityTone.NeedsYou) stateDescription = text.needsYou
-                }
-                .padding(vertical = Spacing.s12),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(fill),
-            ) {
-                Icon(ptutIcon(entry.icon), contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.rowGlyph))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(entry.title, style = MaterialTheme.ptutType.listHeadline, color = MaterialTheme.colorScheme.onSurface)
-                Text(entry.body, style = MaterialTheme.ptutType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(
-                text = entry.time,
-                style = MaterialTheme.ptutType.meta,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.Top),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s6)
+            .glassCard()
+            .heightIn(min = SkySizes.transactionRow)
+            .then(
+                if (entry.target == ActivityTarget.None) Modifier else Modifier.tappable(PtutRadii.card, Role.Button, onClick = onOpen),
             )
+            .semantics(mergeDescendants = true) {
+                if (entry.tone == ActivityTone.NeedsYou) stateDescription = text.needsYou
+            }
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(fill),
+        ) {
+            Icon(ptutIcon(entry.icon), contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.rowGlyph))
         }
-        SkyHairline()
+        Column(modifier = Modifier.weight(1f)) {
+            SkyName(entry.title, maxLines = Int.MAX_VALUE)
+            Text(entry.body, style = MaterialTheme.ptutType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            text = entry.time,
+            style = MaterialTheme.ptutType.meta,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.Top),
+        )
     }
 }
 
-/** Ink for work done, ruby for a slip waiting, red for a run that failed, grey for a report. */
+/** Ink for work done and for a slip waiting, red for a run that failed, white for a report. */
 @Composable
 private fun ActivityEntryUiModel.colours(): Pair<Color, Color> = when {
     tone == ActivityTone.Imported -> MaterialTheme.colorScheme.primary to MaterialTheme.colorScheme.onPrimary
     icon == FAILED_ICON -> MaterialTheme.ptut.warnBg to MaterialTheme.ptut.warnInk
     icon == WAITING_ICON -> MaterialTheme.ptut.signature to MaterialTheme.ptut.onSignature
-    else -> MaterialTheme.colorScheme.surface to MaterialTheme.colorScheme.onSurface
+    else -> MaterialTheme.ptut.raised to MaterialTheme.colorScheme.onSurface
 }
 
 /** The glyph names [ActivityViewModel] writes for a failed run and for a slip in To check. */

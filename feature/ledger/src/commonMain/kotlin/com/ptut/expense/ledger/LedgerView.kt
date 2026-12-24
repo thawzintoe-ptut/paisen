@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -48,21 +49,25 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.CrewArt
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
-import com.ptut.expense.design.MoneyCrew
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
+import com.ptut.expense.design.raised
+import com.ptut.expense.design.skyGround
+import com.ptut.expense.design.skyStrip
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.LedgerFilter
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.categoryAndProvenance
-import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
+import com.ptut.expense.ui.sky.SkyCardPiece
 import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyHairline
@@ -108,13 +113,14 @@ fun LedgerView(
     }
     // After the process is gone the text comes back but the state holder starts empty.
     LaunchedEffect(Unit) { if (typed.isNotEmpty()) onSearch(typed) }
-    Box(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.tertiaryContainer)) {
+    val listState = rememberLazyListState()
+    Box(modifier = modifier.fillMaxSize().skyGround()) {
         // Below the bar and the search field, where the first day's rows will land.
         SkyLoadingRows(loading = uiState == LedgerUiState.Loading, modifier = Modifier.padding(top = SkySizes.topBar + SkySizes.search + Spacing.sm))
         Box(Modifier.fillMaxSize().skyArrive(ready = uiState != LedgerUiState.Loading)) {
             when (uiState) {
                 LedgerUiState.Loading -> Unit
-                is LedgerUiState.Success -> LoadedLedger(uiState, typed, search, onFilter, onOpenTransaction, onBack, onDeleteRow)
+                is LedgerUiState.Success -> LoadedLedger(uiState, listState, typed, search, onFilter, onOpenTransaction, onBack, onDeleteRow)
             }
         }
     }
@@ -123,6 +129,7 @@ fun LedgerView(
 @Composable
 private fun LoadedLedger(
     state: LedgerUiState.Success,
+    listState: LazyListState,
     typed: String,
     onSearch: (String) -> Unit,
     onFilter: (LedgerFilter) -> Unit,
@@ -132,7 +139,6 @@ private fun LoadedLedger(
 ) {
     var filtering by rememberSaveable { mutableStateOf(false) }
     val text = LocalCopy.current.history
-    val listState = rememberLazyListState()
     val scroller = rememberCoroutineScope()
     val density = LocalDensity.current
     var railWidthPx by remember { mutableIntStateOf(0) }
@@ -148,7 +154,7 @@ private fun LoadedLedger(
     }
     // The rail, its end padding, and a gap so amounts and times never touch the month labels.
     val railWidth = with(density) { railWidthPx.toDp() } + Spacing.xxs + Spacing.xs
-    val rowEnd = if (state.hasMonthIndex && railWidthPx > 0) maxOf(Spacing.md, railWidth) else Spacing.md
+    val rowEnd = if (state.hasMonthIndex && railWidthPx > 0) (railWidth - Spacing.sm * 2).coerceAtLeast(Spacing.none) else Spacing.none
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -163,7 +169,7 @@ private fun LoadedLedger(
                     Text(
                         text = scope.days,
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.xs),
                     )
@@ -180,6 +186,7 @@ private fun LoadedLedger(
                         onSearch = onSearch,
                         placeholder = text.search,
                         modifier = Modifier.weight(1f),
+                        color = MaterialTheme.ptut.raised,
                     )
                     FiltersButton(filter = state.filter, searching = state.query.isNotBlank(), onClick = { filtering = true })
                 }
@@ -190,10 +197,10 @@ private fun LoadedLedger(
                     Text(
                         text = current?.behind.orEmpty(),
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(MaterialTheme.colorScheme.tertiaryContainer)
+                            .skyStrip { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == BEHIND_KEY }?.offset ?: 0 }
                             .padding(horizontal = Spacing.md, vertical = Spacing.xs)
                             .onSizeChanged { lineHeight = it.height },
                     )
@@ -222,25 +229,26 @@ private fun LoadedLedger(
             dayIndex.clear()
             state.days.forEach { day ->
                 dayIndex[day.key] = list.size
-                list.item(key = day.key) { Box(skyItem()) { DayHeader(day, end = rowEnd) } }
+                list.item(key = day.key) { SkyCardPiece(CardPart.Top, skyItem().padding(top = Spacing.s12)) { DayHeader(day, end = rowEnd) } }
                 list.items(day.rows, key = { it.id }) { row ->
-                    SkySwipeToDelete(
-                        onDelete = { onDeleteRow?.invoke(row.id, row.merchant) ?: false },
-                        enabled = onDeleteRow != null,
-                        modifier = skyItem(),
-                    ) {
-                        SkyTransactionRow(
-                            merchant = row.merchant,
-                            meta = row.parts.categoryAndProvenance(),
-                            amount = row.amount,
-                            icon = row.icon,
-                            direction = row.direction,
-                            time = row.parts.time,
-                            categoryColor = row.color,
-                            onClick = { onOpenTransaction(row.id) },
-                            sharedId = "ledger:${row.id}",
-                            modifier = Modifier.background(MaterialTheme.colorScheme.tertiaryContainer).padding(start = Spacing.md, end = rowEnd),
-                        )
+                    SkyCardPiece(if (row == day.rows.last()) CardPart.Foot else CardPart.Middle, skyItem()) {
+                        SkySwipeToDelete(
+                            onDelete = { onDeleteRow?.invoke(row.id, row.merchant) ?: false },
+                            enabled = onDeleteRow != null,
+                        ) {
+                            SkyTransactionRow(
+                                merchant = row.merchant,
+                                meta = row.parts.categoryAndProvenance(),
+                                amount = row.amount,
+                                icon = row.icon,
+                                direction = row.direction,
+                                time = row.parts.time,
+                                categoryColor = row.color,
+                                onClick = { onOpenTransaction(row.id) },
+                                sharedId = "ledger:${row.id}",
+                                modifier = Modifier.padding(end = rowEnd),
+                            )
+                        }
                     }
                 }
             }
@@ -279,13 +287,11 @@ private fun FiltersButton(filter: LedgerFilter, searching: Boolean, onClick: () 
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(SkySizes.search)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface)
             .semantics {
                 contentDescription = text.filters
                 stateDescription = filter.label
             }
-            .tappable(CircleShape, Role.Button, onClick = onClick),
+            .tappable(CircleShape, Role.Button, ground = Modifier.raised(), onClick = onClick),
     ) {
         Icon(PtutIcon.RuleSettings.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.searchGlyph))
         if (filter != LedgerFilter.All || searching) {
@@ -337,7 +343,7 @@ private fun FilterChips(filters: List<LedgerFilter>, chosen: LedgerFilter, onFil
 }
 
 /**
- * #70: each month is its own 44dp button, so TalkBack and VoiceOver reach it by name. It scrolls
+ * #70: each month is its own 48dp button, so TalkBack and VoiceOver reach it by name. It scrolls
  * when more months than fit are listed.
  */
 @Composable
@@ -352,7 +358,7 @@ private fun MonthIndex(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surface)
+            .background(MaterialTheme.ptut.raised)
             .verticalScroll(rememberScrollState()),
     ) {
         months.forEach { month ->
@@ -408,14 +414,14 @@ private class CountedItems(private val scope: LazyListScope) {
 
 @Composable
 private fun DayHeader(day: LedgerDayUiModel, end: Dp) {
-    Column(modifier = Modifier.padding(start = Spacing.md, end = end).padding(top = Spacing.sm)) {
+    Column(modifier = Modifier.padding(end = end).padding(top = Spacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.Bottom,
         ) {
-            Text(day.date, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            Text(day.total, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(day.date, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(day.total, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
         }
         SkyHairline()
     }

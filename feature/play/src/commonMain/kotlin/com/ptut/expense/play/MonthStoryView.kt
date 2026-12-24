@@ -1,6 +1,7 @@
 package com.ptut.expense.play
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -55,11 +55,12 @@ fun MonthStoryView(uiState: MonthStoryUiState?, onNext: () -> Unit, onBack: () -
     val share = rememberShareSheet()
     val layer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
+    val page = MaterialTheme.colorScheme.background
     // Starts from Settings › Play's choice; this screen's switch changes it for this story only.
     var showAmounts by rememberSaveable(uiState?.shareAmounts) { mutableStateOf(uiState?.shareAmounts == true) }
     SkyListScreen(title = uiState?.title.orEmpty(), onBack = onBack, modifier = modifier) {
         uiState ?: return@SkyListScreen
-        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md)) } }
+        uiState.none?.let { line -> item { PlayLine(line, Modifier.padding(horizontal = Spacing.md), first = true) } }
         val card = uiState.card ?: return@SkyListScreen
         item {
             // `.pl-bars`: five steps, the read ones filled.
@@ -76,7 +77,7 @@ fun MonthStoryView(uiState: MonthStoryUiState?, onNext: () -> Unit, onBack: () -
             }
         }
         item {
-            // The card on screen is the picture that is sent (FR-90.3), so it is recorded here, not drawn twice.
+            // The card on screen is the picture that is sent (FR-90.3), so it is recorded here.
             StoryCardFace(
                 card,
                 showAmount = showAmounts,
@@ -85,8 +86,12 @@ fun MonthStoryView(uiState: MonthStoryUiState?, onNext: () -> Unit, onBack: () -
                     .padding(horizontal = Spacing.sm)
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .drawWithContent {
-                        layer.record { this@drawWithContent.drawContent() }
-                        drawLayer(layer)
+                        // The page fills the picture's corners, which are see-through on screen.
+                        layer.record {
+                            drawRect(page)
+                            this@drawWithContent.drawContent()
+                        }
+                        drawContent()
                     },
             )
         }
@@ -104,7 +109,7 @@ fun MonthStoryView(uiState: MonthStoryUiState?, onNext: () -> Unit, onBack: () -
             SkyButton(
                 uiState.share,
                 onClick = { scope.launch { share.sharePng(layer.toImageBitmap().encodePngOffMain()) } },
-                kind = SkyButtonKind.Outline,
+                kind = SkyButtonKind.Second,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
             )
         }
@@ -115,7 +120,7 @@ fun MonthStoryView(uiState: MonthStoryUiState?, onNext: () -> Unit, onBack: () -
 private fun StoryCardFace(card: StoryCardUiModel, showAmount: Boolean, modifier: Modifier = Modifier, hidden: String = "") {
     val colors = MaterialTheme.ptut
     Column(
-        modifier = modifier.fillMaxWidth().heightIn(min = PlaySizes.step * CARD_HEIGHT_STEPS).clip(PtutRadii.r28).background(colors.heroBg).padding(Spacing.md),
+        modifier = modifier.fillMaxWidth().heightIn(min = PlaySizes.step * CARD_HEIGHT_STEPS).clip(PtutRadii.r28).background(colors.heroBg).border(SkySizes.cardRim, colors.cardRim, PtutRadii.r28).padding(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         // p03: the title first, then its figure big, then the line under it.

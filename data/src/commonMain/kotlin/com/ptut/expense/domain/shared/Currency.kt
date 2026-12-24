@@ -5,7 +5,9 @@ import com.ptut.expense.domain.HomeMoney
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.formatDigits
 import com.ptut.expense.domain.groupThousands
+import com.ptut.expense.domain.plainDigits
 import com.ptut.expense.domain.pow10
+import com.ptut.expense.locale.inAppDigits
 
 /**
  * #181: an expense in another currency, at a rate the user types (decided 13 Oct). Amounts stay
@@ -212,11 +214,11 @@ fun formatMinor(amountMinor: Long, currency: Currency): String {
     return "$sign${currency.symbol}${Satang.ofMinorUnits(amountMinor).formatDigits(currency.toHomeMoney())}"
 }
 
-/** [formatMinor] as a field holds it: digits and '.', no symbol, sign or grouping. */
-fun Currency.typedText(minor: Long): String = formatMinor(minor, this).filter { it.isDigit() || it == '.' }
+/** An amount as a field holds it: 0–9 and '.', no symbol, sign or grouping. */
+fun Currency.typedText(minor: Long): String = Satang.ofMinorUnits(minor).plainDigits(toHomeMoney()).filter { it.isDigit() || it == '.' }
 
 /** What one rate is typed for: "1,000 K", or "$" for a rate per single unit. */
-fun Currency.rateUnitLabel(): String = if (rateUnit == 1L) symbol else "${groupThousands(rateUnit)} $symbol"
+fun Currency.rateUnitLabel(): String = if (rateUnit == 1L) symbol else "${groupThousands(rateUnit).inAppDigits()} $symbol"
 
 /** Typed digits ("1850000", "240.5") to minor units, or null when the text is not an amount. */
 fun parseMinor(text: String, currency: Currency): Long? {

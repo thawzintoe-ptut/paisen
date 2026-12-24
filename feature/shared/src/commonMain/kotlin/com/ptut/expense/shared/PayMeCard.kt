@@ -66,14 +66,13 @@ fun payMeCard(group: SharedGroup, transfer: Transfer, text: SharedSettleCopy = A
 }
 
 /**
- * The picture that is shared. Always the light look on white paper, whatever the phone's theme: a
- * dark card hides the code from a bank app's camera.
+ * The picture that is shared, on white paper: anything darker hides the code from a bank app's camera.
  */
 @Composable
 fun PayMeCardPicture(card: PayMeCard, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.shared.settle
     val qrDescription = LocalCopy.current.shared.payment.qrDescription
-    PtutTheme(darkTheme = false) {
+    PtutTheme {
         Column(
             modifier = modifier.width(SkySizes.payMeCard).background(QrPaper).padding(Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,

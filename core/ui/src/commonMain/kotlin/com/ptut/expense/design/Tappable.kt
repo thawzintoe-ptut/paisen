@@ -50,6 +50,8 @@ fun Modifier.tappable(
     role: Role? = null,
     enabled: Boolean = true,
     pressScale: Float = 1f,
+    /** Painted under the control and pressed with it, outside the clip: a shadow, or a whole [glassCard]. */
+    ground: Modifier = Modifier,
     onClick: () -> Unit,
 ): Modifier = composed {
     val interactions = remember { MutableInteractionSource() }
@@ -62,6 +64,7 @@ fun Modifier.tappable(
         scaleX = scale.value
         scaleY = scale.value
     }
+        .then(ground)
         // Drawn before the clip, so the ring can sit outside the shape.
         .drawWithContent {
             drawContent()

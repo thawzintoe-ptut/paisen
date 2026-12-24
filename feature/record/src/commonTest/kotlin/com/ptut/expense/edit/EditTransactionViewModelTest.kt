@@ -120,8 +120,8 @@ class EditTransactionViewModelTest : ViewModelTest() {
         EditTransactionViewModel("t1", FakeLedger(rows)).uiState.test {
             assertEquals(EditTransactionUiState.Loading, awaitItem())
             val chips = (awaitItem() as EditTransactionUiState.Loaded).chips
-            assertEquals(listOf("groceries", "transport", "bills"), chips.shown.map { it.id })
-            assertEquals(4, chips.moreCount)
+            assertEquals(listOf("groceries", "transport", "bills", "food"), chips.shown.map { it.id })
+            assertEquals(3, chips.moreCount)
             cancelAndIgnoreRemainingEvents()
         }
     }

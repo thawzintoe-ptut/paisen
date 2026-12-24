@@ -2,13 +2,19 @@ package com.ptut.expense
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -62,9 +68,12 @@ import org.koin.mp.KoinPlatform
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
+/** Darker than this is ink, not glass or its shadow. */
+private const val INK = 0.3f
 private const val HEALTHY = 2 * 60 * 1000L
 private const val FOUR_DAYS = 4 * 24 * 60 * 60 * 1000L
 
@@ -179,6 +188,21 @@ class PtutAppTest {
         assertEquals(stepOneTop, onNodeWithContentDescription("Step 2 of 3").fetchSemanticsNode().boundsInRoot.top)
     }
 
+    /** The bar draws icons only, so each tab still has to say its name and whether it is the open one. */
+    @Test
+    fun theBarDrawsNoNamesButReadsThemOut() = runComposeUiTest {
+        setContent { TestApp() }
+
+        listOf("Today", "Reports", "Shared", "Settings").forEach { name ->
+            val tab = onNode(pillSlot(name)).assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+            if (name == "Today") tab.assertIsSelected() else tab.assertIsNotSelected()
+            val drawn = tab.captureToImage().toPixelMap()
+            // Under the icon, where a name would be.
+            val dark = (drawn.height * 3 / 4 until drawn.height).any { y -> (0 until drawn.width).any { x -> drawn[x, y].luminance() < INK } }
+            assertFalse(dark, "$name draws its name under the icon")
+        }
+    }
+
     /**
      * The queue is deliberately not a bottom-bar destination: it is a job the app hands back
      * to the reader, so it is offered on Home where the totals it would change are visible.
@@ -187,10 +211,11 @@ class PtutAppTest {
     fun theQueueIsReachedFromHomeRatherThanFromTheBottomBar() = runComposeUiTest {
         setContent { TestApp() }
 
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText("2 slips to check"))
-        // Through the click action: the card is the last thing on Home, and a scroll that stops as
-        // soon as it shows leaves it under the pill, which the content scrolls beneath (#155).
-        onNodeWithText("2 slips to check").performSemanticsAction(SemanticsActions.OnClick)
+        val card = hasContentDescription("2 slips to check", substring = true)
+        onNode(hasScrollToNodeAction()).performScrollToNode(card)
+        // Through the click action: a scroll that stops as soon as the card shows leaves it under the
+        // bar, which the content scrolls beneath (#155).
+        onNode(card).performSemanticsAction(SemanticsActions.OnClick)
 
         onNodeWithText("MK Restaurant Rama 9").assertIsDisplayed()
     }

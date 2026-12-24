@@ -26,8 +26,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.ptut
 import com.ptut.expense.domain.Home
 import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.locale.inWesternDigits
+import com.ptut.expense.ui.AppDigits
 
 /**
  * Home money for one [unit] of another currency, typed: "Rate [8.2] ฿ per 1,000 K", then what the
@@ -59,17 +62,18 @@ fun SkyRateRow(
             BasicTextField(
                 value = rateText,
                 // Some decimal keyboards print a comma; the row owns the filter, so no caller repeats it.
-                onValueChange = { typed -> onRate(typed.replace(',', '.').filter { it.isDigit() || it == '.' }) },
+                onValueChange = { typed -> onRate(typed.replace(',', '.').inWesternDigits().filter { it.isDigit() || it == '.' }) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                visualTransformation = AppDigits,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .focusRequester(focus)
                     .width(SkySizes.rateField)
                     .heightIn(min = SkySizes.search)
                     .clip(PtutRadii.r12)
-                    .background(MaterialTheme.colorScheme.surface)
+                    .background(MaterialTheme.ptut.raised)
                     .padding(horizontal = Spacing.s12, vertical = Spacing.s10)
                     .semantics { contentDescription = "${words.rateLabel}, $perUnit" },
             )

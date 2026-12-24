@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.em
 import com.ptut.expense.design.PlaySizes
 import com.ptut.expense.design.STAMP_PRESS_FROM
 import com.ptut.expense.design.STAMP_TILT
-import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
@@ -41,7 +39,7 @@ import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.stampScaleAt
 import kotlinx.coroutines.delay
 
-/** Ink on the grey card, sky-filled for a rare one, or the outline of a stamp still to earn. */
+/** Ink on its card, filled for a rare one, or the outline of a stamp still to earn. */
 enum class StampTone { Ink, Sky, Empty }
 
 /**
@@ -72,7 +70,6 @@ fun PlayStamp(
         landed = true
     }
     val empty = tone == StampTone.Empty
-    // The sky fill is the same pale blue in both themes, so its ink never follows the theme.
     val ink = when (tone) {
         StampTone.Empty -> scheme.onSurfaceVariant
         StampTone.Sky -> MaterialTheme.ptut.accentOn

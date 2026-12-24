@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
@@ -85,7 +86,7 @@ fun SkyTransactionRow(
             )
             .heightIn(min = SkySizes.transactionRow)
             .padding(vertical = Spacing.xs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -104,7 +105,7 @@ fun SkyTransactionRow(
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(merchant, style = type.listHeadline, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            SkyName(merchant)
             Text(meta, style = type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -131,7 +132,7 @@ fun SkyTransactionRow(
                         modifier = Modifier.padding(end = Spacing.xxs).size(SkySizes.moneyInArrow),
                     )
                 }
-                Text(text = amount, style = type.listHeadline, color = ink)
+                SkyAmount(amount, color = ink)
             }
             if (time != null) {
                 Text(time, style = type.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -140,21 +141,21 @@ fun SkyTransactionRow(
     }
 }
 
-/** A label and its value on confirm and detail (p13, p16), with the hairline under it. */
+/** A label and its value on confirm and detail (p13, p16), with the hairline under it unless it is a card's [last]. */
 @Composable
-fun SkyKeyValueRow(label: String, value: String, modifier: Modifier = Modifier) {
+fun SkyKeyValueRow(label: String, value: String, modifier: Modifier = Modifier, last: Boolean = false) {
     val rule = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) {}
             .heightIn(min = SkySizes.keyValueRow)
-            .bottomHairline(rule)
+            .then(if (last) Modifier else Modifier.bottomHairline(rule))
             .padding(vertical = Spacing.s12),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, style = MaterialTheme.ptutType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,
@@ -169,7 +170,7 @@ fun SkyKeyValueRow(label: String, value: String, modifier: Modifier = Modifier) 
  * [SkyKeyValueRow] with its value typed in place: a slip's shop on confirm (p13). The pencil says it
  * can change, and the field is named by [label] once [placeholder] is drawn over it. A tap anywhere
  * on the row, pencil and label included, puts the cursor in the field: a pencil-sized button would
- * fall under the 44pt floor, and a 44pt one would make this row taller than the rows beside it.
+ * fall under the 48 floor, and a 48 one would make this row taller than the rows beside it.
  */
 @Composable
 fun SkyEditableKeyValueRow(
@@ -178,6 +179,8 @@ fun SkyEditableKeyValueRow(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    last: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val rule = MaterialTheme.colorScheme.outlineVariant
     val hint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -188,16 +191,16 @@ fun SkyEditableKeyValueRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = SkySizes.keyValueRow)
-            .bottomHairline(rule)
+            .then(if (last) Modifier else Modifier.bottomHairline(rule))
             .tappable(RectangleShape, Role.Button) {
                 field.requestFocus()
                 keyboard?.show()
             }
             .padding(vertical = Spacing.s12),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = hint)
+        Text(label, style = MaterialTheme.ptutType.meta, color = hint, modifier = Modifier.padding(end = Spacing.s6))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             if (value.isEmpty()) {
                 Text(
@@ -218,6 +221,7 @@ fun SkyEditableKeyValueRow(
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.End,
                 ),
+                visualTransformation = visualTransformation,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
@@ -230,8 +234,8 @@ fun SkyEditableKeyValueRow(
         Icon(
             imageVector = PtutIcon.Edit.image,
             contentDescription = null,
-            tint = hint,
-            modifier = Modifier.size(SkySizes.searchGlyph),
+            tint = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.size(SkySizes.chipGlyph),
         )
     }
 }

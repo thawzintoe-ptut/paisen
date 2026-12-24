@@ -49,7 +49,7 @@ fun SkyEmptyState(
     cta: String? = null,
     onCta: (() -> Unit)? = null,
     /**
-     * Under a hero card that already says the day is empty: the drawing shrinks to a small tile
+     * Under a figure that already says the day is empty: the drawing shrinks to a small tile
      * beside the words, so the screen does not say "nothing yet" twice at full size.
      */
     compact: Boolean = false,
@@ -59,7 +59,7 @@ fun SkyEmptyState(
             Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
                 IllustrationSlot(illustration = illustration, waiting = waiting, modifier = Modifier.width(SkySizes.emptyStateCompact), shape = PtutRadii.r20)
                 Column(Modifier.weight(1f)) {
-                    Text(text = headline, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text(text = headline, style = MaterialTheme.ptutType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
                     Text(
                         text = body,
                         style = MaterialTheme.typography.bodyMedium,
@@ -100,7 +100,7 @@ fun SkyEmptyState(
             SkyButton(
                 label = cta,
                 onClick = onCta,
-                kind = SkyButtonKind.Outline,
+                kind = SkyButtonKind.Second,
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
             )
         }
@@ -119,8 +119,6 @@ private fun IllustrationSlot(
         modifier = modifier
             .aspectRatio(SkySizes.illustrationRatio)
             .clip(shape)
-            // barTrack is Sky's pale sky (#D8EFFB by day, the artboard's #D6E7F1 to the eye) and a
-            // deep sky tint by night, so the empty slot needs no role of its own.
             .background(MaterialTheme.ptut.barTrack),
     ) {
         if (illustration != null) {

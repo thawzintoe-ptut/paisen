@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,36 +20,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import com.ptut.expense.design.CardFill
+import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.glassCardPart
+import com.ptut.expense.design.ink
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.raised
 import com.ptut.expense.design.tappable
+import com.ptut.expense.locale.LocalCopy
 
 /**
- * Settings' white card on the grey page (p21), a hairline between its rows, 16 in from each side.
- * On a white sheet, pass [color] = surface so the card still shows.
+ * Settings' card (p21), a hairline between its rows, 16 in from each side. On a sheet, pass a flat
+ * [color] so the card still shows.
  */
 @Composable
 fun SkyGroupedCard(
     rows: List<@Composable () -> Unit>,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.tertiaryContainer,
+    color: Color? = null,
 ) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r20)
-            .background(color),
+            .then(if (color == null) Modifier.glassCard() else Modifier.background(color, PtutRadii.card))
+            .clip(PtutRadii.card),
     ) {
         rows.forEachIndexed { index, row ->
             if (index > 0) SkyHairline(Modifier.padding(horizontal = Spacing.sm))
@@ -59,44 +67,65 @@ fun SkyGroupedCard(
     }
 }
 
-/** The white sheet the day's purchases and the top categories sit on (p05, p14): grey page, round top. */
+/** A stretch of a tall card, inset as the page's cards are, so a long list stays a lazy one. */
+@Composable
+fun SkyCardPiece(part: CardPart, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier
+            .padding(horizontal = Spacing.sm)
+            .fillMaxWidth()
+            .glassCardPart(part)
+            .padding(horizontal = Spacing.sm)
+            .padding(bottom = if (part == CardPart.Foot || part == CardPart.Whole) Spacing.s6 else Spacing.none),
+    ) { content() }
+}
+
+/** The card a page's list sits on: top categories, the groups. Today's rows draw it a piece at a time, with `glassCardPart`. */
 @Composable
 fun SkyPageSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = SkySizes.sheetCorner, topEnd = SkySizes.sheetCorner))
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .padding(start = Spacing.s20, end = Spacing.s20, top = Spacing.s20),
+            .padding(horizontal = Spacing.sm)
+            .glassCard()
+            .padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.xs, bottom = Spacing.sm),
         content = content,
     )
 }
 
-/** "Purchases >" (p05). The chevron and the tap come together: a title that goes nowhere draws none. */
+/**
+ * A card's title, "Purchases". One that opens something ends in a chevron, or in "View all" when it opens the
+ * full list of what the card shows. The title and its end are one button.
+ */
 @Composable
-fun SkySectionHeader(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+fun SkySectionHeader(text: String, modifier: Modifier = Modifier, viewAll: Boolean = false, onClick: (() -> Unit)? = null) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val title: @Composable (Modifier) -> Unit = { Text(text, style = MaterialTheme.ptutType.sectionTitle, color = ink, modifier = it) }
     Row(
         modifier = modifier
-            .heightIn(min = Sizes.minTouchTarget)
-            .then(if (onClick == null) Modifier else Modifier.tappable(PtutRadii.r12, Role.Button, onClick = onClick)),
+            .fillMaxWidth()
+            .then(
+                if (onClick == null) {
+                    Modifier.padding(vertical = Spacing.s6)
+                } else {
+                    Modifier.heightIn(min = Sizes.minTouchTarget).tappable(PtutRadii.r12, Role.Button, onClick = onClick)
+                },
+            ),
         horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, style = MaterialTheme.ptutType.sectionTitle, color = MaterialTheme.colorScheme.onSurface)
-        if (onClick != null) {
-            Icon(
-                imageVector = PtutIcon.ChevronRight.image,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(SkySizes.cardGlyph),
-            )
+        if (viewAll && onClick != null) {
+            SkyWordsAndPill(words = { title(Modifier) }, pill = { SkyViewAllPill() }, ink = ink, modifier = Modifier.weight(1f))
+        } else {
+            title(Modifier.weight(1f))
+            if (onClick != null) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
         }
     }
 }
 
 /**
- * Something to know before acting (p07, p16), in pale sky because Sky's red means delete and stale
- * data only. A [title] leads [text] in a heavier weight, as "Why Groceries?" does.
+ * Something to know before acting (p07, p16). Never tinted: red means delete and stale data only,
+ * and green the one thing that waits. A [title] leads [text] in a heavier weight, as "Why Groceries?" does.
  */
 @Composable
 fun SkyNoticeCard(text: String, icon: ImageVector, modifier: Modifier = Modifier, title: String? = null) {
@@ -104,10 +133,10 @@ fun SkyNoticeCard(text: String, icon: ImageVector, modifier: Modifier = Modifier
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r16)
-            .background(MaterialTheme.ptut.infoBg)
+            .glassCard()
             .padding(horizontal = Spacing.sm, vertical = Spacing.s14),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(imageVector = icon, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
         Text(
@@ -125,7 +154,7 @@ fun SkyNoticeCard(text: String, icon: ImageVector, modifier: Modifier = Modifier
 }
 
 /**
- * The stale-import banner (p06): red tint, a warning glyph, two lines and a red Fix pill. Without an
+ * The stale-import banner (p06): red tint, a warning glyph, two lines and a white Fix pill. Without an
  * action it is the quiet state C-5 asks for, one to three days stale with nothing to tap.
  */
 @Composable
@@ -139,8 +168,7 @@ fun SkyWarningBanner(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r16)
-            .background(MaterialTheme.ptut.warnBg)
+            .glassCard(fill = CardFill.Warning)
             .padding(start = Spacing.sm, end = Spacing.s12, top = Spacing.xs, bottom = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -157,8 +185,8 @@ fun SkyWarningBanner(
                 .semantics(mergeDescendants = true) {}
                 .padding(vertical = Spacing.xxs),
         ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-            body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.ptut.warnInk)
+            body?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.ptut.warnInk) }
         }
         if (actionLabel != null && onAction != null) {
             Box(
@@ -172,10 +200,10 @@ fun SkyWarningBanner(
                     modifier = Modifier
                         .heightIn(min = SkySizes.bannerAction)
                         .clip(CircleShape)
-                        .background(MaterialTheme.ptut.warn)
+                        .background(MaterialTheme.ptut.raised)
                         .padding(horizontal = Spacing.s15),
                 ) {
-                    Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.ptut.warnOn)
+                    Text(actionLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.ptut.warnInk)
                 }
             }
         }
@@ -183,7 +211,7 @@ fun SkyWarningBanner(
 }
 
 /**
- * "Compared" and "To check" on Home (p05): a white card on the grey page, two lines and a glyph.
+ * A small card (p05): two lines and a glyph.
  * The glyph sits at the bottom, so two cards given one height line their glyphs up as p05 does.
  */
 @Composable
@@ -193,32 +221,32 @@ fun SkyStatCard(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    /** Ruby with white on it, for a card that is waiting on the reader. */
+    /** Charcoal, for the card that is waiting on the reader. */
     filled: Boolean = false,
 ) {
-    val ink = if (filled) MaterialTheme.ptut.onSignature else MaterialTheme.colorScheme.onSurface
+    val fill = if (filled) CardFill.Waiting else CardFill.Clear
+    val on = fill.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
     Column(
         modifier = modifier
-            .clip(PtutRadii.r20)
+            .glassCard(fill = fill)
             .then(
                 if (onClick == null) {
                     Modifier.semantics(mergeDescendants = true) {}
                 } else {
-                    Modifier.tappable(PtutRadii.r20, Role.Button, onClick = onClick)
+                    Modifier.tappable(PtutRadii.card, Role.Button, onClick = onClick)
                 },
             )
-            .background(if (filled) MaterialTheme.ptut.signature else MaterialTheme.colorScheme.tertiaryContainer)
             .padding(Spacing.sm),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = ink)
-            Text(line, style = MaterialTheme.typography.bodyMedium, color = if (filled) ink else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = on.ink)
+            Text(line, style = MaterialTheme.typography.bodyMedium, color = on.quiet)
         }
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = ink,
+            tint = on.ink,
             modifier = Modifier.padding(top = Spacing.s10).size(SkySizes.cardGlyph),
         )
     }
@@ -226,16 +254,15 @@ fun SkyStatCard(
 
 /**
  * p07 and p08's card under the tabs: an ink circle with a glyph, a grey lead, one sentence and a
- * chevron, on pale sky. The whole card opens the day's receipt (#121, #122).
+ * chevron. The whole card opens the day's receipt (#121, #122).
  */
 @Composable
 fun SkyMoodCard(lead: String, line: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PtutRadii.r20)
-            .tappable(PtutRadii.r20, Role.Button, onClick = onClick)
-            .background(MaterialTheme.ptut.infoBg)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
             .padding(Spacing.sm),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -251,5 +278,38 @@ fun SkyMoodCard(lead: String, line: String, icon: ImageVector, onClick: () -> Un
             Text(line, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
         }
         Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Sizes.settingsTrailing))
+    }
+}
+
+/** [words] with [pill] at the end. The pill gives way to a chevron when it would break the words, and the amount in them, over two lines. */
+@Composable
+fun SkyWordsAndPill(words: @Composable () -> Unit, pill: @Composable () -> Unit, ink: Color, modifier: Modifier = Modifier) {
+    Layout(
+        content = {
+            Box { words() }
+            Box { pill() }
+            Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+        },
+        modifier = modifier,
+    ) { (text, button, chevron), constraints ->
+        val gap = Spacing.s12.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val whole = button.measure(loose)
+        val fits = text.maxIntrinsicWidth(Constraints.Infinity) + gap + whole.width <= constraints.maxWidth
+        val end = if (fits) whole else chevron.measure(loose)
+        val body = text.measure(loose.copy(maxWidth = (constraints.maxWidth - gap - end.width).coerceAtLeast(0)))
+        val height = maxOf(body.height, end.height, constraints.minHeight)
+        layout(constraints.maxWidth, height) {
+            body.placeRelative(0, (height - body.height) / 2)
+            end.placeRelative(constraints.maxWidth - end.width, (height - end.height) / 2)
+        }
+    }
+}
+
+/** "View all" at the end of a card's title. The title or card it stands on is the button, so it takes no tap of its own. */
+@Composable
+fun SkyViewAllPill(modifier: Modifier = Modifier) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier.heightIn(min = SkySizes.tabChip).raised().padding(horizontal = Spacing.sm)) {
+        Text(LocalCopy.current.common.viewAll, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }

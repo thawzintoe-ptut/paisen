@@ -2,7 +2,6 @@ package com.ptut.expense
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -26,13 +25,10 @@ import com.ptut.expense.design.LocalMoneyCrew
 import com.ptut.expense.design.PtutTheme
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
-import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.systemAllowsFrost
 import com.ptut.expense.di.ReleaseSwitches
-import com.ptut.expense.domain.DayPart
 import com.ptut.expense.domain.Home
-import com.ptut.expense.domain.dayPartAt
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.settings.AppSettings
@@ -86,7 +82,6 @@ import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -100,7 +95,7 @@ import kotlin.uuid.Uuid
  */
 @Composable
 fun PtutApp() {
-    PtutTheme(evening = rememberEveningMood()) {
+    PtutTheme {
         val onboarding = koinInject<Onboarding>()
         val firstRunAnswered by onboarding.isFinished.collectAsStateWithLifecycle()
 
@@ -112,18 +107,6 @@ fun PtutApp() {
             if (firstRunAnswered) AppLockGate { LedgerShell() } else FirstRun()
         }
     }
-}
-
-/** #122: evening on Bangkok's clock while Mood by time of day is on, read again whenever the app comes back. */
-@Composable
-private fun rememberEveningMood(): Boolean {
-    val choices by koinInject<AppSettings>().choices.collectAsStateWithLifecycle()
-    var now by remember { mutableStateOf(Clock.System.now()) }
-    LifecycleResumeEffect(Unit) {
-        now = Clock.System.now()
-        onPauseOrDispose { }
-    }
-    return choices.moodByTimeOfDay && dayPartAt(now) == DayPart.Evening
 }
 
 @Composable
@@ -360,12 +343,6 @@ private fun LedgerShell() {
         // Before the graph has drawn its first entry it is on its start destination, so the pill
         // shows from the first frame rather than sliding in.
         slot = if (currentEntry == null) BarDestination.Today else currentDestination.pillSlot(),
-        // The screens whose top is not the grey page carry their colour up under the status bar.
-        statusBarTint = when {
-            currentDestination?.hasRoute(PtutRoute.Reports::class) == true -> MaterialTheme.ptut.heroBg
-            currentDestination?.hasRoute(PtutRoute.Today::class) == true -> MaterialTheme.colorScheme.tertiaryContainer
-            else -> MaterialTheme.colorScheme.background
-        },
         onSelect = { navController.selectTab(it) },
         onAdd = openAddSheet,
         // Handed to the shell, which floats it above the pill.
