@@ -35,6 +35,7 @@ import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.TappableArea
 import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.glassCardPart
 import com.ptut.expense.design.ink
@@ -95,12 +96,18 @@ fun SkyPageSheet(modifier: Modifier = Modifier, content: @Composable ColumnScope
 
 /**
  * A card's title, "Purchases". One that opens something ends in a chevron, or in "View all" when it opens the
- * full list of what the card shows. The title and its end are one button.
+ * full list of what the card shows. The title and its end are one button, and "View all" alone shows the press.
  */
 @Composable
 fun SkySectionHeader(text: String, modifier: Modifier = Modifier, viewAll: Boolean = false, onClick: (() -> Unit)? = null) {
     val ink = MaterialTheme.colorScheme.onSurface
     val title: @Composable (Modifier) -> Unit = { Text(text, style = MaterialTheme.ptutType.sectionTitle, color = ink, modifier = it) }
+    if (viewAll && onClick != null) {
+        TappableArea(CircleShape, Role.Button, onClick, modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget)) { press ->
+            SkyWordsAndPill(words = { title(Modifier) }, pill = { SkyViewAllPill(press = press) }, ink = ink, modifier = Modifier.fillMaxWidth(), press = press)
+        }
+        return
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -114,12 +121,8 @@ fun SkySectionHeader(text: String, modifier: Modifier = Modifier, viewAll: Boole
         horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (viewAll && onClick != null) {
-            SkyWordsAndPill(words = { title(Modifier) }, pill = { SkyViewAllPill() }, ink = ink, modifier = Modifier.weight(1f))
-        } else {
-            title(Modifier.weight(1f))
-            if (onClick != null) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
-        }
+        title(Modifier.weight(1f))
+        if (onClick != null) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
     }
 }
 
@@ -281,14 +284,14 @@ fun SkyMoodCard(lead: String, line: String, icon: ImageVector, onClick: () -> Un
     }
 }
 
-/** [words] with [pill] at the end. The pill gives way to a chevron when it would break the words, and the amount in them, over two lines. */
+/** [words] with [pill] at the end. The pill gives way to a chevron when it would break the words, and the amount in them, over two lines. [press] is the chevron's. */
 @Composable
-fun SkyWordsAndPill(words: @Composable () -> Unit, pill: @Composable () -> Unit, ink: Color, modifier: Modifier = Modifier) {
+fun SkyWordsAndPill(words: @Composable () -> Unit, pill: @Composable () -> Unit, ink: Color, modifier: Modifier = Modifier, press: Modifier = Modifier) {
     Layout(
         content = {
             Box { words() }
             Box { pill() }
-            Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+            Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = press.size(SkySizes.cardGlyph))
         },
         modifier = modifier,
     ) { (text, button, chevron), constraints ->
@@ -308,8 +311,8 @@ fun SkyWordsAndPill(words: @Composable () -> Unit, pill: @Composable () -> Unit,
 
 /** "View all" at the end of a card's title. The title or card it stands on is the button, so it takes no tap of its own. */
 @Composable
-fun SkyViewAllPill(modifier: Modifier = Modifier) {
-    Box(contentAlignment = Alignment.Center, modifier = modifier.heightIn(min = SkySizes.tabChip).raised().padding(horizontal = Spacing.sm)) {
+fun SkyViewAllPill(modifier: Modifier = Modifier, press: Modifier = Modifier) {
+    Box(contentAlignment = Alignment.Center, modifier = modifier.heightIn(min = SkySizes.tabChip).raised().then(press).padding(horizontal = Spacing.sm)) {
         Text(LocalCopy.current.common.viewAll, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }

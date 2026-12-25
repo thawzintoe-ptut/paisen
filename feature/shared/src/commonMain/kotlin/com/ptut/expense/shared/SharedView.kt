@@ -64,6 +64,7 @@ import com.ptut.expense.design.SharedArt
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.TappableArea
 import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ink
 import com.ptut.expense.design.ptut
@@ -385,49 +386,45 @@ internal fun RowScope.WordsAndMoney(words: @Composable ColumnScope.() -> Unit, m
     }
 }
 
-/** Who you split with and where you stand with each. The whole card opens People. */
+/** Who you split with and where you stand with each. The whole card opens People, and "View all" shows the press. */
 @Composable
 private fun PeopleCard(people: List<SharedPersonUiModel>, others: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .glassCard()
-            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .padding(horizontal = Spacing.sm, vertical = Spacing.s6),
-    ) {
-        SkyWordsAndPill(
-            words = { Text(LocalCopy.current.shared.people, style = MaterialTheme.ptutType.sectionTitle, color = scheme.onSurface) },
-            pill = { SkyViewAllPill() },
-            ink = scheme.onSurface,
-            modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget),
-        )
-        people.take(PEOPLE_SHOWN).forEach { person ->
-            Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.transactionRow),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                MemberAvatar(label = person.initial, isMe = false)
-                WordsAndMoney(
-                    words = {
-                        SkyName(person.name)
-                        Text(person.word, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    },
-                    money = { if (person.tone != BalanceTone.Settled) SkyAmount(person.amount, color = person.tone.ink()) },
+    TappableArea(CircleShape, Role.Button, onClick, modifier.fillMaxWidth().glassCard()) { press ->
+        Column(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.s6)) {
+            SkyWordsAndPill(
+                words = { Text(LocalCopy.current.shared.people, style = MaterialTheme.ptutType.sectionTitle, color = scheme.onSurface) },
+                pill = { SkyViewAllPill(press = press) },
+                ink = scheme.onSurface,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget),
+                press = press,
+            )
+            people.take(PEOPLE_SHOWN).forEach { person ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.transactionRow),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MemberAvatar(label = person.initial, isMe = false)
+                    WordsAndMoney(
+                        words = {
+                            SkyName(person.name)
+                            Text(person.word, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        },
+                        money = { if (person.tone != BalanceTone.Settled) SkyAmount(person.amount, color = person.tone.ink()) },
+                    )
+                }
+            }
+            others?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = Spacing.xs),
                 )
             }
-        }
-        others?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.bodySmall,
-                color = scheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(bottom = Spacing.xs),
-            )
         }
     }
 }
@@ -753,36 +750,35 @@ private fun SharedCrew() {
 private const val SEAT_LINE = 2
 private const val SEAT_DASH = 3f
 
-/** The one payment you owe, on the navy of what waits for you. The whole card opens it; the pill only says so. */
+/** The one payment you owe, on the navy of what waits for you. The whole card opens it, and the pill shows the press. */
 @Composable
 private fun PayNextCard(title: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val on = CardFill.Waiting.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
-    Row(
-        modifier = modifier
-            .glassCard(fill = CardFill.Waiting)
-            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
-            .padding(Spacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-    ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).background(on.inner, CircleShape)) {
-            Icon(PtutIcon.Schedule.image, contentDescription = null, tint = on.ink, modifier = Modifier.size(SkySizes.rowGlyph))
+    TappableArea(CircleShape, Role.Button, onClick, modifier.glassCard(fill = CardFill.Waiting)) { press ->
+        Row(
+            modifier = Modifier.padding(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).background(on.inner, CircleShape)) {
+                Icon(PtutIcon.Schedule.image, contentDescription = null, tint = on.ink, modifier = Modifier.size(SkySizes.rowGlyph))
+            }
+            SkyWordsAndPill(
+                words = {
+                    Column {
+                        SkyName(title, color = on.ink, maxLines = Int.MAX_VALUE)
+                        line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = on.quiet) }
+                    }
+                },
+                pill = {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = SkySizes.chip).raised().then(press).padding(horizontal = Spacing.sm).clearAndSetSemantics {}) {
+                        Text(LocalCopy.current.shared.home.payAction, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                ink = on.ink,
+                press = press,
+            )
         }
-        SkyWordsAndPill(
-            words = {
-                Column {
-                    SkyName(title, color = on.ink, maxLines = Int.MAX_VALUE)
-                    line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = on.quiet) }
-                }
-            },
-            pill = {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = SkySizes.chip).raised().padding(horizontal = Spacing.sm).clearAndSetSemantics {}) {
-                    Text(LocalCopy.current.shared.home.payAction, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                }
-            },
-            modifier = Modifier.weight(1f),
-            ink = on.ink,
-        )
     }
 }

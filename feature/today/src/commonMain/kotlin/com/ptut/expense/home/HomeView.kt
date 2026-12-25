@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.zIndex
 import com.ptut.expense.design.CardFill
 import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.CrewKind
@@ -303,7 +304,8 @@ private fun LoadedHome(
         if (!empty || state.savedToday.isNotEmpty()) {
             item {
                 Box(
-                    Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap).fillMaxWidth()
+                    // Over the first row, or that row's fill would cut the pill's shadow short.
+                    Modifier.zIndex(1f).padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap).fillMaxWidth()
                         .glassCardPart(CardPart.Top)
                         .padding(horizontal = Spacing.sm),
                 ) {
@@ -329,8 +331,9 @@ private fun LoadedHome(
             if (state.savedToday.isNotEmpty()) {
                 item {
                     SheetRow {
-                        Column {
-                            SkySectionHeader(text = text.savedToday, modifier = Modifier.padding(top = Spacing.xs))
+                        // Under purchases it opens a second section; on an empty day it is the top of the card.
+                        Column(Modifier.padding(top = if (empty) Spacing.xs else Spacing.sm, bottom = Spacing.s12)) {
+                            SkySectionHeader(text = text.savedToday)
                             // Said out loud, or a save from another day looks like it never reached the total.
                             Text(
                                 text = text.savedTodayNote,

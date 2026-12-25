@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.zIndex
 import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.CrewArt
 import com.ptut.expense.design.CrewKind
@@ -183,7 +184,8 @@ private fun LoadedLedger(
             }
             list.item {
                 Row(
-                    modifier = Modifier.padding(horizontal = Spacing.sm).padding(bottom = Spacing.xs),
+                    // Over the month strip, whose ground would cut the filter button's shadow short.
+                    modifier = Modifier.zIndex(1f).padding(horizontal = Spacing.sm).padding(bottom = Spacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

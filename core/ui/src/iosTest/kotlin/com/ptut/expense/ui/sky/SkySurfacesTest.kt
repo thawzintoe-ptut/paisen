@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -71,6 +72,16 @@ class SkySurfacesTest {
         setContent { Sky { SkySectionHeader(text = "Purchases", onClick = { taps++ }) } }
 
         onNodeWithText("Purchases").assertHasClickAction().performClick()
+
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun aSectionHeaderAndItsViewAllAreOneButton() = runComposeUiTest {
+        var taps = 0
+        setContent { Sky { SkySectionHeader(text = "Purchases", viewAll = true, onClick = { taps++ }) } }
+
+        onNode(hasText("Purchases") and hasText("View all")).assertHasClickAction().performClick()
 
         assertEquals(1, taps)
     }
