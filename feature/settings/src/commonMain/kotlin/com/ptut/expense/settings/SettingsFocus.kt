@@ -18,6 +18,12 @@ fun ImportFix.owningRow(): SettingsAction = when (this) {
 fun SettingsAction.opensScreen(): Boolean = when (this) {
     SettingsAction.MoodByTimeOfDay, SettingsAction.WeeklyCheckIn, SettingsAction.SlipNotices, SettingsAction.EveningSummary, SettingsAction.EveningTime, SettingsAction.Transparency, SettingsAction.AppLock, SettingsAction.ShareUsage, SettingsAction.SlipOwner, SettingsAction.NoteTone -> false
 
+    SettingsAction.Slips,
+    SettingsAction.Notifications,
+    SettingsAction.Money,
+    SettingsAction.Goals,
+    SettingsAction.Safety,
+    SettingsAction.Advanced,
     SettingsAction.SlipSource,
     SettingsAction.BackgroundImport,
     SettingsAction.KeepFailedSlips,
@@ -36,7 +42,6 @@ fun SettingsAction.opensScreen(): Boolean = when (this) {
     SettingsAction.Licences,
     SettingsAction.Play,
     SettingsAction.GoalJar,
-    SettingsAction.Advanced,
     // Sheets over Settings, with no switch on the row, so the row's tap opens them.
     SettingsAction.SharedAccount,
     SettingsAction.Help,

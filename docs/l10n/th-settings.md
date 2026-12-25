@@ -21,18 +21,14 @@ Choices to check in this area:
 | Needs your attention | รอคุณจัดการ | SettingsCopy.kt `needsAttention` |
 | Photo folders | โฟลเดอร์รูป | SettingsCopy.kt `photoFolders` |
 | Background import | นำเข้าเบื้องหลัง | SettingsCopy.kt `backgroundImport` |
-| Keep unread slips | เก็บสลิปที่อ่านไม่ได้ | SettingsCopy.kt `keepUnreadSlips` |
 | {retention}, then removed from PaiSeN | {retention} แล้วลบออกจาก PaiSeN | SettingsCopy.kt `thenDeleted` |
 | Activity | กิจกรรม | SettingsCopy.kt `activity` |
 | Last import {elapsed} ago | นำเข้าล่าสุดเมื่อ {elapsed}ที่แล้ว | SettingsCopy.kt `lastImport` |
 | No import yet | ยังไม่ได้นำเข้า | SettingsCopy.kt `noImportYet` |
 | {n} categories · {n} sub-categories | {n} หมวดหมู่ · {n} หมวดหมู่ย่อย | SettingsCopy.kt `categoryCounts` |
-| Mood by time of day | การ์ดตามช่วงเวลาของวัน | SettingsCopy.kt `moodByTimeOfDay` |
 | Morning recap, evening receipt | สรุปตอนเช้า ใบเสร็จตอนเย็น | SettingsCopy.kt `moodValue` |
 | Weekly check-in | สรุปรายสัปดาห์ | SettingsCopy.kt `weeklyCheckIn` |
 | Mondays, last week beside a usual one | วันจันทร์ เทียบสัปดาห์ที่แล้วกับสัปดาห์ปกติ | SettingsCopy.kt `weeklyCheckInValue` |
-| Transparency (the see-through nav bar) | ความโปร่งแสง | SettingsCopy.kt `transparency` |
-| Frosted nav bar | แถบนำทางแบบฝ้า | SettingsCopy.kt `transparencyValue` |
 | App lock | ล็อกแอป | SettingsCopy.kt `appLock` |
 | Fingerprint, face or phone PIN | ลายนิ้วมือ ใบหน้า หรือ PIN ของโทรศัพท์ | SettingsCopy.kt `appLockValue` |
 | PaiSeN is locked | PaiSeN ล็อกอยู่ | SettingsCopy.kt `lockedTitle` |
@@ -231,13 +227,43 @@ Choices to check in this area:
 
 | English | Thai | Where |
 |---|---|---|
-| Look | หน้าตา | `SettingsCopy` groupLook |
-| Account and help | บัญชีและความช่วยเหลือ | `SettingsCopy` groupAccount |
-| Slip reading, folders, rules and more | การอ่านสลิป โฟลเดอร์ กฎ และอื่น ๆ | `SettingsCopy` advancedValue (was "Reading slips, ledger and help") |
-| Most people never need these. They tune how slips are read and kept. | คนส่วนใหญ่ไม่ต้องใช้ส่วนนี้ ใช้ปรับวิธีอ่านและเก็บสลิป | `SettingsCopy` advancedIntro |
 | Backup | สำรองข้อมูล | `SettingsCopy` backupRow |
 | Import log | บันทึกการนำเข้า | `SettingsCopy` importLog |
 | Restore from a backup | กู้คืนจากไฟล์สำรอง | `SettingsCopy` restoreBackup |
 | Help and feedback | ความช่วยเหลือและความคิดเห็น | `SettingsCopy` helpRow |
 | Send feedback, licences | ส่งความคิดเห็น สัญญาอนุญาต | `SettingsCopy` helpValue |
 | Your spending stays on this phone. Only shared groups sync, with the people in them. | การใช้จ่ายของคุณอยู่ในโทรศัพท์เครื่องนี้ มีเพียงกลุ่มที่ซิงก์กับคนในกลุ่ม | `SettingsCopy` footer |
+
+## Settings by topic (25 Dec), not reviewed yet
+
+Each topic's row on Settings says how it is set now. {folders} and {goal} are names the reader chose.
+
+| English | Thai | Where |
+|---|---|---|
+| Today's cards, timezone and more | การ์ดในหน้าวันนี้ เขตเวลา และอื่น ๆ | `SettingsCopy` advancedValue |
+| Small things most people leave as they are. | รายละเอียดเล็ก ๆ ที่คนส่วนใหญ่ไม่ต้องปรับ | `SettingsCopy` advancedIntro |
+| On Today | ในหน้าวันนี้ | `SettingsCopy` groupOnToday |
+| This phone | โทรศัพท์เครื่องนี้ | `SettingsCopy` groupThisPhone |
+| Search settings | ค้นหาการตั้งค่า | `SettingsCopy` search |
+| No setting matches that | ไม่พบการตั้งค่าที่ตรงกัน | `SettingsCopy` nothingFound |
+| Slips | สลิป | `SettingsCopy` topicSlips |
+| {folders} · import is on | {folders} · เปิดนำเข้าอยู่ | `SettingsCopy` slipsLine |
+| {folders} · import is off | {folders} · ปิดนำเข้าอยู่ | `SettingsCopy` slipsLine |
+| Notifications | การแจ้งเตือน | `SettingsCopy` topicNotifications |
+| Slips, evening summary at 20:00 | สลิป และสรุปตอนเย็น 20:00 | `SettingsCopy` notificationsLine |
+| Evening summary at 20:00 | สรุปตอนเย็น 20:00 | `SettingsCopy` notificationsLine |
+| All off | ปิดทั้งหมด | `SettingsCopy` notificationsLine |
+| Money | เงิน | `SettingsCopy` topicMoney |
+| THB · 8 categories | THB · 8 หมวดหมู่ | `SettingsCopy` moneyLine |
+| Goals and play | เป้าหมายและ Play | `SettingsCopy` topicGoals |
+| {goal} · Play is on | {goal} · เปิด Play อยู่ | `SettingsCopy` goalsLine |
+| {goal} · Play is off | {goal} · ปิด Play อยู่ | `SettingsCopy` goalsLine |
+| Safety and privacy | ความปลอดภัยและความเป็นส่วนตัว | `SettingsCopy` topicSafety |
+| Last copy Sun 1 Nov · app lock is on | สำรองล่าสุด … · ล็อกแอปอยู่ | `SettingsCopy` safetyLine |
+| Never backed up · app lock is off | ยังไม่เคยสำรอง · ไม่ได้ล็อกแอป | `SettingsCopy` safetyLine |
+| Unread slip pictures | รูปสลิปที่อ่านไม่ได้ | `SettingsCopy` keepUnreadSlips (was "Keep unread slips") |
+| Morning and evening cards | การ์ดตอนเช้าและตอนเย็น | `SettingsCopy` moodByTimeOfDay (was "Mood by time of day") |
+| Frosted tab bar | แถบแท็บแบบฝ้า | `SettingsCopy` transparency (was "Transparency") |
+| Shows what scrolls under it | เห็นสิ่งที่เลื่อนอยู่ข้างใต้ | `SettingsCopy` transparencyValue (was "Frosted nav bar") |
+| Weekly note tone | น้ำเสียงของบันทึกรายสัปดาห์ | `NoteCopy` toneTitle (was "Note tone") |
+| Not signed in | ยังไม่ได้ลงชื่อเข้าใช้ | `SharedAccountCopy` signedOut |

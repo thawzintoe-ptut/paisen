@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,14 +20,24 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.Dp
+import com.ptut.expense.design.CardFill
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
 import com.ptut.expense.design.MoneyCrew
@@ -36,31 +47,35 @@ import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.ink
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutIcon
+import com.ptut.expense.design.raised
 import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.SkyGroupTitle
-import com.ptut.expense.ui.sky.SkyGroupedCard
+import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyIntro
 import com.ptut.expense.ui.sky.SkyLargeTitle
 import com.ptut.expense.ui.sky.SkyListScreen
+import com.ptut.expense.ui.sky.SkyName
+import com.ptut.expense.ui.sky.SkySearchField
 import com.ptut.expense.ui.sky.SkySwitch
+import com.ptut.expense.ui.sky.largeText
 
 /** What a screen reader says about the row the stale-import notice sent the reader to. */
 val NEEDS_ATTENTION: String get() = AppText.copy.settings.needsAttention
 
 /**
- * Settings in Sky (p21): the large title, then four white cards: Saving, You, Keep it safe, and
- * Account and help, with the offline promise as the footer. Every row opens a screen. A switch
- * row with a screen behind it, Android's background import (C-4), flips only from its switch, so the
- * row the stale notice points at opens that screen instead of turning the import off (#217).
+ * Settings: search, a backup card while one is due, then the topics, each with how it is set now.
+ * While there is something in the search field its results stand in for the list.
  *
- * Kept beyond the artboard (#146, K26): the red dot and spoken mark on the row that owns a stale import's
- * fix, and the debug panels in debug builds.
+ * A switch row with a screen behind it, Android's background import (C-4), flips only from its
+ * switch, so the row the stale notice points at opens that screen instead of turning the import
+ * off (#217). The red dot and spoken mark (#146, K26) sit on the topic first, then on its row.
  */
 @Composable
 fun SettingsView(
@@ -71,49 +86,48 @@ fun SettingsView(
     /** A switch row's lever, named by its row, so a second switch needs no second callback (#121). */
     onSwitch: (SettingsAction, Boolean) -> Unit = { _, _ -> },
     footer: (@Composable () -> Unit)? = null,
-    /** #187: the shared-groups account row, first in the Account and help card; null when the build has none. */
-    account: (@Composable () -> Unit)? = null,
 ) {
     val text = LocalCopy.current.settings
     val list = rememberLazyListState()
+    var query by rememberSaveable { mutableStateOf("") }
+    val found = remember(uiState, query) { uiState.found(query) }
+    val focusTopic = uiState.topicOf(focusRow)
+    val sentFor: (SettingsRowUiModel) -> Boolean = { it.id == focusRow || it.id == focusTopic }
     LazyColumn(
         state = list,
-        modifier = modifier.fillMaxSize().skyGround(),
+        modifier = modifier.fillMaxSize().skyGround().imePadding(),
         verticalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
         item { SkyLargeTitle(text.title, Modifier.padding(top = Spacing.md)) }
-        // V2 C20: one still character in a card under the title, holding the privacy line; none on the rows.
         item {
-            if (ptutCrewOn) {
-                Row(
-                    modifier = Modifier
-                        .padding(horizontal = Spacing.sm)
-                        .fillMaxWidth()
-                        .glassCard()
-                        .padding(Spacing.sm),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewBeside)
-                    Text(text.footer, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                }
+            SkySearchField(
+                query = query,
+                onSearch = { query = it },
+                placeholder = text.search,
+                modifier = Modifier.padding(horizontal = Spacing.sm).fillMaxWidth(),
+                color = MaterialTheme.ptut.raised,
+            )
+        }
+        when {
+            query.isBlank() -> {
+                uiState.backupDue?.let { words -> item { BackupCard(words, onClick = { onAction(SettingsAction.ExportLedger) }, modifier = Modifier.padding(horizontal = Spacing.sm)) } }
+                settingsCards(uiState.groups, onAction, onSwitch, sentFor = sentFor)
+                item { PrivacyLine(text.footer) }
+                footer?.let { item { it() } }
             }
+
+            found.isEmpty() -> item { SkyIntro(text.nothingFound, Modifier.padding(top = Spacing.xs).semantics { liveRegion = LiveRegionMode.Polite }) }
+
+            else -> settingsCards(found, onAction, onSwitch, sentFor = sentFor)
         }
-        // #101: a fix that sits behind Advanced marks the Advanced row, the first of its two taps.
-        val focusBehindAdvanced = focusRow != null && uiState.advanced.any { group -> group.rows.any { it.id == focusRow } }
-        settingsCards(uiState.groups, onAction, onSwitch, leading = mapOf(SettingsGroup.Account to account)) { row ->
-            row.id == focusRow || (row.id == SettingsAction.Advanced && focusBehindAdvanced)
-        }
-        // NFR-1 as #191 narrowed it, and NFR-5, said once at the end rather than in a privacy page.
-        item { if (!ptutCrewOn) SkyIntro(text.footer, Modifier.padding(top = Spacing.xs)) }
-        footer?.let { item { it() } }
         item { Box(Modifier.height(SkySizes.pillClearance)) }
     }
 }
 
-/** #101: Settings › Advanced, the rows most people never touch, in the same cards as Settings. */
+/** One topic's page (#101): Settings › Slips, Settings › Advanced and the rest, in the same cards as Settings. */
 @Composable
-fun SettingsAdvancedView(
+fun SettingsTopicView(
+    topic: SettingsAction,
     uiState: SettingsUiState,
     onAction: (SettingsAction) -> Unit,
     onBack: () -> Unit,
@@ -122,55 +136,74 @@ fun SettingsAdvancedView(
     onSwitch: (SettingsAction, Boolean) -> Unit = { _, _ -> },
 ) {
     val text = LocalCopy.current.settings
-    SkyListScreen(title = text.advanced, onBack = onBack, modifier = modifier) {
-        item { SkyIntro(text.advancedIntro) }
-        settingsCards(uiState.advanced, onAction, onSwitch) { row -> row.id == focusRow }
-        item { Box(Modifier.height(SkySizes.pillClearance)) }
+    SkyListScreen(title = uiState.rows.firstOrNull { it.id == topic }?.name.orEmpty(), onBack = onBack, modifier = modifier) {
+        if (topic == SettingsAction.Advanced) item { SkyIntro(text.advancedIntro) }
+        settingsCards(uiState.pages[topic].orEmpty(), onAction, onSwitch, gap = Spacing.s6) { row -> row.id == focusRow }
     }
 }
 
-/**
- * Each group's title, then its white card. [sentFor] says the reader was sent here for that row;
- * [leading] is a row the shell draws at the top of a card, such as the account row.
- */
+/** Each group's title, then its white card. [sentFor] says the reader was sent here for that row; [gap] adds to the list's own. */
 private fun LazyListScope.settingsCards(
     groups: List<SettingsGroupUiModel>,
     onAction: (SettingsAction) -> Unit,
     onSwitch: (SettingsAction, Boolean) -> Unit,
-    leading: Map<SettingsGroup, (@Composable () -> Unit)?> = emptyMap(),
+    gap: Dp = Spacing.none,
     sentFor: (SettingsRowUiModel) -> Boolean,
 ) {
     groups.forEach { group ->
-        group.title?.let { title -> item(key = "${group.group.name}-title") { SkyGroupTitle(title, Modifier.padding(top = Spacing.xs)) } }
-        item(key = group.group.name) {
-            SkyGroupedCard(
-                rows = listOfNotNull(leading[group.group]) + group.rows.map<SettingsRowUiModel, @Composable () -> Unit> { row ->
-                    {
-                        SettingsRow(
-                            row = row,
-                            // Marked only while the reason still stands and the reader was sent here for it.
-                            marked = row.needsAttention && sentFor(row),
-                            onClick = { onAction(row.id) },
-                            onSwitch = { on -> onSwitch(row.id, on) },
-                        )
-                    }
-                },
-                modifier = Modifier.padding(horizontal = Spacing.sm),
+        val key = group.rows.first().id.name
+        group.title?.let { title -> item(key = "$key-title") { SkyGroupTitle(title, Modifier.padding(top = gap)) } }
+        item(key = key) {
+            SettingsCard(
+                rows = group.rows,
+                onAction = onAction,
+                onSwitch = onSwitch,
+                sentFor = sentFor,
+                modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = if (group.title == null) gap else Spacing.none),
             )
         }
     }
 }
 
-/** One Settings row: glyph, name and value, then a switch or a chevron. Public for the shell's account row. */
+/** Rows on one card, the hairline between them starting under their names. On a sheet, pass a flat [color] so the card still shows. */
 @Composable
-fun SettingsRow(
+fun SettingsCard(
+    rows: List<SettingsRowUiModel>,
+    onAction: (SettingsAction) -> Unit,
+    modifier: Modifier = Modifier,
+    onSwitch: (SettingsAction, Boolean) -> Unit = { _, _ -> },
+    sentFor: (SettingsRowUiModel) -> Boolean = { false },
+    color: Color? = null,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (color == null) Modifier.glassCard() else Modifier.background(color, PtutRadii.card))
+            .clip(PtutRadii.card),
+    ) {
+        rows.forEachIndexed { index, row ->
+            if (index > 0) SkyHairline(Modifier.padding(start = Spacing.sm + SkySizes.rowCircle + Spacing.s12, end = Spacing.sm))
+            SettingsRow(
+                row = row,
+                // Marked only while the reason still stands and the reader was sent here for it.
+                marked = row.needsAttention && sentFor(row),
+                onClick = { onAction(row.id) },
+                onSwitch = { on -> onSwitch(row.id, on) },
+            )
+        }
+    }
+}
+
+/** One Settings row: its picture on lilac, name and value, then a switch or a chevron. */
+@Composable
+private fun SettingsRow(
     row: SettingsRowUiModel,
     onClick: () -> Unit,
-    marked: Boolean = false,
-    onSwitch: (Boolean) -> Unit = {},
+    marked: Boolean,
+    onSwitch: (Boolean) -> Unit,
 ) {
     val switchedOn = row.switchedOn
-    // Mood and Transparency have no screen, so their whole row is the switch (#121, #123).
+    // Most switches have no screen, so their whole row is the switch (#121, #123).
     val wholeRowSwitches = switchedOn != null && !row.id.opensScreen()
     val needsAttention = LocalCopy.current.settings.needsAttention
     Row(
@@ -186,12 +219,14 @@ fun SettingsRow(
                 },
             )
             .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s14),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(ptutIcon(row.icon), contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Sizes.settingsGlyph))
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).background(MaterialTheme.ptut.infoBg, CircleShape)) {
+            Icon(ptutIcon(row.icon), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(SkySizes.rowGlyph))
+        }
         Column(modifier = Modifier.weight(1f)) {
-            Text(row.name, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            SkyName(row.name, maxLines = Int.MAX_VALUE)
             Text(
                 text = row.value,
                 style = MaterialTheme.typography.bodyMedium,
@@ -211,5 +246,48 @@ fun SettingsRow(
         } else {
             Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.settingsTrailing))
         }
+    }
+}
+
+/** What no backup holds, on the navy of what waits for you. The whole card opens Backup; the pill only says so. */
+@Composable
+private fun BackupCard(words: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val on = CardFill.Waiting.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
+    val pill: @Composable () -> Unit = {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.heightIn(min = SkySizes.chip).raised().padding(horizontal = Spacing.sm)) {
+            Text(LocalCopy.current.settings.saveACopy, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+        }
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .glassCard(fill = CardFill.Waiting)
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
+            .padding(Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(SkySizes.rowCircle).background(on.inner, CircleShape)) {
+            Icon(PtutIcon.Download.image, contentDescription = null, tint = on.ink, modifier = Modifier.size(SkySizes.rowGlyph))
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+            SkyName(words, color = on.ink, maxLines = Int.MAX_VALUE)
+            if (largeText) pill()
+        }
+        if (!largeText) pill()
+    }
+}
+
+/** NFR-1 as #191 narrowed it, and NFR-5, said once at the end. V2 C20's still character stands beside it. */
+@Composable
+private fun PrivacyLine(line: String) {
+    if (!ptutCrewOn) return SkyIntro(line, Modifier.padding(top = Spacing.xs))
+    Row(
+        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs).fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Idle, width = SkySizes.crewSmall)
+        Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }
 }

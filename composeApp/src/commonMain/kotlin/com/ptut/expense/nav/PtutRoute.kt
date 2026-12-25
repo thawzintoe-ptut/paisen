@@ -44,6 +44,10 @@ sealed interface PtutRoute {
     @Serializable
     data class SettingsAdvanced(val focusRow: String? = null) : PtutRoute
 
+    /** Settings › Slips and the other topics. [topic] is the row's name, a [String] for the reason [Settings] gives. */
+    @Serializable
+    data class SettingsTopic(val topic: String, val focusRow: String? = null) : PtutRoute
+
     /**
      * Pushed, not tabbed. The review queue is a job the app hands back to the reader, so it is
      * offered from Home where the totals it would change are visible — matching the handoff's

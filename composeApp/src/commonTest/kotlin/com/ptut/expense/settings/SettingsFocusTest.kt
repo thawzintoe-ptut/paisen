@@ -4,6 +4,7 @@ import com.ptut.expense.domain.ImportFix
 import com.ptut.expense.nav.PtutRoute
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 
 class SettingsFocusTest {
@@ -29,6 +30,20 @@ class SettingsFocusTest {
     @Test
     fun `a row name this build no longer has focuses nothing rather than failing`() {
         assertNull(PtutRoute.Settings(focusRow = "SomeRowRemovedLater").focusedRow())
+    }
+
+    @Test
+    fun `a topic keeps its name and the fix it was opened for`() {
+        val route = assertIs<PtutRoute.SettingsTopic>(SettingsAction.Slips.topicRoute(focus = SettingsAction.BackgroundImport))
+
+        assertEquals(SettingsAction.Slips, route.openTopic())
+        assertEquals(SettingsAction.BackgroundImport, route.focusedRow())
+    }
+
+    /** The page then draws Settings itself, not an empty topic. */
+    @Test
+    fun `a topic this build no longer has opens none`() {
+        assertNull(PtutRoute.SettingsTopic(topic = "SomeTopicRemovedLater").openTopic())
     }
 
     @Test

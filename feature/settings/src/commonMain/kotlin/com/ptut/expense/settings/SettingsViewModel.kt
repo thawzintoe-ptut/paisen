@@ -28,6 +28,7 @@ import com.ptut.expense.domain.settings.SetSlipOwnerUseCase
 import com.ptut.expense.domain.settings.SetTransparencyUseCase
 import com.ptut.expense.domain.settings.SetWeeklyCheckInUseCase
 import com.ptut.expense.domain.settings.SwitchNoteToneUseCase
+import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
 import com.ptut.expense.domain.usage.UsageKey
@@ -48,9 +49,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 
 /** Which row. It is the row's identity as well as the destination it opens. */
-enum class SettingsAction { GoalJar, Advanced, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, SlipNotices, EveningSummary, EveningTime, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
+enum class SettingsAction { Slips, Notifications, Money, Goals, Safety, Advanced, GoalJar, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, SlipNotices, EveningSummary, EveningTime, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
 
 /** Where Send feedback writes to. The same address PRIVACY.md and SECURITY.md give. */
 const val FEEDBACK_ADDRESS = "developer.ptut@gmail.com"
@@ -78,29 +80,36 @@ data class SettingsRowUiModel(
     val switchedOn: Boolean? = null,
 )
 
-/**
- * #101: Settings keeps what people change in a normal week; Advanced sits in [Safe], and [Account]
- * holds the shared-groups account and the way to help. [Slips], [Ledger] and [Look] are the
- * Advanced screen's cards; [Help] is the small list behind the Help and feedback row.
- */
-enum class SettingsGroup { Saving, You, Safe, Account, Slips, Ledger, Look, Help }
-
-/** [title] sits above the card; null for the lone Advanced row. */
-data class SettingsGroupUiModel(val group: SettingsGroup, val rows: List<SettingsRowUiModel>, val title: String? = null)
+/** One white card of rows. [title] sits above it, where the rows need one. */
+data class SettingsGroupUiModel(val rows: List<SettingsRowUiModel>, val title: String? = null)
 
 data class SettingsUiState(
+    /** Settings itself: the topics, then you, then Advanced and Help. */
     val groups: List<SettingsGroupUiModel>,
-    /** The Advanced screen's cards, one tap behind [SettingsAction.Advanced]. */
-    val advanced: List<SettingsGroupUiModel> = emptyList(),
+    /** What each topic's row opens (#101: every setting within two taps). A topic with no rows is absent. */
+    val pages: Map<SettingsAction, List<SettingsGroupUiModel>> = emptyMap(),
     /** The rows behind Help and feedback: every help destination stays reachable, one tap further. */
     val help: List<SettingsRowUiModel> = emptyList(),
     /** The open goal the Goal jar row opens, or null to start one. */
     val goalId: String? = null,
     /** #142: the evening summary's time, for the time picker to open on. */
     val eveningMinutes: Int = DEFAULT_EVENING_MINUTES,
+    /** What no backup holds, once that is worth asking about; null while nothing is due. */
+    val backupDue: String? = null,
 ) {
-    /** Every row on all three in screen order, for a reader that does not care which card holds it. */
-    val rows: List<SettingsRowUiModel> get() = (groups + advanced).flatMap { it.rows } + help
+    /** Every row in screen order, for a reader that does not care which page holds it. */
+    val rows: List<SettingsRowUiModel> get() = (groups + pages.values.flatten()).flatMap { it.rows } + help
+
+    /** The topic whose page holds [row], or null for a row on Settings itself. */
+    fun topicOf(row: SettingsAction?): SettingsAction? =
+        pages.entries.firstOrNull { (_, groups) -> groups.any { group -> group.rows.any { it.id == row } } }?.key
+
+    /** #187: the shared-groups account under Language. Only the shell knows the account; null where the build has none. */
+    fun withAccount(account: SettingsRowUiModel?): SettingsUiState = if (account == null) {
+        this
+    } else {
+        copy(groups = groups.map { group -> if (group.rows.any { it.id == SettingsAction.Language }) group.copy(rows = group.rows + account) else group })
+    }
 }
 
 /**
@@ -131,6 +140,8 @@ class SettingsViewModel(
     private val enableAppLock: EnableAppLockUseCase,
     private val disableAppLock: DisableAppLockUseCase,
     private val switchNoteToneUseCase: SwitchNoteToneUseCase,
+    /** The day the backup card counts from. */
+    private val homeToday: GetHomeTodayUseCase,
     /** The watched folders, named on the Photo folders row (#124, #168). None where nothing is bound. */
     observeFolders: ObserveWatchedFoldersUseCase = ObserveWatchedFoldersUseCase(),
     /** The reader's categories and sub-categories, counted on the Categories row (#168). */
@@ -240,34 +251,67 @@ class SettingsViewModel(
 
     private fun state(inputs: Inputs, goal: Goal?, rowDays: List<LocalDate>, text: SettingsCopy = AppText.copy.settings): SettingsUiState {
         val (since, choices, watched, counts, model) = inputs
-        val advanced = listOf(
-            SettingsGroupUiModel(SettingsGroup.Slips, slipRows(since, choices, watched, text), text.groupSlips),
-            SettingsGroupUiModel(SettingsGroup.Ledger, ledgerRows(since, choices, counts, model, text), text.groupLedger),
-            SettingsGroupUiModel(SettingsGroup.Look, lookRows(choices, text), text.groupLook),
-        ).filter { it.rows.isNotEmpty() }
-        val advancedRow = SettingsRowUiModel(
-            id = SettingsAction.Advanced,
-            name = text.advanced,
-            value = text.advancedValue,
-            icon = "tune",
-            // A stale import's fix sits behind this row, so the row says so too.
-            needsAttention = advanced.any { group -> group.rows.any { it.needsAttention } },
-        )
-        val main = listOf(
-            SettingsGroupUiModel(SettingsGroup.Saving, savingRows(choices, goal, text), text.groupSaving),
-            SettingsGroupUiModel(SettingsGroup.You, youRows(text), text.groupYou),
-            SettingsGroupUiModel(SettingsGroup.Safe, safeRows(choices, rowDays, text) + advancedRow, text.groupSafe),
-            // The account row joins this card in the shell, which is the layer that knows the account.
-            SettingsGroupUiModel(
-                SettingsGroup.Account,
-                listOf(SettingsRowUiModel(id = SettingsAction.Help, name = text.helpRow, value = text.helpValue, icon = "help")),
-                text.groupAccount,
+        val lastExport = choices.lastExportOn?.let(LocalDate::parse)
+        val pages = mapOf(
+            SettingsAction.Slips to listOf(
+                SettingsGroupUiModel(readingRows(since, choices, watched, text)),
+                SettingsGroupUiModel(keptSlipRows(since, choices, text)),
             ),
-        ).filter { it.rows.isNotEmpty() }
-        return SettingsUiState(groups = main, advanced = advanced, help = helpRows(text), goalId = goal?.id, eveningMinutes = choices.eveningSummaryMinutes)
+            SettingsAction.Notifications to listOf(SettingsGroupUiModel(noticeRows(choices, text))),
+            SettingsAction.Money to listOf(SettingsGroupUiModel(moneyRows(counts, text))),
+            SettingsAction.Goals to listOf(SettingsGroupUiModel(goalRows(choices, goal, text))),
+            SettingsAction.Safety to listOf(
+                SettingsGroupUiModel(backupRows(lastExport, rowDays, text)),
+                SettingsGroupUiModel(privacyRows(choices, text)),
+            ),
+            SettingsAction.Advanced to listOf(
+                SettingsGroupUiModel(todayRows(choices, text), text.groupOnToday),
+                SettingsGroupUiModel(phoneRows(choices, model, text), text.groupThisPhone),
+            ),
+        ).mapValues { (_, groups) -> groups.filter { it.rows.isNotEmpty() } }.filterValues { it.isNotEmpty() }
+        fun topic(id: SettingsAction, name: String, icon: String, line: (List<SettingsRowUiModel>) -> String): SettingsRowUiModel? =
+            pages[id]?.flatMap { it.rows }?.let { rows ->
+                // A stale import's fix sits behind this row, so the row says so too.
+                SettingsRowUiModel(id = id, name = name, value = line(rows), icon = icon, needsAttention = rows.any { it.needsAttention })
+            }
+        val topics = listOfNotNull(
+            topic(SettingsAction.Slips, text.topicSlips, "receipt_long") { rows -> slipsLine(rows, text) },
+            topic(SettingsAction.Notifications, text.topicNotifications, "notifications") { rows ->
+                text.notificationsLine(rows.switch(SettingsAction.SlipNotices) == true, rows.valueOf(SettingsAction.EveningTime))
+            },
+            topic(SettingsAction.Money, text.topicMoney, "payments") { rows ->
+                text.moneyLine(Home.choice.value.money.code.takeIf { rows.valueOf(SettingsAction.HomeCurrency) != null }, counts.categories)
+            },
+            topic(SettingsAction.Goals, text.topicGoals, "cash") { rows ->
+                text.goalsLine(goal?.name ?: text.goalJarNone, choices.play.on.takeIf { rows.valueOf(SettingsAction.Play) != null })
+            },
+            topic(SettingsAction.Safety, text.topicSafety, "verified_user") { rows ->
+                text.safetyLine(lastExport?.dayLabel(), rows.switch(SettingsAction.AppLock))
+            },
+        )
+        val rest = listOfNotNull(
+            topic(SettingsAction.Advanced, text.advanced, "tune") { text.advancedValue },
+            SettingsRowUiModel(id = SettingsAction.Help, name = text.helpRow, value = text.helpValue, icon = "help"),
+        )
+        return SettingsUiState(
+            groups = listOf(SettingsGroupUiModel(topics), SettingsGroupUiModel(youRows()), SettingsGroupUiModel(rest)),
+            pages = pages,
+            help = helpRows(text),
+            goalId = goal?.id,
+            eveningMinutes = choices.eveningSummaryMinutes,
+            backupDue = backupValue(lastExport, rowDays, text).takeIf { isBackupDue(lastExport, rowDays, homeToday()) },
+        )
     }
 
-    private fun savingRows(choices: AppChoices, goal: Goal?, text: SettingsCopy) = listOfNotNull(
+    private fun List<SettingsRowUiModel>.valueOf(id: SettingsAction): String? = firstOrNull { it.id == id }?.value
+
+    private fun List<SettingsRowUiModel>.switch(id: SettingsAction): Boolean? = firstOrNull { it.id == id }?.switchedOn
+
+    /** Where slips come from, and whether the import runs. A build that hides the folders says what its first row says. */
+    private fun slipsLine(rows: List<SettingsRowUiModel>, text: SettingsCopy): String =
+        rows.valueOf(SettingsAction.SlipSource)?.let { folders -> text.slipsLine(folders, rows.switch(SettingsAction.BackgroundImport)) } ?: rows.first().value
+
+    private fun goalRows(choices: AppChoices, goal: Goal?, text: SettingsCopy) = listOfNotNull(
         SettingsRowUiModel(
             id = SettingsAction.GoalJar,
             name = AppText.copy.play.extras.jarTitle,
@@ -285,7 +329,7 @@ class SettingsViewModel(
         },
     )
 
-    private fun youRows(text: SettingsCopy) = listOf(
+    private fun youRows() = listOf(
         SettingsRowUiModel(
             id = SettingsAction.Language,
             name = AppText.copy.language.title,
@@ -294,14 +338,23 @@ class SettingsViewModel(
         ),
     )
 
-    private fun safeRows(choices: AppChoices, rowDays: List<LocalDate>, text: SettingsCopy) = listOfNotNull(
+    private fun backupRows(lastExport: LocalDate?, rowDays: List<LocalDate>, text: SettingsCopy) = listOf(
         // "Backup file", not "CSV or backup file": export is JSON only in v1 (#147, S7).
         SettingsRowUiModel(
             id = SettingsAction.ExportLedger,
             name = text.backupRow,
-            value = backupValue(choices.lastExportOn?.let(LocalDate::parse), rowDays, text),
+            value = backupValue(lastExport, rowDays, text),
             icon = "download",
         ),
+        SettingsRowUiModel(
+            id = SettingsAction.ImportLedger,
+            name = text.restoreBackup,
+            value = text.importValue,
+            icon = "upload",
+        ),
+    )
+
+    private fun privacyRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
         // #25: turning it on asks for the fingerprint, face or PIN first, so a failed check cannot lock anyone out.
         SettingsRowUiModel(
             id = SettingsAction.AppLock,
@@ -320,7 +373,7 @@ class SettingsViewModel(
         ).takeIf { showUsage },
     )
 
-    private fun slipRows(since: Long?, choices: AppChoices, watched: List<WatchedFolder>, text: SettingsCopy) = listOfNotNull(
+    private fun readingRows(since: Long?, choices: AppChoices, watched: List<WatchedFolder>, text: SettingsCopy) = listOfNotNull(
         SettingsRowUiModel(
             id = SettingsAction.SlipSource,
             name = text.photoFolders,
@@ -338,22 +391,32 @@ class SettingsViewModel(
             // C-4: only a platform with a schedule draws a switch; iOS keeps its explanation.
             switchedOn = choices.backgroundImport.takeIf { cadence.importIsAdjustable },
         ).takeIf { offers(since, SettingsAction.BackgroundImport) },
+    )
+
+    private fun keptSlipRows(since: Long?, choices: AppChoices, text: SettingsCopy) = listOfNotNull(
         SettingsRowUiModel(
             id = SettingsAction.KeepFailedSlips,
             name = text.keepUnreadSlips,
             value = text.thenDeleted(retentionPhrase(choices.retention)),
-            icon = "auto_delete",
+            icon = "photo_library",
         ).takeIf { showV2 },
         // #26: whose name marks a slip as money in. Learned from your own slips, correctable here.
         SettingsRowUiModel(
             id = SettingsAction.SlipOwner,
             name = incomeSlipCopy().ownerRow,
             value = choices.slipOwner.name ?: incomeSlipCopy().ownerUnknown,
-            icon = "call_received",
+            icon = "edit",
         ),
+        // Activity's way in, now Home has no bell (#144, N2).
+        SettingsRowUiModel(
+            id = SettingsAction.Activity,
+            name = text.importLog,
+            value = since?.let { text.lastImport(elapsedPhrase(it)) } ?: text.noImportYet,
+            icon = "list_alt",
+        ).takeIf { showV2 },
     )
 
-    private fun ledgerRows(since: Long?, choices: AppChoices, counts: CategoryCounts, model: ModelState, text: SettingsCopy) = listOfNotNull(
+    private fun moneyRows(counts: CategoryCounts, text: SettingsCopy) = listOfNotNull(
         SettingsRowUiModel(
             id = SettingsAction.Categories,
             name = AppText.copy.categories.title,
@@ -373,25 +436,9 @@ class SettingsViewModel(
             value = Home.choice.value.let { currencyCopy().homeRowValue(it.money.code, it.zoneId) },
             icon = "payments",
         ).takeIf { showHomeCurrency },
-        SettingsRowUiModel(
-            id = SettingsAction.Timezone,
-            name = text.timezone,
-            value = text.timezoneValue(Home.choice.value.zoneId),
-            icon = "schedule",
-        ),
-        // Activity's way in, now Home has no bell (#144, N2).
-        SettingsRowUiModel(
-            id = SettingsAction.Activity,
-            name = text.importLog,
-            value = since?.let { text.lastImport(elapsedPhrase(it)) } ?: text.noImportYet,
-            icon = "notifications",
-        ).takeIf { showV2 },
-        SettingsRowUiModel(
-            id = SettingsAction.ImportLedger,
-            name = text.restoreBackup,
-            value = text.importValue,
-            icon = "upload",
-        ),
+    )
+
+    private fun todayRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
         // #20: Monday's look back at last week on Today.
         SettingsRowUiModel(
             id = SettingsAction.WeeklyCheckIn,
@@ -400,6 +447,47 @@ class SettingsViewModel(
             icon = "calendar_month",
             switchedOn = choices.weeklyCheckIn,
         ),
+        // The morning recap and evening receipt, off with one switch (#121).
+        SettingsRowUiModel(
+            id = SettingsAction.MoodByTimeOfDay,
+            name = text.moodByTimeOfDay,
+            value = text.moodValue,
+            icon = "wb_twilight",
+            switchedOn = choices.moodByTimeOfDay,
+        ),
+        SettingsRowUiModel(
+            id = SettingsAction.NoteTone,
+            name = noteCopy().toneTitle,
+            value = if (choices.noteTone == NoteTone.Playful) noteCopy().tonePlayful else noteCopy().tonePlain,
+            icon = "translate",
+        ).takeIf { showNoteTone },
+    )
+
+    private fun phoneRows(choices: AppChoices, model: ModelState, text: SettingsCopy) = listOfNotNull(
+        // #207: absent until a build can offer the model, so the screen is unchanged without one.
+        SettingsRowUiModel(
+            id = SettingsAction.Assistant,
+            name = text.assistant,
+            value = model.statusLine(),
+            icon = "smartphone",
+        ).takeIf { showAssistant || model != ModelState.NotOffered },
+        // Off draws the pill solid. iOS Reduce Transparency does the same without asking (#123).
+        SettingsRowUiModel(
+            id = SettingsAction.Transparency,
+            name = text.transparency,
+            value = text.transparencyValue,
+            icon = "tune",
+            switchedOn = choices.transparency,
+        ),
+        SettingsRowUiModel(
+            id = SettingsAction.Timezone,
+            name = text.timezone,
+            value = text.timezoneValue(Home.choice.value.zoneId),
+            icon = "public",
+        ),
+    )
+
+    private fun noticeRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
         // #141: only a phone that imports in the background has a filed slip to tell about.
         SettingsRowUiModel(
             id = SettingsAction.SlipNotices,
@@ -413,7 +501,7 @@ class SettingsViewModel(
             id = SettingsAction.EveningSummary,
             name = text.eveningSummary,
             value = text.eveningSummaryValue,
-            icon = "insights",
+            icon = "calendar_month",
             switchedOn = choices.eveningSummary,
         ).takeIf { saveEveningSummary != null },
         SettingsRowUiModel(
@@ -422,38 +510,6 @@ class SettingsViewModel(
             value = choices.eveningSummaryMinutes.clockTime(),
             icon = "schedule",
         ).takeIf { saveEveningSummary != null && choices.eveningSummary },
-        SettingsRowUiModel(
-            id = SettingsAction.NoteTone,
-            name = noteCopy().toneTitle,
-            value = if (choices.noteTone == NoteTone.Playful) noteCopy().tonePlayful else noteCopy().tonePlain,
-            icon = "tune",
-        ).takeIf { showNoteTone },
-        // #207: absent until a build can offer the model, so the screen is unchanged without one.
-        SettingsRowUiModel(
-            id = SettingsAction.Assistant,
-            name = text.assistant,
-            value = model.statusLine(),
-            icon = "smartphone",
-        ).takeIf { showAssistant || model != ModelState.NotOffered },
-    )
-
-    private fun lookRows(choices: AppChoices, text: SettingsCopy) = listOf(
-        // Off draws the pill solid. iOS Reduce Transparency does the same without asking (#123).
-        SettingsRowUiModel(
-            id = SettingsAction.Transparency,
-            name = text.transparency,
-            value = text.transparencyValue,
-            icon = "tune",
-            switchedOn = choices.transparency,
-        ),
-        // The morning recap and evening receipt, off with one switch (#121).
-        SettingsRowUiModel(
-            id = SettingsAction.MoodByTimeOfDay,
-            name = text.moodByTimeOfDay,
-            value = text.moodValue,
-            icon = "wb_twilight",
-            switchedOn = choices.moodByTimeOfDay,
-        ),
     )
 
     private fun helpRows(text: SettingsCopy) = listOf(
@@ -512,7 +568,7 @@ class SettingsViewModel(
  * export, then the rows dated after the last one. Under the floor it keeps its plain value.
  */
 internal fun backupValue(lastExport: LocalDate?, rowDays: List<LocalDate>, text: SettingsCopy): String {
-    val unsaved = if (lastExport == null) rowDays.size else rowDays.count { it > lastExport }
+    val unsaved = unsaved(lastExport, rowDays)
     return when {
         unsaved < UNSAVED_FLOOR -> lastExport?.let { text.lastCopy(it.dayLabel()) } ?: text.exportValue
         lastExport == null -> text.onlyOnThisPhone(unsaved)
@@ -520,7 +576,15 @@ internal fun backupValue(lastExport: LocalDate?, rowDays: List<LocalDate>, text:
     }
 }
 
+/** The card asks after the first ten entries, then at most once a month, so it is never always there. */
+internal fun isBackupDue(lastExport: LocalDate?, rowDays: List<LocalDate>, today: LocalDate): Boolean =
+    unsaved(lastExport, rowDays) >= UNSAVED_FLOOR && (lastExport == null || lastExport.daysUntil(today) > BACKUP_REST_DAYS)
+
+private fun unsaved(lastExport: LocalDate?, rowDays: List<LocalDate>): Int =
+    if (lastExport == null) rowDays.size else rowDays.count { it > lastExport }
+
 private const val UNSAVED_FLOOR = 10
+private const val BACKUP_REST_DAYS = 30
 
 /** 1200 → "20:00". */
 internal fun Int.clockTime(): String = "${(this / 60).toString().padStart(2, '0')}:${(this % 60).toString().padStart(2, '0')}"

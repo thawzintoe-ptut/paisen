@@ -25,7 +25,7 @@ import com.ptut.expense.ui.sky.SkyGroupedCard
 import com.ptut.expense.ui.sky.SkyIntro
 import com.ptut.expense.ui.sky.SkyListScreen
 
-/** English or Burmese, each named in its own language, laid out like Keep unread slips. */
+/** English or Burmese, each named in its own language, laid out like Unread slip pictures. */
 @Composable
 fun LanguageView(
     uiState: LanguageUiState,

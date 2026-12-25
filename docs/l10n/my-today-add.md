@@ -104,7 +104,7 @@ Burmese for Today, the Add sheet and the day receipt that the Sky MY design does
 | Planned / Left out of weekly notes | စီစဉ်ထားတာ / အပတ်စဉ် မှတ်ချက်ထဲ မထည့်ဘူး | `planned`, `plannedHint` |
 | That's not right / What's off? | ဒါ မမှန်ဘူး / ဘာမှားနေလဲ | `notRight`, `whatsOff` |
 | Some of it was planned / A category is wrong / Just hide this week | တချို့က စီစဉ်ထားပြီးသား / အမျိုးအစား မှားနေတယ် / ဒီအပတ် ဖျောက်ထားမယ် | sheet choices |
-| Note tone / Plain / Playful | မှတ်ချက် လေသံ / ရိုးရိုး / ပေါ့ပေါ့ပါးပါး | `toneTitle`, `tonePlain`, `tonePlayful` |
+| Weekly note tone / Plain / Playful | အပတ်စဉ် မှတ်ချက် လေသံ / ရိုးရိုး / ပေါ့ပေါ့ပါးပါး | `toneTitle`, `tonePlain`, `tonePlayful` |
 
 ## Design v2 (#68, #69), not reviewed yet
 

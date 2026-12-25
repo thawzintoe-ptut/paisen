@@ -12,6 +12,16 @@ fun PtutRoute.Settings.focusedRow(): SettingsAction? = focusRow.toSettingsAction
 /** The row Advanced was opened for, carried on from Settings (#101). */
 fun PtutRoute.SettingsAdvanced.focusedRow(): SettingsAction? = focusRow.toSettingsAction()
 
+/** The row a topic was opened for, carried on the same way. */
+fun PtutRoute.SettingsTopic.focusedRow(): SettingsAction? = focusRow.toSettingsAction()
+
+/** Which topic to draw, or null when this build no longer has it: a route outlives an update. */
+fun PtutRoute.SettingsTopic.openTopic(): SettingsAction? = topic.toSettingsAction()
+
+/** A topic's page, opened for [focus] when a fix sent the reader here (#101). */
+fun SettingsAction.topicRoute(focus: SettingsAction?): PtutRoute =
+    if (this == SettingsAction.Advanced) PtutRoute.SettingsAdvanced(focus?.name) else PtutRoute.SettingsTopic(name, focus?.name)
+
 private fun String?.toSettingsAction(): SettingsAction? = this?.let { name -> SettingsAction.entries.firstOrNull { it.name == name } }
 
 /**
@@ -24,7 +34,7 @@ fun SettingsAction.destination(): PtutRoute? = when (this) {
     // The graph adds the open goal's id, which the row's state holds.
     SettingsAction.GoalJar -> PtutRoute.GoalJar()
 
-    SettingsAction.Advanced -> PtutRoute.SettingsAdvanced()
+    SettingsAction.Slips, SettingsAction.Notifications, SettingsAction.Money, SettingsAction.Goals, SettingsAction.Safety, SettingsAction.Advanced -> topicRoute(focus = null)
 
     SettingsAction.SlipSource -> PtutRoute.PhotoFolders
 

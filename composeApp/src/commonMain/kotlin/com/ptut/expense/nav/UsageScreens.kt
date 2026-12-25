@@ -16,6 +16,7 @@ internal val usageScreens: List<Pair<KClass<out PtutRoute>, UsageScreen>> = list
     PtutRoute.LedgerSlice::class to UsageScreen.History,
     PtutRoute.DayReceipt::class to UsageScreen.History,
     PtutRoute.Settings::class to UsageScreen.Settings,
+    PtutRoute.SettingsTopic::class to UsageScreen.Settings,
     PtutRoute.SettingsAdvanced::class to UsageScreen.Advanced,
     PtutRoute.Review::class to UsageScreen.ToCheck,
     PtutRoute.ConfirmSlip::class to UsageScreen.CheckSlip,

@@ -22,4 +22,12 @@ class UsageScreensTest {
         assertEquals(UsageScreen.CheckSlip, named[PtutRoute.ConfirmSlip::class])
         assertEquals(UsageScreen.Edit, named[PtutRoute.EditTransaction::class])
     }
+
+    @Test
+    fun `a settings topic counts as settings and advanced keeps its own count`() {
+        val named = usageScreens.toMap()
+
+        assertEquals(UsageScreen.Settings, named[PtutRoute.SettingsTopic::class])
+        assertEquals(UsageScreen.Advanced, named[PtutRoute.SettingsAdvanced::class])
+    }
 }

@@ -2,7 +2,14 @@ package com.ptut.expense.settings
 
 import app.cash.turbine.test
 import com.ptut.expense.ViewModelTest
+import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.SubCategory
+import com.ptut.expense.domain.categories.CategoryRepository
+import com.ptut.expense.domain.categories.ObserveCategoryCountsUseCase
+import com.ptut.expense.domain.folders.FakeFolders
+import com.ptut.expense.domain.folders.ObserveWatchedFoldersUseCase
+import com.ptut.expense.domain.folders.WatchedFolder
 import com.ptut.expense.domain.ledger.FakeLedger
 import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.play.Goal
@@ -20,6 +27,7 @@ import com.ptut.expense.domain.settings.SetTransparencyUseCase
 import com.ptut.expense.domain.settings.SetWeeklyCheckInUseCase
 import com.ptut.expense.domain.settings.SwitchNoteToneUseCase
 import com.ptut.expense.domain.settings.appSettings
+import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageFlag
 import com.ptut.expense.domain.usage.UsageKey
@@ -27,6 +35,7 @@ import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.domain.usage.UsageSetting
 import com.ptut.expense.domain.usage.UsageValue
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -36,7 +45,9 @@ import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 
 private const val DAY = 24L * 60 * 60 * 1000
 private const val TWO_DAYS = 2 * DAY
@@ -45,58 +56,118 @@ private const val FOUR_DAYS = 4 * DAY
 class SettingsViewModelTest : ViewModelTest() {
 
     @Test
-    fun `the rows read in screen order with Settings before Advanced`() = runTest {
-        val rows = viewModel().uiState.value.rows
-
-        assertEquals(
-            listOf(
-                "Language",
-                "Backup",
-                "Advanced",
-                "Help and feedback",
-                "Photo folders",
-                "Background import",
-                "Keep unread slips",
-                "Your name on slips",
-                "Categories",
-                "Timezone",
-                "Import log",
-                "Restore from a backup",
-                "Weekly check-in",
-                "Slip notifications",
-                "Evening summary",
-                "Summary time",
-                "Transparency",
-                "Mood by time of day",
-                "Send feedback",
-                "Licences",
-            ),
-            rows.map { it.name },
-        )
-    }
-
-    @Test
-    fun `settings keeps the everyday cards and puts the rest one tap behind Advanced`() = runTest {
+    fun `settings is a short list of topics then you then advanced and help`() = runTest {
         val state = viewModel(showPlay = true).uiState.value
 
         assertEquals(
             listOf(
-                SettingsGroup.Saving to listOf("Goal jar", "Play"),
-                SettingsGroup.You to listOf("Language"),
-                SettingsGroup.Safe to listOf("Backup", "Advanced"),
-                SettingsGroup.Account to listOf("Help and feedback"),
+                listOf("Slips", "Notifications", "Money", "Goals and play", "Safety and privacy"),
+                listOf("Language"),
+                listOf("Advanced", "Help and feedback"),
             ),
-            state.groups.map { group -> group.group to group.rows.map { it.name } },
+            state.groups.map { group -> group.rows.map { it.name } },
         )
+    }
+
+    @Test
+    fun `each topic opens the rows that belong to it`() = runTest {
+        val state = loaded(viewModel(showPlay = true, canLock = true, showHomeCurrency = true, showNoteTone = true, showAssistant = true, showUsage = true, shopRules = 4))
+
         assertEquals(
-            listOf(
-                SettingsGroup.Slips to listOf("Photo folders", "Background import", "Keep unread slips", "Your name on slips"),
-                SettingsGroup.Ledger to listOf("Categories", "Timezone", "Import log", "Restore from a backup", "Weekly check-in", "Slip notifications", "Evening summary", "Summary time"),
-                SettingsGroup.Look to listOf("Transparency", "Mood by time of day"),
+            mapOf(
+                SettingsAction.Slips to listOf(listOf("Photo folders", "Background import"), listOf("Unread slip pictures", "Your name on slips", "Import log")),
+                SettingsAction.Notifications to listOf(listOf("Slip notifications", "Evening summary", "Summary time")),
+                SettingsAction.Money to listOf(listOf("Categories", "Shop rules", "Home currency")),
+                SettingsAction.Goals to listOf(listOf("Goal jar", "Play")),
+                SettingsAction.Safety to listOf(listOf("Backup", "Restore from a backup"), listOf("App lock", "Share usage counts")),
+                SettingsAction.Advanced to listOf(listOf("Weekly check-in", "Morning and evening cards", "Weekly note tone"), listOf("On-device assistant", "Frosted tab bar", "Timezone")),
             ),
-            state.advanced.map { group -> group.group to group.rows.map { it.name } },
+            state.pages.mapValues { (_, groups) -> groups.map { group -> group.rows.map { it.name } } },
         )
+        assertEquals(listOf("On Today", "This phone"), state.pages.getValue(SettingsAction.Advanced).map { it.title })
         assertEquals(listOf(SettingsAction.Feedback, SettingsAction.Licences), state.help.map { it.id })
+    }
+
+    /** #101: no setting may be lost, or sit further than a topic and then its row. */
+    @Test
+    fun `every setting is on exactly one page`() = runTest {
+        val vm = viewModel(showPlay = true, canLock = true, showHomeCurrency = true, showNoteTone = true, showAssistant = true, showUsage = true, showStoreRows = true, shopRules = 4)
+        val state = loaded(vm).withAccount(account)
+
+        assertEquals(SettingsAction.entries.sorted(), state.rows.map { it.id }.sorted())
+    }
+
+    @Test
+    fun `the account sits under language`() = runTest {
+        val you = viewModel().uiState.value.withAccount(account).groups.single { group -> group.rows.any { it.id == SettingsAction.Language } }
+
+        assertEquals(listOf(SettingsAction.Language, SettingsAction.SharedAccount), you.rows.map { it.id })
+    }
+
+    @Test
+    fun `a build with no account draws no account row`() = runTest {
+        val state = viewModel().uiState.value
+
+        assertEquals(state, state.withAccount(null))
+    }
+
+    @Test
+    fun `each topic says how it is set now`() = runTest {
+        val goal = Goal(id = "g1", name = "A trip", target = Satang(500_000L), currency = "THB", start = LocalDate(2026, 11, 1), createdAtEpochMillis = 0L)
+        val rows = loaded(viewModel(showPlay = true, canLock = true, showHomeCurrency = true, goals = flowOf(listOf(goal)), folders = listOf("K PLUS", "Screenshots"))).rows
+
+        assertEquals("K PLUS, Screenshots · import is on", rows.row(SettingsAction.Slips).value)
+        assertEquals("Slips, evening summary at 20:00", rows.row(SettingsAction.Notifications).value)
+        assertEquals("THB · 0 categories", rows.row(SettingsAction.Money).value)
+        assertEquals("A trip · Play is on", rows.row(SettingsAction.Goals).value)
+        assertEquals("Never backed up · app lock is off", rows.row(SettingsAction.Safety).value)
+    }
+
+    @Test
+    fun `a topic says what the reader switched off`() = runTest {
+        val choices = AppChoices(backgroundImport = false, slipNotices = false, eveningSummary = false, play = PlayChoices(on = false), appLock = true, lastExportOn = "2026-11-01")
+        val rows = loaded(viewModel(settings = appSettings(choices), showPlay = true, canLock = true, folders = listOf("K PLUS"))).rows
+
+        assertEquals("K PLUS · import is off", rows.row(SettingsAction.Slips).value)
+        assertEquals("All off", rows.row(SettingsAction.Notifications).value)
+        assertEquals("Set a saving goal · Play is off", rows.row(SettingsAction.Goals).value)
+        assertEquals("Last copy Sun 1 Nov · app lock is on", rows.row(SettingsAction.Safety).value)
+    }
+
+    /** A line may only name what the reader finds behind it. */
+    @Test
+    fun `a topic says nothing about a switch this phone or build does not have`() = runTest {
+        val rows = loaded(viewModel(cadence = foregroundOnly(), showPlay = false, showJar = true, folders = listOf("K PLUS"))).rows
+
+        assertEquals("K PLUS", rows.row(SettingsAction.Slips).value)
+        assertEquals("Evening summary at 20:00", rows.row(SettingsAction.Notifications).value)
+        assertEquals("0 categories", rows.row(SettingsAction.Money).value)
+        assertEquals("Set a saving goal", rows.row(SettingsAction.Goals).value)
+        assertEquals("Never backed up", rows.row(SettingsAction.Safety).value)
+    }
+
+    @Test
+    fun `a topic with no rows is not drawn`() = runTest {
+        val state = viewModel(showPlay = false, showJar = false).uiState.value
+
+        assertTrue(state.rows.none { it.id == SettingsAction.Goals })
+        assertTrue(SettingsAction.Goals !in state.pages)
+    }
+
+    @Test
+    fun `ten entries with no backup are due one and nine are not`() = runTest {
+        assertEquals("10 entries live only on this phone", loaded(viewModel(rowDays = entries(10))).backupDue)
+        assertEquals(null, loaded(viewModel(rowDays = entries(9))).backupDue)
+    }
+
+    @Test
+    fun `a backup is due again after thirty days`() = runTest {
+        fun due(lastExport: String) = loaded(viewModel(settings = appSettings(AppChoices(lastExportOn = lastExport)), rowDays = entries(24))).backupDue
+
+        assertEquals("24 entries since your last copy", due("2026-11-24"))
+        assertEquals(null, due("2026-11-25"))
+        // The phone's clock moved back since the copy was made.
+        assertEquals(null, due("2027-01-01"))
     }
 
     @Test
@@ -115,7 +186,7 @@ class SettingsViewModelTest : ViewModelTest() {
         val rows = viewModel().uiState.value.rows
 
         assertEquals("Send feedback, licences", rows.row(SettingsAction.Help).value)
-        assertEquals("Slip reading, folders, rules and more", rows.row(SettingsAction.Advanced).value)
+        assertEquals("Today's cards, timezone and more", rows.row(SettingsAction.Advanced).value)
     }
 
     @Test
@@ -131,20 +202,20 @@ class SettingsViewModelTest : ViewModelTest() {
     fun `the goal jar row stays while play is off`() = runTest {
         val settings = appSettings(AppChoices(play = PlayChoices(on = false)))
 
-        val saving = viewModel(settings = settings, showPlay = true).uiState.value.groups.single { it.group == SettingsGroup.Saving }.rows
+        val saving = viewModel(settings = settings, showPlay = true).uiState.value.pages.getValue(SettingsAction.Goals).single().rows
 
         assertEquals(listOf(SettingsAction.GoalJar, SettingsAction.Play), saving.map { it.id })
     }
 
     @Test
     fun `a build that holds play back keeps the goal jar row alone`() = runTest {
-        val saving = viewModel(showPlay = false, showJar = true).uiState.value.groups.single { it.group == SettingsGroup.Saving }.rows
+        val saving = viewModel(showPlay = false, showJar = true).uiState.value.pages.getValue(SettingsAction.Goals).single().rows
 
         assertEquals(listOf(SettingsAction.GoalJar), saving.map { it.id })
     }
 
     @Test
-    fun `without v2 Advanced drops import control but keeps categories`() = runTest {
+    fun `without v2 import control goes and categories stay`() = runTest {
         val hidden = setOf(SettingsAction.SlipSource, SettingsAction.BackgroundImport, SettingsAction.KeepFailedSlips, SettingsAction.Activity)
 
         val shown = rowsFor(sinceLastImport = TWO_DAYS, showV2 = false).map { it.id }
@@ -156,8 +227,8 @@ class SettingsViewModelTest : ViewModelTest() {
 
     @Test
     fun `without v2 the row that owns a stopped import's fix still shows`() = runTest {
-        assertEquals(listOf("Advanced", "Photo folders"), rowsFor(sinceLastImport = null, showV2 = false).filter { it.needsAttention }.map { it.name })
-        assertEquals(listOf("Advanced", "Background import"), rowsFor(sinceLastImport = FOUR_DAYS, showV2 = false).filter { it.needsAttention }.map { it.name })
+        assertEquals(listOf("Slips", "Photo folders"), rowsFor(sinceLastImport = null, showV2 = false).filter { it.needsAttention }.map { it.name })
+        assertEquals(listOf("Slips", "Background import"), rowsFor(sinceLastImport = FOUR_DAYS, showV2 = false).filter { it.needsAttention }.map { it.name })
     }
 
     @Test
@@ -196,7 +267,7 @@ class SettingsViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `every row on both screens names an icon the app can draw`() = runTest {
+    fun `every row on every page names an icon the app can draw`() = runTest {
         val goal = Goal(id = "g1", name = "Chiang Mai", target = Satang(500_000L), currency = "THB", start = LocalDate(2026, 11, 1), createdAtEpochMillis = 0L)
         val uiState = viewModel(showPlay = true, goals = flowOf(listOf(goal))).uiState
         backgroundScope.launch { uiState.collect { } }
@@ -259,12 +330,12 @@ class SettingsViewModelTest : ViewModelTest() {
 
     @Test
     fun `a ledger with no import yet marks the source rather than the schedule`() = runTest {
-        assertEquals(listOf("Advanced", "Photo folders"), marked(sinceLastImport = null))
+        assertEquals(listOf("Slips", "Photo folders"), marked(sinceLastImport = null))
     }
 
     @Test
     fun `an importer that ran and then stopped marks the schedule instead`() = runTest {
-        assertEquals(listOf("Advanced", "Background import"), marked(sinceLastImport = FOUR_DAYS))
+        assertEquals(listOf("Slips", "Background import"), marked(sinceLastImport = FOUR_DAYS))
     }
 
     @Test
@@ -374,6 +445,41 @@ class SettingsViewModelTest : ViewModelTest() {
         return uiState.value.rows
     }
 
+    private fun TestScope.loaded(vm: SettingsViewModel): SettingsUiState {
+        backgroundScope.launch { vm.uiState.collect { } }
+        runCurrent()
+        return vm.uiState.value
+    }
+
+    /** [count] purchases on the test's own day, 25 December 2026. */
+    private fun entries(count: Int): Flow<List<LocalDate>> = flowOf(List(count) { LocalDate(2026, 12, 25) })
+
+    private val account = SettingsRowUiModel(id = SettingsAction.SharedAccount, name = "Shared groups account", value = "Not signed in", icon = "group")
+
+    /** One category, with [rules] shops that file themselves under it. */
+    private class ShopRuleCount(private val rules: Int) : CategoryRepository {
+        override val categories = MutableStateFlow(Category.seed().take(1))
+        override val subCategories = MutableStateFlow(emptyList<SubCategory>())
+
+        override suspend fun save(category: Category, subCategories: List<SubCategory>, removedSubCategoryIds: List<String>) = Unit
+
+        override suspend fun saveSubCategory(subCategory: SubCategory) = Unit
+
+        override suspend fun reorder(ordered: List<Category>) = Unit
+
+        override suspend fun removeSubCategory(id: String) = Unit
+
+        override suspend fun transactionCount(categoryId: String): Int = 0
+
+        override suspend fun shopRuleCount(categoryId: String): Int = rules
+
+        override suspend fun delete(categoryId: String, moveTo: String) = Unit
+    }
+
+    private class FixedClock(private val at: Instant) : Clock {
+        override fun now(): Instant = at
+    }
+
     private fun scheduled() = SlipImportCadence(
         slipSource = "K PLUS folder · scanning every 15 min",
         importRhythm = "On",
@@ -399,6 +505,13 @@ class SettingsViewModelTest : ViewModelTest() {
         showStoreRows: Boolean = false,
         goals: Flow<List<Goal>> = flowOf(emptyList()),
         usage: UsageLog = UsageLog.None,
+        showHomeCurrency: Boolean = false,
+        showNoteTone: Boolean = false,
+        showAssistant: Boolean = false,
+        showUsage: Boolean = false,
+        shopRules: Int = 0,
+        folders: List<String> = emptyList(),
+        rowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
     ) = SettingsViewModel(
         observeLastImport = ObserveLastImportUseCase(FakeLedger(sinceLastImport = sinceLastImport)),
         observeChoices = ObserveAppChoicesUseCase(settings),
@@ -420,6 +533,14 @@ class SettingsViewModelTest : ViewModelTest() {
         showStoreRows = showStoreRows,
         observeGoals = goals,
         usage = usage,
+        showHomeCurrency = showHomeCurrency,
+        showNoteTone = showNoteTone,
+        showAssistant = showAssistant,
+        showUsage = showUsage,
+        observeRowDays = rowDays,
+        homeToday = GetHomeTodayUseCase(FixedClock(Instant.parse("2026-12-25T05:00:00Z"))),
+        observeFolders = ObserveWatchedFoldersUseCase(FakeFolders(folders.map { WatchedFolder(id = it, name = it, path = it, slipsRead = 0, checked = false) })),
+        observeCategoryCounts = ObserveCategoryCountsUseCase(ShopRuleCount(shopRules).takeIf { shopRules > 0 }),
     )
 
     private fun List<SettingsRowUiModel>.row(id: SettingsAction) = single { it.id == id }

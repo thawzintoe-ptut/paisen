@@ -25,7 +25,7 @@ data class NoteCopy(
     val wrongCategory: String = "A category is wrong",
     val hideWeek: String = "Just hide this week",
     val sheetHint: String = "The first two open last week's spending in History.",
-    val toneTitle: String = "Note tone",
+    val toneTitle: String = "Weekly note tone",
     val tonePlain: String = "Plain",
     val tonePlayful: String = "Playful",
 )
@@ -52,7 +52,7 @@ private val BurmesePlain = NoteCopy(
     wrongCategory = "အမျိုးအစား မှားနေတယ်",
     hideWeek = "ဒီအပတ် ဖျောက်ထားမယ်",
     sheetHint = "ပထမ နှစ်ခုက ပြီးခဲ့တဲ့ အပတ်ရဲ့ သုံးငွေကို မှတ်တမ်းထဲမှာ ဖွင့်ပြမယ်။",
-    toneTitle = "မှတ်ချက် လေသံ",
+    toneTitle = "အပတ်စဉ် မှတ်ချက် လေသံ",
     tonePlain = "ရိုးရိုး",
     tonePlayful = "ပေါ့ပေါ့ပါးပါး",
 )
@@ -79,7 +79,7 @@ private val ThaiPlain = NoteCopy(
     wrongCategory = "หมวดหมู่ไม่ถูก",
     hideWeek = "ซ่อนสัปดาห์นี้",
     sheetHint = "สองข้อแรกจะเปิดรายจ่ายสัปดาห์ที่แล้วในประวัติ",
-    toneTitle = "น้ำเสียงของบันทึก",
+    toneTitle = "น้ำเสียงของบันทึกรายสัปดาห์",
     tonePlain = "เรียบ ๆ",
     tonePlayful = "สนุก ๆ",
 )

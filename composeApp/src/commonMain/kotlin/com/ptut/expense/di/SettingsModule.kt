@@ -57,6 +57,7 @@ val settingsModule: Module = module {
             enableAppLock = get(),
             disableAppLock = get(),
             switchNoteToneUseCase = get(),
+            homeToday = get(),
             observeFolders = get(),
             observeCategoryCounts = get(),
             observeAssistant = get(),

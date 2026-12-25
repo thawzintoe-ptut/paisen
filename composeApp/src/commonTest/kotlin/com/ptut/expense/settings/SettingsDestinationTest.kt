@@ -15,9 +15,15 @@ class SettingsDestinationTest {
     fun `every row names a destination except the switches and feedback`() {
         assertEquals(
             listOf(
+                // The topics, each on the one page that draws its rows.
+                PtutRoute.SettingsTopic("Slips"),
+                PtutRoute.SettingsTopic("Notifications"),
+                PtutRoute.SettingsTopic("Money"),
+                PtutRoute.SettingsTopic("Goals"),
+                PtutRoute.SettingsTopic("Safety"),
+                PtutRoute.SettingsAdvanced(),
                 // #101: the graph adds the open goal's id.
                 PtutRoute.GoalJar(),
-                PtutRoute.SettingsAdvanced(),
                 PtutRoute.PhotoFolders,
                 PtutRoute.BackgroundImport,
                 PtutRoute.KeepFailedSlips,

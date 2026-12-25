@@ -210,6 +210,16 @@ class TouchTargetFloorTest {
         assertEveryTargetClearsTheFloor(on = "Settings")
     }
 
+    @Test
+    fun everyTargetOnASettingsTopicClearsTheFloor() = runComposeUiTest {
+        setContent { TestApp() }
+
+        onNode(pillSlot("Settings")).performClick()
+        onNodeWithText("Notifications").performClick()
+
+        assertEveryTargetClearsTheFloor(on = "Settings, Notifications", expectAtLeast = 3)
+    }
+
     /** #179: the toast is the only home of FR-21's Undo, and no screen above draws one. */
     @Test
     fun theToastsUndoClearsTheFloor() = runComposeUiTest {

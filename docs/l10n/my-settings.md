@@ -183,13 +183,43 @@ Next steps on errors, Thai shop names, new rows in groups and Undo. Dates now us
 
 | English | Burmese | Where |
 |---|---|---|
-| Look | အသွင်အပြင် | `SettingsCopy` groupLook |
-| Account and help | အကောင့်နဲ့ အကူအညီ | `SettingsCopy` groupAccount |
-| Slip reading, folders, rules and more | စလစ် ဖတ်တာ၊ ဖိုဒါ၊ စည်းမျဉ်းနဲ့ အခြား | `SettingsCopy` advancedValue (was "Reading slips, ledger and help") |
-| Most people never need these. They tune how slips are read and kept. | လူအများစု ဒါတွေ မလိုပါဘူး။ စလစ်ကို ဘယ်လိုဖတ်ပြီး ဘယ်လိုသိမ်းမလဲ ချိန်တာပါ။ | `SettingsCopy` advancedIntro |
 | Backup | Backup | `SettingsCopy` backupRow |
 | Import log | ထည့်သွင်း မှတ်တမ်း | `SettingsCopy` importLog |
 | Restore from a backup | Backup ကနေ ပြန်ယူမယ် | `SettingsCopy` restoreBackup |
 | Help and feedback | အကူအညီနဲ့ အကြံပြုချက် | `SettingsCopy` helpRow |
 | Send feedback, licences | အကြံပြုချက် ပို့မယ်၊ လိုင်စင်များ | `SettingsCopy` helpValue |
 | Your spending stays on this phone. Only shared groups sync, with the people in them. | သင့်အသုံးစရိတ်တွေ ဒီဖုန်းထဲမှာပဲ ရှိတယ်။ Shared group တွေကိုပဲ အဖွဲ့ထဲက လူတွေနဲ့ sync လုပ်တယ်။ | `SettingsCopy` footer (two reviewed sentences joined) |
+
+## Settings by topic (25 Dec), not reviewed yet
+
+Each topic's row on Settings says how it is set now. {folders} and {goal} are names the reader chose.
+
+| English | Burmese | Where |
+|---|---|---|
+| Today's cards, timezone and more | ဒီနေ့ ကတ်တွေ၊ အချိန်ဇုန်နဲ့ အခြား | `SettingsCopy` advancedValue |
+| Small things most people leave as they are. | လူအများစု မပြောင်းဘဲ ထားတဲ့ အသေးအဖွဲလေးတွေပါ။ | `SettingsCopy` advancedIntro |
+| On Today | ဒီနေ့ စာမျက်နှာမှာ | `SettingsCopy` groupOnToday |
+| This phone | ဒီဖုန်း | `SettingsCopy` groupThisPhone |
+| Search settings | ဆက်တင် ရှာမယ် | `SettingsCopy` search |
+| No setting matches that | ကိုက်တဲ့ ဆက်တင် မရှိဘူး | `SettingsCopy` nothingFound |
+| Slips | စလစ် | `SettingsCopy` topicSlips |
+| {folders} · import is on | {folders} · နောက်ကွယ်က ထည့်နေတယ် | `SettingsCopy` slipsLine |
+| {folders} · import is off | {folders} · နောက်ကွယ်က မထည့်ဘူး | `SettingsCopy` slipsLine |
+| Notifications | အသိပေးချက် | `SettingsCopy` topicNotifications |
+| Slips, evening summary at 20:00 | စလစ်၊ ညနေ အနှစ်ချုပ် 20:00 | `SettingsCopy` notificationsLine |
+| Evening summary at 20:00 | ညနေ အနှစ်ချုပ် 20:00 | `SettingsCopy` notificationsLine |
+| All off | အားလုံး ပိတ်ထားတယ် | `SettingsCopy` notificationsLine |
+| Money | ငွေ | `SettingsCopy` topicMoney |
+| THB · 8 categories | THB · အမျိုးအစား ၈ | `SettingsCopy` moneyLine |
+| Goals and play | ပန်းတိုင်နဲ့ ကစားစရာ | `SettingsCopy` topicGoals |
+| {goal} · Play is on | {goal} · ကစားစရာ ဖွင့်ထားတယ် | `SettingsCopy` goalsLine |
+| {goal} · Play is off | {goal} · ကစားစရာ ပိတ်ထားတယ် | `SettingsCopy` goalsLine |
+| Safety and privacy | လုံခြုံရေးနဲ့ ကိုယ်ရေးအချက်အလက် | `SettingsCopy` topicSafety |
+| Last copy Sun 1 Nov · app lock is on | နောက်ဆုံး သိမ်းခဲ့တာ … · အက်ပ် သော့ခတ်ထားတယ် | `SettingsCopy` safetyLine |
+| Never backed up · app lock is off | backup မလုပ်ရသေးဘူး · အက်ပ် သော့မခတ်ထားဘူး | `SettingsCopy` safetyLine |
+| Unread slip pictures | မဖတ်ရသေးတဲ့ စလစ်ပုံတွေ | `SettingsCopy` keepUnreadSlips (was "Keep unread slips") |
+| Morning and evening cards | မနက်နဲ့ ညနေ ကတ်တွေ | `SettingsCopy` moodByTimeOfDay (was "Mood by time of day") |
+| Frosted tab bar | မှုန်ဝါးတဲ့ tab bar | `SettingsCopy` transparency (was "Transparency") |
+| Shows what scrolls under it | အောက်မှာ ရွေ့နေတာတွေ မြင်ရတယ် | `SettingsCopy` transparencyValue (was "Frosted nav bar") |
+| Weekly note tone | အပတ်စဉ် မှတ်ချက် လေသံ | `NoteCopy` toneTitle (was "Note tone") |
+| Not signed in | အကောင့် မဝင်ရသေးဘူး | `SharedAccountCopy` signedOut |

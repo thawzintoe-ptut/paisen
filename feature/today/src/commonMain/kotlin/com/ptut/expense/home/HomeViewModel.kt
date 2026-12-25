@@ -288,7 +288,7 @@ class HomeViewModel(
     subCategoryUpdates: Flow<List<SubCategory>> = flowOf(emptyList()),
     /** Every folder Photo folders lists, so the empty state names what is watched (#124). */
     observeWatchedFolders: ObserveWatchedFoldersUseCase = ObserveWatchedFoldersUseCase(),
-    /** Settings' "Mood by time of day" (#121). Off where nothing binds it, so a test sees no mood card. */
+    /** Settings' "Morning and evening cards" (#121). Off where nothing binds it, so a test sees no mood card. */
     moodByTimeOfDay: Flow<Boolean> = flowOf(false),
     /** Settings' "Weekly check-in" (#20). Off where nothing binds it, so a test sees no weekly card. */
     weeklyCheckIn: Flow<Boolean> = flowOf(false),

@@ -6,17 +6,36 @@ data class SettingsCopy(
     val privacyTitle: String = "Your spending stays on this phone.",
     val privacyText: String = "Slips, totals and reports never leave it, and account numbers on slips are never stored. Only shared groups sync, with the people in them.",
     val needsAttention: String = "Needs your attention",
-    val groupSaving: String = "Saving",
-    val groupYou: String = "You",
-    val groupSafe: String = "Keep it safe",
-    val groupSlips: String = "Reading slips",
-    val groupLedger: String = "Ledger",
     val groupHelp: String = "Help",
-    val groupLook: String = "Look",
-    val groupAccount: String = "Account and help",
     val advanced: String = "Advanced",
-    val advancedValue: String = "Slip reading, folders, rules and more",
-    val advancedIntro: String = "Most people never need these. They tune how slips are read and kept.",
+    val advancedValue: String = "Today's cards, timezone and more",
+    val advancedIntro: String = "Small things most people leave as they are.",
+    val groupOnToday: String = "On Today",
+    val groupThisPhone: String = "This phone",
+    val search: String = "Search settings",
+    val nothingFound: String = "No setting matches that",
+    // Each topic's line says how it is set now. A null is something this phone or build does not have.
+    val topicSlips: String = "Slips",
+    val slipsLine: (from: String, importing: Boolean?) -> String = { from, importing -> from + importing.say(on = " · import is on", off = " · import is off") },
+    val topicNotifications: String = "Notifications",
+    val notificationsLine: (slips: Boolean, eveningAt: String?) -> String = { slips, eveningAt ->
+        when {
+            slips && eveningAt != null -> "Slips, evening summary at $eveningAt"
+            slips -> "Slips"
+            eveningAt != null -> "Evening summary at $eveningAt"
+            else -> "All off"
+        }
+    },
+    val topicMoney: String = "Money",
+    val moneyLine: (currency: String?, categories: Int) -> String = { currency, categories ->
+        (currency?.let { "$it · " } ?: "") + "$categories ${if (categories == 1) "category" else "categories"}"
+    },
+    val topicGoals: String = "Goals and play",
+    val goalsLine: (goal: String, playing: Boolean?) -> String = { goal, playing -> goal + playing.say(on = " · Play is on", off = " · Play is off") },
+    val topicSafety: String = "Safety and privacy",
+    val safetyLine: (lastCopy: String?, locked: Boolean?) -> String = { lastCopy, locked ->
+        (lastCopy?.let { "Last copy $it" } ?: "Never backed up") + locked.say(on = " · app lock is on", off = " · app lock is off")
+    },
     val backupRow: String = "Backup",
     val importLog: String = "Import log",
     val restoreBackup: String = "Restore from a backup",
@@ -26,7 +45,7 @@ data class SettingsCopy(
     val goalJarNone: String = "Set a saving goal",
     val photoFolders: String = "Photo folders",
     val backgroundImport: String = "Background import",
-    val keepUnreadSlips: String = "Keep unread slips",
+    val keepUnreadSlips: String = "Unread slip pictures",
     val thenDeleted: (String) -> String = { retention -> "$retention, then removed from PaiSeN" },
     val activity: String = "Activity",
     val lastImport: (String) -> String = { elapsed -> "Last import $elapsed ago" },
@@ -34,7 +53,7 @@ data class SettingsCopy(
     val categoryCounts: (Int, Int) -> String = { c, s ->
         "$c ${if (c == 1) "category" else "categories"} · $s ${if (s == 1) "sub-category" else "sub-categories"}"
     },
-    val moodByTimeOfDay: String = "Mood by time of day",
+    val moodByTimeOfDay: String = "Morning and evening cards",
     val moodValue: String = "Morning recap, evening receipt",
     val shareUsage: String = "Share usage counts",
     val shareUsageValue: String = "Counts like slips filed, never amounts or names",
@@ -45,8 +64,8 @@ data class SettingsCopy(
     val eveningSummary: String = "Evening summary",
     val eveningSummaryValue: String = "Your day each evening, your week on Sundays",
     val eveningTime: String = "Summary time",
-    val transparency: String = "Transparency",
-    val transparencyValue: String = "Frosted nav bar",
+    val transparency: String = "Frosted tab bar",
+    val transparencyValue: String = "Shows what scrolls under it",
     val appLock: String = "App lock",
     val appLockValue: String = "Fingerprint, face or phone PIN",
     val lockedTitle: String = "PaiSeN is locked",
@@ -192,17 +211,33 @@ val BurmeseSettings = SettingsCopy(
     privacyTitle = "သင့်အသုံးစရိတ်တွေ ဒီဖုန်းထဲမှာပဲ ရှိတယ်။",
     privacyText = "စလစ်၊ စုစုပေါင်းနဲ့ အစီရင်ခံစာတွေ ဒီဖုန်းထဲမှာ လုံခြုံပါတယ်။ စလစ်ပေါ်က အကောင့်နံပါတ်တွေကိုလည်း ဘယ်တော့မှ မသိမ်းဘူး။ Shared group တွေကိုပဲ အဖွဲ့ထဲက လူတွေနဲ့ sync လုပ်တယ်။",
     needsAttention = "သင် ကြည့်ဖို့ လိုတယ်",
-    groupSaving = "စုဆောင်းမယ်",
-    groupYou = "သင့်အတွက်",
-    groupSafe = "လုံခြုံအောင် ထားမယ်",
-    groupSlips = "စလစ် ဖတ်တာ",
-    groupLedger = "စာရင်း",
     groupHelp = "အကူအညီ",
-    groupLook = "အသွင်အပြင်",
-    groupAccount = "အကောင့်နဲ့ အကူအညီ",
     advanced = "အဆင့်မြင့်",
-    advancedValue = "စလစ် ဖတ်တာ၊ ဖိုဒါ၊ စည်းမျဉ်းနဲ့ အခြား",
-    advancedIntro = "လူအများစု ဒါတွေ မလိုပါဘူး။ စလစ်ကို ဘယ်လိုဖတ်ပြီး ဘယ်လိုသိမ်းမလဲ ချိန်တာပါ။",
+    advancedValue = "ဒီနေ့ ကတ်တွေ၊ အချိန်ဇုန်နဲ့ အခြား",
+    advancedIntro = "လူအများစု မပြောင်းဘဲ ထားတဲ့ အသေးအဖွဲလေးတွေပါ။",
+    groupOnToday = "ဒီနေ့ စာမျက်နှာမှာ",
+    groupThisPhone = "ဒီဖုန်း",
+    search = "ဆက်တင် ရှာမယ်",
+    nothingFound = "ကိုက်တဲ့ ဆက်တင် မရှိဘူး",
+    topicSlips = "စလစ်",
+    slipsLine = { from, importing -> from + importing.say(on = " · နောက်ကွယ်က ထည့်နေတယ်", off = " · နောက်ကွယ်က မထည့်ဘူး") },
+    topicNotifications = "အသိပေးချက်",
+    notificationsLine = { slips, eveningAt ->
+        when {
+            slips && eveningAt != null -> "စလစ်၊ ညနေ အနှစ်ချုပ် $eveningAt"
+            slips -> "စလစ်"
+            eveningAt != null -> "ညနေ အနှစ်ချုပ် $eveningAt"
+            else -> "အားလုံး ပိတ်ထားတယ်"
+        }
+    },
+    topicMoney = "ငွေ",
+    moneyLine = { currency, categories -> (currency?.let { "$it · " } ?: "") + "အမျိုးအစား ${categories.inMyanmarDigits()}" },
+    topicGoals = "ပန်းတိုင်နဲ့ ကစားစရာ",
+    goalsLine = { goal, playing -> goal + playing.say(on = " · ကစားစရာ ဖွင့်ထားတယ်", off = " · ကစားစရာ ပိတ်ထားတယ်") },
+    topicSafety = "လုံခြုံရေးနဲ့ ကိုယ်ရေးအချက်အလက်",
+    safetyLine = { lastCopy, locked ->
+        (lastCopy?.let { "နောက်ဆုံး သိမ်းခဲ့တာ $it" } ?: "backup မလုပ်ရသေးဘူး") + locked.say(on = " · အက်ပ် သော့ခတ်ထားတယ်", off = " · အက်ပ် သော့မခတ်ထားဘူး")
+    },
     backupRow = "Backup",
     importLog = "ထည့်သွင်း မှတ်တမ်း",
     restoreBackup = "Backup ကနေ ပြန်ယူမယ်",
@@ -212,13 +247,13 @@ val BurmeseSettings = SettingsCopy(
     goalJarNone = "စုဆောင်းမယ့် ပန်းတိုင် ထားမယ်",
     photoFolders = "ဓာတ်ပုံဖိုဒါများ",
     backgroundImport = "နောက်ကွယ်က ထည့်မယ်",
-    keepUnreadSlips = "မဖတ်ရသေးတဲ့ စလစ် သိမ်းထား",
+    keepUnreadSlips = "မဖတ်ရသေးတဲ့ စလစ်ပုံတွေ",
     thenDeleted = { retention -> "${retention}ပြီးရင် PaiSeN ထဲက ဖယ်မယ်" },
     activity = "လှုပ်ရှားမှု",
     lastImport = { elapsed -> "နောက်ဆုံး ထည့်တာ လွန်ခဲ့တဲ့ ${elapsed}က" },
     noImportYet = "ဘာမှ မထည့်ရသေးဘူး",
     categoryCounts = { c, s -> "အမျိုးအစား ${c.inMyanmarDigits()} · အမျိုးအစားခွဲ ${s.inMyanmarDigits()}" },
-    moodByTimeOfDay = "အချိန်လိုက် မူဒ်",
+    moodByTimeOfDay = "မနက်နဲ့ ညနေ ကတ်တွေ",
     moodValue = "မနက် အနှစ်ချုပ်၊ ညနေ ဘောက်ချာ",
     shareUsage = "အသုံးပြုမှု အရေအတွက် မျှဝေမယ်",
     shareUsageValue = "စလစ် ဘယ်နှခု မှတ်လဲလို အရေအတွက်ပဲ၊ ငွေပမာဏ နာမည် မပါဘူး",
@@ -229,8 +264,8 @@ val BurmeseSettings = SettingsCopy(
     eveningSummary = "ညနေ အနှစ်ချုပ်",
     eveningSummaryValue = "ညနေတိုင်း ဒီနေ့၊ တနင်္ဂနွေတိုင်း ဒီအပတ်",
     eveningTime = "အနှစ်ချုပ် အချိန်",
-    transparency = "ကြည်လင်မှု",
-    transparencyValue = "မှုန်ဝါးတဲ့ nav bar",
+    transparency = "မှုန်ဝါးတဲ့ tab bar",
+    transparencyValue = "အောက်မှာ ရွေ့နေတာတွေ မြင်ရတယ်",
     appLock = "အက်ပ် သော့ခတ်မယ်",
     appLockValue = "လက်ဗွေ၊ မျက်နှာ ဒါမှမဟုတ် ဖုန်း PIN",
     lockedTitle = "PaiSeN ကို သော့ခတ်ထားတယ်",
@@ -367,17 +402,33 @@ val ThaiSettings = SettingsCopy(
     privacyTitle = "การใช้จ่ายของคุณอยู่ในโทรศัพท์เครื่องนี้",
     privacyText = "สลิป ยอดรวม และรายงานไม่ออกจากโทรศัพท์ และไม่เคยเก็บเลขบัญชีบนสลิป มีเพียงกลุ่มที่ซิงก์กับคนในกลุ่ม",
     needsAttention = "รอคุณจัดการ",
-    groupSaving = "การออม",
-    groupYou = "คุณ",
-    groupSafe = "เก็บให้ปลอดภัย",
-    groupSlips = "การอ่านสลิป",
-    groupLedger = "บัญชี",
     groupHelp = "ความช่วยเหลือ",
-    groupLook = "หน้าตา",
-    groupAccount = "บัญชีและความช่วยเหลือ",
     advanced = "ขั้นสูง",
-    advancedValue = "การอ่านสลิป โฟลเดอร์ กฎ และอื่น ๆ",
-    advancedIntro = "คนส่วนใหญ่ไม่ต้องใช้ส่วนนี้ ใช้ปรับวิธีอ่านและเก็บสลิป",
+    advancedValue = "การ์ดในหน้าวันนี้ เขตเวลา และอื่น ๆ",
+    advancedIntro = "รายละเอียดเล็ก ๆ ที่คนส่วนใหญ่ไม่ต้องปรับ",
+    groupOnToday = "ในหน้าวันนี้",
+    groupThisPhone = "โทรศัพท์เครื่องนี้",
+    search = "ค้นหาการตั้งค่า",
+    nothingFound = "ไม่พบการตั้งค่าที่ตรงกัน",
+    topicSlips = "สลิป",
+    slipsLine = { from, importing -> from + importing.say(on = " · เปิดนำเข้าอยู่", off = " · ปิดนำเข้าอยู่") },
+    topicNotifications = "การแจ้งเตือน",
+    notificationsLine = { slips, eveningAt ->
+        when {
+            slips && eveningAt != null -> "สลิป และสรุปตอนเย็น $eveningAt"
+            slips -> "สลิป"
+            eveningAt != null -> "สรุปตอนเย็น $eveningAt"
+            else -> "ปิดทั้งหมด"
+        }
+    },
+    topicMoney = "เงิน",
+    moneyLine = { currency, categories -> (currency?.let { "$it · " } ?: "") + "$categories หมวดหมู่" },
+    topicGoals = "เป้าหมายและ Play",
+    goalsLine = { goal, playing -> goal + playing.say(on = " · เปิด Play อยู่", off = " · ปิด Play อยู่") },
+    topicSafety = "ความปลอดภัยและความเป็นส่วนตัว",
+    safetyLine = { lastCopy, locked ->
+        (lastCopy?.let { "สำรองล่าสุด $it" } ?: "ยังไม่เคยสำรอง") + locked.say(on = " · ล็อกแอปอยู่", off = " · ไม่ได้ล็อกแอป")
+    },
     backupRow = "สำรองข้อมูล",
     importLog = "บันทึกการนำเข้า",
     restoreBackup = "กู้คืนจากไฟล์สำรอง",
@@ -387,13 +438,13 @@ val ThaiSettings = SettingsCopy(
     goalJarNone = "ตั้งเป้าหมายการออม",
     photoFolders = "โฟลเดอร์รูป",
     backgroundImport = "นำเข้าเบื้องหลัง",
-    keepUnreadSlips = "เก็บสลิปที่อ่านไม่ได้",
+    keepUnreadSlips = "รูปสลิปที่อ่านไม่ได้",
     thenDeleted = { retention -> "$retention แล้วลบออกจาก PaiSeN" },
     activity = "กิจกรรม",
     lastImport = { elapsed -> "นำเข้าล่าสุดเมื่อ ${elapsed}ที่แล้ว" },
     noImportYet = "ยังไม่ได้นำเข้า",
     categoryCounts = { c, s -> "$c หมวดหมู่ · $s หมวดหมู่ย่อย" },
-    moodByTimeOfDay = "การ์ดตามช่วงเวลาของวัน",
+    moodByTimeOfDay = "การ์ดตอนเช้าและตอนเย็น",
     moodValue = "สรุปตอนเช้า ใบเสร็จตอนเย็น",
     shareUsage = "แชร์จำนวนการใช้งาน",
     shareUsageValue = "นับเช่นจำนวนสลิปที่บันทึก ไม่มีจำนวนเงินหรือชื่อ",
@@ -404,8 +455,8 @@ val ThaiSettings = SettingsCopy(
     eveningSummary = "สรุปตอนเย็น",
     eveningSummaryValue = "สรุปวันนี้ทุกเย็น สรุปสัปดาห์ทุกวันอาทิตย์",
     eveningTime = "เวลาสรุป",
-    transparency = "ความโปร่งแสง",
-    transparencyValue = "แถบนำทางแบบฝ้า",
+    transparency = "แถบแท็บแบบฝ้า",
+    transparencyValue = "เห็นสิ่งที่เลื่อนอยู่ข้างใต้",
     appLock = "ล็อกแอป",
     appLockValue = "ลายนิ้วมือ ใบหน้า หรือ PIN ของโทรศัพท์",
     lockedTitle = "PaiSeN ล็อกอยู่",
@@ -534,4 +585,11 @@ private fun placeIn(zone: String, bangkok: String, yangon: String): String = whe
     "Asia/Bangkok" -> bangkok
     "Asia/Yangon", "Asia/Rangoon" -> yangon
     else -> zone.substringAfterLast('/').replace('_', ' ')
+}
+
+/** The part of a topic's line that is on or off; nothing where the phone or build has no such switch. */
+private fun Boolean?.say(on: String, off: String): String = when (this) {
+    null -> ""
+    true -> on
+    false -> off
 }

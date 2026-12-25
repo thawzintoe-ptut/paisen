@@ -361,9 +361,8 @@ class PtutAppTest {
 
         onNodeWithText("Fix").performClick()
 
-        onNodeWithText("Your spending stays on this phone", substring = true).assertIsDisplayed()
-        assertMarked("Advanced")
-        openAdvanced()
+        assertMarked("Slips")
+        openTopic("Slips")
         assertMarked("Background import")
         assertNotMarked("Photo folders")
     }
@@ -378,8 +377,8 @@ class PtutAppTest {
 
         onNodeWithText("Fix").performClick()
 
-        assertMarked("Advanced")
-        openAdvanced()
+        assertMarked("Slips")
+        openTopic("Slips")
         assertMarked("Photo folders")
         assertNotMarked("Background import")
     }
@@ -411,8 +410,7 @@ class PtutAppTest {
         setContent { TestApp(sinceLastImport = null, v2 = true) }
 
         openSettings()
-        openAdvanced()
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Background import"))
+        openTopic("Slips")
         onNodeWithText("Background import").performClick()
 
         onNodeWithContentDescription("Check for slips now").assertIsDisplayed()
@@ -424,9 +422,22 @@ class PtutAppTest {
         setContent { TestApp(sinceLastImport = null) }
 
         openSettings()
-        openAdvanced()
+        openTopic("Advanced")
         onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Timezone"))
         // Through the click action: Timezone is the last row, and the scroll leaves it under the pill (#155).
+        onNodeWithText("Timezone").performSemanticsAction(SemanticsActions.OnClick)
+
+        onNodeWithText("The day you are in").assertIsDisplayed()
+    }
+
+    /** A result is the row itself, so it opens what the row opens. */
+    @Test
+    fun aSettingFoundBySearchOpensItsScreen() = runComposeUiTest {
+        setContent { TestApp(sinceLastImport = null) }
+
+        openSettings()
+        onNodeWithContentDescription("Search settings").performTextInput("timez")
+        onNodeWithText("Money").assertDoesNotExist()
         onNodeWithText("Timezone").performSemanticsAction(SemanticsActions.OnClick)
 
         onNodeWithText("The day you are in").assertIsDisplayed()
@@ -438,14 +449,16 @@ class PtutAppTest {
      */
     private fun ComposeUiTest.openSettings() {
         onNodeWithText("Fix").performClick()
-        onNodeWithText("Your spending stays on this phone", substring = true).assertIsDisplayed()
+        onNodeWithContentDescription("Search settings").assertIsDisplayed()
     }
 
-    /** #101: slip reading, folders and the day's zone sit one tap deeper, under Advanced. */
-    private fun ComposeUiTest.openAdvanced() {
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Advanced"))
-        onNodeWithText("Advanced").performClick()
-        onNodeWithText("Most people never need these", substring = true).assertIsDisplayed()
+    /** #101: every setting sits one tap deeper, under its topic. Search is only on Settings itself. */
+    private fun ComposeUiTest.openTopic(name: String) {
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name))
+        // Through the click action: the last rows can come to rest under the pill (#155).
+        onNodeWithText(name).performSemanticsAction(SemanticsActions.OnClick)
+        onNodeWithContentDescription("Search settings").assertDoesNotExist()
+        onNodeWithText(name).assertIsDisplayed()
     }
 
     private fun ComposeUiTest.assertMarked(row: String) = markedRow(row).assertExists()

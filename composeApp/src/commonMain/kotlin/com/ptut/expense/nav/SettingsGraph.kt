@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,9 +53,9 @@ import com.ptut.expense.settings.LedgerBackupViewModel
 import com.ptut.expense.settings.LicencesView
 import com.ptut.expense.settings.LicencesViewModel
 import com.ptut.expense.settings.SettingsAction
-import com.ptut.expense.settings.SettingsAdvancedView
-import com.ptut.expense.settings.SettingsRow
+import com.ptut.expense.settings.SettingsCard
 import com.ptut.expense.settings.SettingsRowUiModel
+import com.ptut.expense.settings.SettingsTopicView
 import com.ptut.expense.settings.SettingsView
 import com.ptut.expense.settings.SettingsViewModel
 import com.ptut.expense.settings.SlipOwnerDialog
@@ -64,8 +65,10 @@ import com.ptut.expense.settings.destination
 import com.ptut.expense.settings.feedbackForm
 import com.ptut.expense.settings.feedbackMail
 import com.ptut.expense.settings.focusedRow
+import com.ptut.expense.settings.openTopic
 import com.ptut.expense.settings.storeAppPage
 import com.ptut.expense.settings.storeWebPage
+import com.ptut.expense.settings.topicRoute
 import com.ptut.expense.shared.AccountCard
 import com.ptut.expense.shared.AccountUiState
 import com.ptut.expense.shared.AccountViewModel
@@ -75,7 +78,6 @@ import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyClockTimeDialog
-import com.ptut.expense.ui.sky.SkyGroupedCard
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,11 +86,16 @@ import org.koin.core.parameter.parametersOf
 /** Settings and every screen a Settings row opens. */
 internal fun NavGraphBuilder.settingsRoutes(nav: NavHostController) {
     composable<PtutRoute.Settings> { entry ->
-        SettingsHost(nav, entry, focus = entry.toRoute<PtutRoute.Settings>().focusedRow(), advanced = false)
+        SettingsHost(nav, entry, focus = entry.toRoute<PtutRoute.Settings>().focusedRow())
+    }
+
+    composable<PtutRoute.SettingsTopic> { entry ->
+        val route = entry.toRoute<PtutRoute.SettingsTopic>()
+        SettingsHost(nav, entry, focus = route.focusedRow(), topic = route.openTopic())
     }
 
     composable<PtutRoute.SettingsAdvanced> { entry ->
-        SettingsHost(nav, entry, focus = entry.toRoute<PtutRoute.SettingsAdvanced>().focusedRow(), advanced = true)
+        SettingsHost(nav, entry, focus = entry.toRoute<PtutRoute.SettingsAdvanced>().focusedRow(), topic = SettingsAction.Advanced)
     }
 
     composable<PtutRoute.BackgroundImport> { entry ->
@@ -260,9 +267,9 @@ internal fun NavGraphBuilder.settingsRoutes(nav: NavHostController) {
     }
 }
 
-/** Settings, or its Advanced screen (#101): one set of row taps and switches for both. */
+/** Settings, or one [topic]'s page (#101): one set of row taps and switches for all of them. */
 @Composable
-private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus: SettingsAction?, advanced: Boolean) {
+private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus: SettingsAction?, topic: SettingsAction? = null) {
     val settings = koinViewModel<SettingsViewModel>()
     val state by settings.uiState.collectAsStateWithLifecycle()
     // The switch in the background import row is that screen's own lever (#168).
@@ -323,7 +330,9 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
             SettingsAction.NoteTone -> settings.switchNoteTone()
 
             // #101: the fix the reader was sent for travels on, so its row is marked there too.
-            SettingsAction.Advanced -> nav.navigate(PtutRoute.SettingsAdvanced(focus?.name)) { launchSingleTop = true }
+            SettingsAction.Slips, SettingsAction.Notifications, SettingsAction.Money,
+            SettingsAction.Goals, SettingsAction.Safety, SettingsAction.Advanced,
+            -> nav.navigate(action.topicRoute(focus)) { launchSingleTop = true }
 
             SettingsAction.GoalJar -> nav.navigate(PtutRoute.GoalJar(goalId = state.goalId)) { launchSingleTop = true }
 
@@ -345,15 +354,12 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
     }
     if (helpOpen) {
         SkyBottomSheet(onDismissRequest = { helpOpen = false }) { sheet ->
-            SkyGroupedCard(
-                rows = state.help.map<SettingsRowUiModel, @Composable () -> Unit> { row ->
-                    {
-                        SettingsRow(row = row, onClick = {
-                            sheet.close {
-                                helpOpen = false
-                                onAction(row.id)
-                            }
-                        })
+            SettingsCard(
+                rows = state.help,
+                onAction = { action ->
+                    sheet.close {
+                        helpOpen = false
+                        onAction(action)
                     }
                 },
                 color = MaterialTheme.colorScheme.surface,
@@ -407,21 +413,23 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
             SettingsAction.Timezone, SettingsAction.HomeCurrency,
             SettingsAction.Assistant, SettingsAction.Feedback, SettingsAction.RateApp,
             SettingsAction.ShareApp, SettingsAction.Licences,
-            SettingsAction.Play, SettingsAction.GoalJar, SettingsAction.Advanced,
+            SettingsAction.Play, SettingsAction.GoalJar,
+            SettingsAction.Slips, SettingsAction.Notifications, SettingsAction.Money,
+            SettingsAction.Goals, SettingsAction.Safety, SettingsAction.Advanced,
             SettingsAction.SharedAccount, SettingsAction.Help,
             -> Unit
         }
     }
-    if (advanced) {
-        SettingsAdvancedView(uiState = state, onAction = onAction, onBack = { nav.popFrom(entry) }, focusRow = focus, onSwitch = onSwitch)
+    if (topic != null) {
+        SettingsTopicView(topic = topic, uiState = state, onAction = onAction, onBack = { nav.popFrom(entry) }, focusRow = focus, onSwitch = onSwitch)
         return
     }
+    val accountRow = accountRow(accountState)
     SettingsView(
-        uiState = state,
+        uiState = remember(state, accountRow) { state.withAccount(accountRow) },
         onAction = onAction,
         focusRow = focus,
         onSwitch = onSwitch,
-        account = accountRow(accountState)?.let { row -> { SettingsRow(row = row, onClick = openAccount) } },
         footer = {
             Column {
                 // Absent from a release build rather than hidden in one: the graph binds nothing
@@ -449,7 +457,7 @@ private fun accountRow(state: AccountUiState): SettingsRowUiModel? {
     val value = when (state) {
         AccountUiState.Hidden -> return null
         is AccountUiState.SignedIn -> state.line
-        AccountUiState.SignedOut -> words.notSignedIn
+        AccountUiState.SignedOut -> words.signedOut
     }
     return SettingsRowUiModel(id = SettingsAction.SharedAccount, name = words.title, value = value, icon = "group")
 }
