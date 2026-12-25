@@ -8,6 +8,7 @@ import com.ptut.expense.data.local.entity.toDomain
 import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.categories.CategoryRepository
+import com.ptut.expense.domain.categories.StoredCategories
 import com.ptut.expense.domain.inAppLanguage
 import com.ptut.expense.domain.inTableLanguage
 import kotlinx.coroutines.CoroutineScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -40,6 +42,11 @@ class RoomCategoryRepository(
     override val subCategories: StateFlow<List<SubCategory>> = subCategoryDao.observeAll()
         .map { rows -> rows.map { it.toDomain() } }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
+
+    override suspend fun stored(): StoredCategories = StoredCategories(
+        categories = categoryDao.observeAll().first().map { it.toDomain().inAppLanguage(seedNames()) },
+        subCategories = subCategoryDao.observeAll().first().map { it.toDomain() },
+    )
 
     override suspend fun save(
         category: Category,

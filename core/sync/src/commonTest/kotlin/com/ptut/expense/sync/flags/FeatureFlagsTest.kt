@@ -87,8 +87,15 @@ class FeatureFlagsTest {
     }
 
     @Test
+    fun `saving from Gemini ships off and Remote Config can turn it on`() {
+        assertFalse(FeatureFlags.Defaults.isOn(Flag.GeminiSave, debug = false))
+        assertTrue(FeatureFlags(mapOf("gemini_save_on" to "true")).isOn(Flag.GeminiSave, debug = false))
+        assertTrue(FeatureFlags.Defaults.isOn(Flag.GeminiSave, debug = true))
+    }
+
+    @Test
     fun `every other switch ships on and Remote Config can turn each off`() {
-        (Flag.entries - Flag.ThaiSlips).forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
+        (Flag.entries - Flag.ThaiSlips - Flag.GeminiSave).forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
         assertFalse(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.V2, debug = false))
         assertTrue(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.Later, debug = false))
     }

@@ -19,6 +19,12 @@ interface CategoryRepository {
     val subCategories: StateFlow<List<SubCategory>>
 
     /**
+     * Both lists as they are stored. The flows above start empty, so a process that has only just started cannot
+     * tell "none yet" from "none". The default suits a test double.
+     */
+    suspend fun stored(): StoredCategories = StoredCategories(categories.value, subCategories.value)
+
+    /**
      * Creates or renames. The id decides which, and it never changes under a rename. The
      * sub-category edits Edit category held until Save land with it in one transaction (#116).
      */
@@ -58,3 +64,5 @@ interface CategoryRepository {
      */
     suspend fun delete(categoryId: String, moveTo: String)
 }
+
+data class StoredCategories(val categories: List<Category>, val subCategories: List<SubCategory>)

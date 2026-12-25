@@ -45,7 +45,9 @@ import com.ptut.expense.domain.shared.parseMinor
 import com.ptut.expense.domain.shared.rateUnitLabel
 import com.ptut.expense.domain.under
 import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.locale.inAppDigits
@@ -126,6 +128,8 @@ data class AddUiState(
     val foreign: ForeignAmount? = null,
     /** "Saved as ฿241.90" under the rate. */
     val homeLine: String? = null,
+    /** Who opened this sheet filled, for the count its SAVE sends. Null when it was the person. */
+    val source: UsageSource? = null,
 ) {
     /** The chosen category first, then the most used, with the rest behind More. */
     val chips: CategoryChips get() = categories.chips(category, categoryUsage)
@@ -540,6 +544,7 @@ class AddViewModel(
             subCategory = merged.picks.subCategory,
             occurredAtEpochMillis = merged.picks.occurredAtEpochMillis,
             memo = merged.picks.memo,
+            source = action.source ?: current.source,
         ).priced()
     }
 
@@ -802,7 +807,7 @@ class AddViewModel(
             // formatCompact, not format: the design's line is `Saved ฿485 · Food & drink`, and
             // `฿485.00` in a sentence reads as a machine reporting rather than a receipt.
             if (filled != null || first) haptics.milestone() else haptics.saved()
-            usageLog.log(UsageEvent.ExpenseAdded)
+            usageLog.log(UsageEvent.ExpenseAdded, current.source?.let { mapOf(UsageKey.Source to it) }.orEmpty())
             toasts.show(
                 if (filled != null) {
                     ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(filled.name, filled.target))

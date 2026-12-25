@@ -63,7 +63,7 @@ private fun Context.post(id: Int, notice: SlipNotice, kind: UsageNotice, fix: St
     usageLog().log(UsageEvent.NoticeShown, mapOf(UsageKey.Kind to kind))
 }
 
-private fun Context.open(where: String, requestCode: Int, kind: UsageNotice, transactionId: String? = null): PendingIntent? =
+internal fun Context.open(where: String, requestCode: Int, kind: UsageNotice, transactionId: String? = null): PendingIntent? =
     packageManager.getLaunchIntentForPackage(packageName)?.let { launch ->
         launch.putExtra(EXTRA_OPEN, where).putExtra(EXTRA_TRANSACTION, transactionId).putExtra(EXTRA_KIND, kind.wire)
         PendingIntent.getActivity(this, requestCode, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -84,7 +84,7 @@ internal fun Context.openTodayIntent(requestCode: Int, kind: UsageNotice): Pendi
 /** Null in a graph without sync, as in the iOS UI tests; then nothing is counted. */
 internal fun usageLog(): UsageLog = KoinPlatform.getKoinOrNull()?.getOrNull<UsageLog>() ?: UsageLog.None
 
-private fun inForeground(): Boolean =
+internal fun inForeground(): Boolean =
     ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState).importance <=
         ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
@@ -93,7 +93,7 @@ private const val FILED_ID = 1410
 private const val TO_CHECK_ID = 1420
 private const val EXTRA_OPEN = "slip-notice-open"
 private const val EXTRA_TRANSACTION = "slip-notice-transaction"
-private const val EXTRA_KIND = "slip-notice-kind"
-private const val OPEN_FIX = "fix"
+internal const val EXTRA_KIND = "slip-notice-kind"
+internal const val OPEN_FIX = "fix"
 private const val OPEN_CHECK = "check"
 private const val OPEN_TODAY = "today"

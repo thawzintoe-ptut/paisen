@@ -10,6 +10,7 @@ import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.pow10
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.money
+import com.ptut.expense.domain.under
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
@@ -95,8 +96,37 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
         return CategoryChoice(category, subCategory)
     }
 
+    /**
+     * Every category the words could mean, for a save nobody confirms. A category's or sub-category's exact name
+     * is the only answer. Otherwise the names inside the words, and any category the words beside them fit:
+     * "grocery shopping" is Shopping and Groceries both.
+     */
+    fun choicesIn(text: String, categories: List<Category>, subCategories: List<SubCategory>): List<CategoryChoice> {
+        val said = text.trim()
+        val named = subCategories.filter { said.saysName(it.name) }
+        val exact = categories.filter { it.name.equals(said, ignoreCase = true) }
+            .ifEmpty { categories.filter { category -> named.under(category.id).any { it.name.equals(said, ignoreCase = true) } } }
+        val byName = categories.filter { said.saysName(it.name) }.ifEmpty { categories.filter { named.under(it.id).isNotEmpty() } }
+        val names = byName.map { it.name } + byName.flatMap { named.under(it.id) }.map { it.name }
+        val beside = names.fold(said) { left, name -> left.without(name) }
+        val besideThem = (categories - byName.toSet()).filter { category ->
+            val own = subCategories.under(category.id).map { it.name } + category.name
+            own.any { beside.saysName(it) } || words.categories[category.id].orEmpty().any { beside.says(it) }
+        }
+        return exact.ifEmpty { byName + besideThem }.map { category ->
+            val own = named.under(category.id)
+            CategoryChoice(category, own.firstOrNull { it.name.equals(said, ignoreCase = true) } ?: own.singleOrNull())
+        }
+    }
+
+    /** Money coming in, "coffee refund", which a save nobody confirms must not take for spending. */
+    fun saysIncome(text: String): Boolean = words.income.any { text.has(it) }
+
     /** The amount as Siri or a form typed it, "120" or "1,250.50", in a currency with [digits] decimals. */
     fun amountOf(text: String, digits: Int = Home.money.digits): Satang? = amountIn(text, digits)?.value
+
+    /** [amountOf] where the whole text must be the number: "60.555", "1.5k" and "1,50" are refused, not read as less. */
+    fun strictAmountOf(text: String, digits: Int = Home.money.digits): Satang? = text.trim().takeIf(NUMBER::matches)?.let { amountOf(it, digits) }
 
     /** #48: the amount is read in the named group's money, so "share 5000 with Trip" is K5,000 in a kyat group. */
     private fun readGroupExpense(text: String, groups: List<SharedGroup>): GrammarReading {
@@ -193,6 +223,12 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
 
     /** A word of ASCII letters matches whole words without case; Thai and Burmese match anywhere. */
     private fun String.has(word: String): Boolean = indexOfWord(word) >= 0
+
+    /** [has], but Thai and Burmese must match where a word starts: ကစားစရာ, toys, holds စား, to eat. */
+    private fun String.says(word: String): Boolean =
+        if (word.all { it.code < ASCII_LIMIT }) has(word) else startsWith(word) || contains(" $word")
+
+    private fun String.saysName(name: String): Boolean = name.length >= MIN_NAME && says(name)
 
     /** A name the reader gave, long enough that one letter cannot match it by chance. */
     private fun String.names(name: String): Boolean = name.length >= MIN_NAME && has(name)

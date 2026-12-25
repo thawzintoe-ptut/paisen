@@ -26,6 +26,9 @@ enum class Flag(val key: String, val default: Boolean) {
 
     /** #144: K PLUS slips saved in Thai. Off in release until three real ones have read right. */
     ThaiSlips("thai_slips_on", default = false),
+
+    /** A clear expense said to Gemini is saved at once. Off, it only fills the Add sheet. */
+    GeminiSave("gemini_save_on", default = false),
 }
 
 /**

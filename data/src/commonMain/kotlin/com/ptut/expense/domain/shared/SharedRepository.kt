@@ -74,6 +74,12 @@ interface SharedRepository {
 
     suspend fun recordPayment(draft: PaymentDraft): String
 
+    /**
+     * True while a shared expense holds this row of History. Read from the table, since [snapshot] starts empty.
+     * The default suits a test double.
+     */
+    suspend fun isShared(transactionId: String): Boolean = snapshot.value.sharedExpenseOf(transactionId) != null
+
     /** #186: what a transaction in History brings to Add expense. Null when it is gone or is income. */
     suspend fun transactionSeed(transactionId: String): TransactionSeed?
 

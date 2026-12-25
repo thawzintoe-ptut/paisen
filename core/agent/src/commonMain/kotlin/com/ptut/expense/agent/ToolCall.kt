@@ -2,6 +2,7 @@ package com.ptut.expense.agent
 
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.usage.UsageSource
 
 /** What a sentence asked for: one [AgentTool] with its arguments, every id already checked (#205). */
 sealed interface ToolCall {
@@ -38,6 +39,8 @@ sealed interface ProposedAction {
         val subCategoryId: String? = null,
         val memo: String? = null,
         val occurredAtEpochMillis: Long? = null,
+        /** Who filled the sheet, for its usage count. Null when it was the person. */
+        val source: UsageSource? = null,
     ) : ProposedAction, ToolCall {
         override val tool: AgentTool get() = AgentTool.AddTransaction
     }

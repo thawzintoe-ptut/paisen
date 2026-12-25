@@ -6,6 +6,7 @@ import com.ptut.expense.agent.AgentLoop
 import com.ptut.expense.agent.AgentReader
 import com.ptut.expense.agent.Heard
 import com.ptut.expense.agent.NormaliserSource
+import com.ptut.expense.agent.ProposedAction
 import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.agent.SpeechLanguage
 import com.ptut.expense.agent.UnavailableLanguageModel
@@ -35,6 +36,12 @@ import com.ptut.expense.domain.ledger.RecordTransactionUseCase
 import com.ptut.expense.domain.ledger.UndoRecordTransactionUseCase
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.Rate
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageFlag
+import com.ptut.expense.domain.usage.UsageKey
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.domain.usage.UsageSource
+import com.ptut.expense.domain.usage.UsageValue
 import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
@@ -656,6 +663,33 @@ class AddViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a sheet Gemini filled is counted as its own`() = runTest {
+        val usage = CountedUsage()
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), usageLog = usage)
+
+        viewModel.prefill(coffeeFromGemini)
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(listOf<Map<UsageKey, UsageValue>>(mapOf(UsageKey.Source to UsageSource.GeminiSheet)), usage.adds)
+    }
+
+    @Test
+    fun `a sheet filled by hand after one from Gemini names no source`() = runTest {
+        val usage = CountedUsage()
+        val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), usageLog = usage)
+
+        viewModel.prefill(coffeeFromGemini)
+        viewModel.reset()
+        viewModel.type(entryOf("485"))
+        viewModel.choose(Food)
+        viewModel.save()
+        runCurrent()
+
+        assertEquals(listOf(emptyMap()), usage.adds)
+    }
+
+    @Test
     fun `an Undo that cannot delete says so rather than ending the app`() = runTest {
         val toasts = ToastMessages()
         val said = collect(toasts)
@@ -1137,6 +1171,7 @@ private fun AddViewModel(
     recentAdds: Flow<List<RecentAdd>> = flowOf(emptyList()),
     recentGroup: Flow<RecentGroup?> = flowOf(null),
     nothingFiledYet: () -> Boolean = { false },
+    usageLog: UsageLog = UsageLog.None,
 ): AddViewModel = AddViewModel(
     toasts = toasts,
     nothingFiledYet = nothingFiledYet,
@@ -1152,7 +1187,26 @@ private fun AddViewModel(
     getLastRate = GetLastRateUseCase(rates),
     recordTransaction = RecordTransactionUseCase(ledger, rates),
     undoRecord = UndoRecordTransactionUseCase(ledger),
+    usageLog = usageLog,
 )
+
+private val coffeeFromGemini = ProposedAction.AddTransaction(
+    amount = Satang.ofMinorUnits(6_000),
+    categoryId = "food",
+    memo = "coffee",
+    source = UsageSource.GeminiSheet,
+)
+
+/** The values each expense_added went out with. */
+private class CountedUsage : UsageLog {
+    val adds = mutableListOf<Map<UsageKey, UsageValue>>()
+
+    override fun log(event: UsageEvent, flags: Map<UsageFlag, Boolean>) = log(event, emptyMap(), flags)
+
+    override fun log(event: UsageEvent, values: Map<UsageKey, UsageValue>, flags: Map<UsageFlag, Boolean>) {
+        if (event == UsageEvent.ExpenseAdded) adds += values
+    }
+}
 
 /** A recogniser whose packs the test sets. A finished download moves the language into `heard`. */
 private class FakeSpeech(

@@ -9,6 +9,8 @@ import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.confirm.ConfirmSlipViewModel
 import com.ptut.expense.detail.TransactionDetailViewModel
 import com.ptut.expense.domain.agent.InterpretQuickAddUseCase
+import com.ptut.expense.domain.agent.SaveSpokenExpenseUseCase
+import com.ptut.expense.domain.agent.UndoSpokenExpenseUseCase
 import com.ptut.expense.domain.categories.categoryUsage
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.ledger.LedgerRepository
@@ -21,6 +23,7 @@ import com.ptut.expense.domain.slip.FindSlipDebtsUseCase
 import com.ptut.expense.domain.slip.UndoConfirmSlipUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.edit.EditTransactionViewModel
+import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.review.ReviewViewModel
 import com.ptut.expense.shoprule.ShopRuleViewModel
 import com.ptut.expense.sync.flags.Flag
@@ -63,6 +66,21 @@ val recordModule: Module = module {
 
     // App scope: the toast that settles these outlives the screen that raised it.
     factory { UndoConfirmSlipUseCase(get(), appScope()) }
+
+    // A single: it remembers the last save, so an assistant that asks twice writes one row.
+    single {
+        val saves = flagOn(Flag.GeminiSave)
+        val onboarding = get<Onboarding>()
+        SaveSpokenExpenseUseCase(
+            normaliser = get(),
+            categories = get(),
+            ledger = get(),
+            record = get(),
+            savesDirectly = { saves && onboarding.isFinished.value },
+            usage = getOrNull() ?: UsageLog.None,
+        )
+    }
+    factory { UndoSpokenExpenseUseCase(ledger = get(), shared = getOrNull(), undo = get()) }
 
     // "A slip closes the debt", behind its own switch until it has been tried with real groups.
     factory { FindSlipDebtsUseCase(enabled = flagOn(Flag.SlipGroupDebt), shared = getOrNull()) }

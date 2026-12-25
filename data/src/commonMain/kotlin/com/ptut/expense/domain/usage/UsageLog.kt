@@ -104,6 +104,7 @@ enum class UsageKey(val wire: String) {
     Unreadable("unreadable"),
     Thai("thai"),
     Waiting("waiting"),
+    Source("source"),
 }
 
 /**
@@ -165,7 +166,11 @@ enum class UsageNotice(override val wire: String) : UsageValue {
     Fix("fix"),
     Evening("evening"),
     Week("week"),
+    Gemini("gemini"),
 }
+
+/** expense_added: how the row came in. One typed by hand names no source. */
+enum class UsageSource(override val wire: String) : UsageValue { Gemini("gemini"), GeminiSheet("gemini_sheet") }
 
 enum class UsageCard(override val wire: String) : UsageValue { FirstFind("first_find"), ThaiSlips("thai_slips") }
 

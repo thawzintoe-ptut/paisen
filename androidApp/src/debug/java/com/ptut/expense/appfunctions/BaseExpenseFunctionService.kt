@@ -10,14 +10,15 @@ import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import androidx.appfunctions.AppFunctionStringValueConstraint
 import com.ptut.expense.MainActivity
-import com.ptut.expense.receiveAddExpense
+import com.ptut.expense.addSpokenExpense
+import com.ptut.expense.agent.SpokenExpense
 import com.ptut.expense.receiveAddSharedExpense
 import com.ptut.expense.spentIn
 
 /**
  * #213: what Gemini can ask of PaiSeN on Android 16 and later, the same three things Siri can.
  * Each argument is words, so composeApp's `AgentFunctions.kt` reads it as `AgentIntents.kt` reads
- * Siri's. The two that add only fill a sheet; the person still taps Save.
+ * Siri's. A clear expense is saved at once; a group expense only fills a sheet, and the person taps Save.
  *
  * Debug builds only, until Google's Early Access Program takes the app. KSP generates
  * `ExpenseFunctionService` from this class and `expense_functions.xml` from the KDoc below, which
@@ -31,18 +32,28 @@ import com.ptut.expense.spentIn
 abstract class BaseExpenseFunctionService : AppFunctionService() {
 
     /**
-     * Fills in a new expense in PaiSeN for the person to check. Nothing is saved until they tap
-     * Save in the app.
+     * Adds one expense to PaiSeN, the person's money app on this phone. People also call the app
+     * "money", as in "money, add coffee 60"; that word is the app, not a category or a note. Saves
+     * at once when the amount and category are clear. Otherwise nothing is saved and a filled sheet
+     * is returned to open.
      *
-     * @param amount The amount in Thai baht, as said, for example "60" or "1,250.50".
-     * @param category The spending category in the person's words, for example "coffee" or "taxi".
-     * @param note A short note that names the expense, for example "lunch with Mai".
-     * @return The filled expense sheet to open.
+     * @param amount The amount as a plain number in the person's home currency, for example "60" or "1250.50".
+     * @param category What the money was for in the person's own words, for example "coffee" or "taxi".
+     * @param note Extra words the person said about it, for example "with Mai". Leave out when there are none.
+     * @param day The day as yyyy-MM-dd when the person named one. Leave out for today.
+     * @param currency The ISO 4217 code, only when the person named a currency.
+     * @return Whether it was saved, a sentence to tell the person, and the sheet to open when it was not.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    suspend fun addTransaction(amount: String? = null, category: String? = null, note: String? = null): SheetToOpen {
-        receiveAddExpense(amount, category, note)
-        return SheetToOpen(intentToOpen = openApp())
+    suspend fun addTransaction(
+        amount: String? = null,
+        category: String? = null,
+        note: String? = null,
+        day: String? = null,
+        currency: String? = null,
+    ): AddedExpense {
+        val reply = addSpokenExpense(SpokenExpense(amount, category, note, day, currency))
+        return AddedExpense(saved = reply.saved, message = reply.message, intentToOpen = reply.sheet)
     }
 
     /**
@@ -62,7 +73,7 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
      * Nothing is saved until they tap Save in the app.
      *
      * @param group The group's name as said, for example "Chiang Mai trip".
-     * @param amount The amount in Thai baht, as said, for example "450".
+     * @param amount The amount in the group's currency, as said, for example "450".
      * @param description What the money was for, for example "dinner".
      * @return The filled shared-expense sheet to open.
      */
@@ -84,6 +95,17 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
         const val OPEN_SHEET_REQUEST = 213
     }
 }
+
+/** What happened to the expense. */
+@AppFunctionSerializable(isDescribedByKDoc = true)
+data class AddedExpense(
+    /** True only when the expense is stored. */
+    val saved: Boolean,
+    /** Tell the person this. */
+    val message: String,
+    /** Opens the filled sheet when the expense was not saved. */
+    val intentToOpen: PendingIntent?,
+)
 
 /** A sheet in PaiSeN, filled in and waiting for the person to check it and tap Save. */
 @AppFunctionSerializable(isDescribedByKDoc = true)

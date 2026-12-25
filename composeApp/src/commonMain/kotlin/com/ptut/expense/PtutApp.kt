@@ -39,6 +39,7 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.domain.usage.UsageScreen
+import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
 import com.ptut.expense.locale.AppText
@@ -144,10 +145,17 @@ private fun FirstRun() {
     )
 }
 
-/** Takes what waits in an inbox once [ready], consumes it, then hands it to [onTake]. */
+/** Takes what waits in an inbox once [ready] for it, consumes it, then hands it to [onTake]. */
 @Composable
-private fun <T : Any> TakeFromInbox(pending: StateFlow<T?>, ready: Boolean, consume: () -> Unit, onTake: (T) -> Unit) {
-    val waiting by pending.collectAsStateWithLifecycle()
+private fun <T : Any> TakeFromInbox(
+    pending: StateFlow<T?>,
+    ready: Boolean,
+    consume: () -> Unit,
+    staysWaiting: (T) -> Boolean = { false },
+    onTake: (T) -> Unit,
+) {
+    val offered by pending.collectAsStateWithLifecycle()
+    val waiting = offered?.takeUnless(staysWaiting)
     LaunchedEffect(waiting, ready) {
         val value = waiting ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
@@ -312,7 +320,9 @@ private fun LedgerShell() {
 
     // #205: what Siri, a Shortcut, the Android icon or Quick add left, waiting the same way. A row
     // to add opens this sheet filled; anything else closes it and opens the screen that saves it.
-    TakeFromInbox(AgentInbox.pendingAction, graphReady, AgentInbox::consume) { action ->
+    // An expense said to Gemini waits for an open sheet to close: filling that one would lose what it holds.
+    val afterThisSheet = { action: ProposedAction -> addOpen && (action as? ProposedAction.AddTransaction)?.source == UsageSource.GeminiSheet }
+    TakeFromInbox(AgentInbox.pendingAction, graphReady, AgentInbox::consume, staysWaiting = afterThisSheet) { action ->
         if (action is ProposedAction.AddTransaction) {
             addViewModel.prefill(action)
             addOpen = true

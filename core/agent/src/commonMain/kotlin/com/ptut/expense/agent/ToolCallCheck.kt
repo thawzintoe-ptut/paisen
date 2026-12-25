@@ -91,10 +91,8 @@ class ToolCallCheck(private val grammar: CommandGrammar = CommandGrammar()) {
         val category = named?.let { category(it, offered) ?: return unknownCategory(it, offered) }
         val occurredAt = args["date"]?.takeIf { it.isNotBlank() }?.let { text ->
             val date = runCatching { LocalDate.parse(text.trim()) }.getOrNull() ?: return invalid("date must be yyyy-MM-dd.")
-            val now = context.now.toLocalDateTime(HomeTime)
-            if (date > now.date) return invalid("date $text is after today.")
-            // Today's own date is "now", which is what a row with no time already means.
-            if (date == now.date) null else LocalDateTime(date, now.time).toInstant(HomeTime).toEpochMilliseconds()
+            if (date > context.now.toLocalDateTime(HomeTime).date) return invalid("date $text is after today.")
+            date.asRowTime(context.now)
         }
         return CheckedCall.Valid(
             ProposedAction.AddTransaction(
@@ -140,9 +138,7 @@ class ToolCallCheck(private val grammar: CommandGrammar = CommandGrammar()) {
 
     /** The whole argument must be the number: "60.555" is refused, not read as ฿60.55. */
     private fun strictAmount(text: String?, digits: Int = Home.money.digits): Satang? {
-        val number = text?.trim()?.replace(",", "") ?: return null
-        if (!STRICT_AMOUNT.matches(number)) return null
-        return grammar.amountOf(number, digits)
+        return grammar.strictAmountOf(text?.replace(",", "") ?: return null, digits)
     }
 
     private fun window(text: String?): SpendWindow? = when (text?.trim()?.lowercase()) {
@@ -158,8 +154,10 @@ class ToolCallCheck(private val grammar: CommandGrammar = CommandGrammar()) {
     private fun badAmount(text: String?, digits: Int = Home.money.digits) = invalid("amount $text is not money with at most $digits decimals.")
 
     private fun invalid(error: String) = CheckedCall.Invalid(error)
+}
 
-    private companion object {
-        val STRICT_AMOUNT = Regex("""\d+(\.\d{1,2})?""")
-    }
+/** An earlier day keeps the time it is [now]. Today is null, which is what a row with no time already means. */
+internal fun LocalDate.asRowTime(now: Instant): Long? {
+    val today = now.toLocalDateTime(HomeTime)
+    return if (this == today.date) null else LocalDateTime(this, today.time).toInstant(HomeTime).toEpochMilliseconds()
 }

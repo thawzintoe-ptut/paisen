@@ -61,6 +61,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.LocalDate
@@ -369,6 +370,10 @@ class RoomSharedRepository(
         queueIfShared(draft.groupId, KIND_PAYMENT, id)
         return@atomically id
     }
+
+    override suspend fun isShared(transactionId: String): Boolean = dao.observeLinks().first()
+        .filter { it.transactionId == transactionId }
+        .any { dao.latestVersion(it.expenseId)?.removed == false }
 
     override suspend fun transactionSeed(transactionId: String): TransactionSeed? {
         val row = dao.transaction(transactionId) ?: return null
