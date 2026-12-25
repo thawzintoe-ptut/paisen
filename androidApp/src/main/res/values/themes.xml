@@ -7,5 +7,7 @@
         <item name="android:statusBarColor">@color/launch_ground</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:forceDarkAllowed" tools:targetApi="29">false</item>
+        <!-- The mark alone: the launcher icon brings its white square, a pale disc on this ground. -->
+        <item name="android:windowSplashScreenAnimatedIcon" tools:targetApi="31">@drawable/ic_launcher_foreground</item>
     </style>
 </resources>

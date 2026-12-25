@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The slip P: an ink P whose stem ends like a torn bank slip, with a white coin in its counter.
-  The background layer is the pearl square.
+  The coin in a pocket: a navy pocket with a slanted opening, a yellow coin tucked in its low side, and a
+  soft indigo light where the two meet. The background layer is the light square.
 
   The paths sit in a 128-unit box, the 1024 iOS icon divided by 8, as in `BrandMark.kt`. The group
   maps that box onto the inner 72dp the launcher's mask can reach.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
@@ -18,12 +19,62 @@
         android:translateX="18"
         android:translateY="18">
 
-        <path
-            android:pathData="M 44,23 H 69 A 28.5,28.5 0 0 1 69,80 H 60 V 105 L 53.75,98 L 47.5,105 L 41.25,98 L 35,105 V 32 A 9,9 0 0 1 44,23 Z"
-            android:fillColor="#232322" />
+        <path android:pathData="M 55,43.5 A 22,22 0 1 1 99,43.5 A 22,22 0 1 1 55,43.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="92.4"
+                    android:endY="58.9"
+                    android:startX="61.6"
+                    android:startY="28.1"
+                    android:type="linear">
+                    <item android:color="#FFE08A" android:offset="0" />
+                    <item android:color="#FFC93C" android:offset="0.5" />
+                    <item android:color="#FFC93C" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
 
-        <path
-            android:pathData="M 54.5,51.5 A 12.5,12.5 0 1 1 79.5,51.5 A 12.5,12.5 0 1 1 54.5,51.5 Z"
-            android:fillColor="#FFFFFF" />
+        <path android:pathData="M 62.48,43.5 A 14.52,14.52 0 1 1 91.52,43.5 A 14.52,14.52 0 1 1 62.48,43.5 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="88"
+                    android:endY="54.5"
+                    android:startX="66"
+                    android:startY="32.5"
+                    android:type="linear">
+                    <item android:color="#FFBE1F" android:offset="0" />
+                    <item android:color="#FFD665" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path android:pathData="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="100"
+                    android:endY="108"
+                    android:startX="26"
+                    android:startY="40"
+                    android:type="linear">
+                    <item android:color="#4655E0" android:offset="0" />
+                    <item android:color="#2C2C80" android:offset="0.4" />
+                    <item android:color="#1E1E5D" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <path android:pathData="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:centerX="75"
+                    android:centerY="59"
+                    android:gradientRadius="30"
+                    android:type="radial">
+                    <item android:color="#B35B6CFF" android:offset="0" />
+                    <item android:color="#505B6CFF" android:offset="0.45" />
+                    <item android:color="#005B6CFF" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
     </group>
 </vector>

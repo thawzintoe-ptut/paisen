@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The mark's ink, for the shortcuts' circles. The launcher icon's own ground is the pearl drawable. -->
-    <color name="ic_launcher_background">#FF232322</color>
+    <!-- The mark's navy, for the shortcuts' circles. The launcher icon's own ground is the light drawable. -->
+    <color name="ic_launcher_background">#FF1E1E5D</color>
 </resources>

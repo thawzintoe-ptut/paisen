@@ -1,14 +1,27 @@
 package com.ptut.expense.design
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
+private const val COIN =
+    "M 55,43.5 A 22,22 0 1 1 99,43.5 A 22,22 0 1 1 55,43.5 Z"
+
+private const val COIN_FACE =
+    "M 62.48,43.5 A 14.52,14.52 0 1 1 91.52,43.5 A 14.52,14.52 0 1 1 62.48,43.5 Z"
+
+private const val POCKET =
+    "M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 " +
+        "A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z"
+
 /**
- * The app's own mark, the shape the launcher draws: a white rounded square holding an ink P whose stem
- * ends like a torn bank slip, with a white coin in its counter (the slip P). The launcher's square has a pearl
- * sheen; here it is flat white, or its lower corner would fade into the page.
+ * The app's own mark, the shape the launcher draws: a white rounded square holding a navy pocket with a slanted
+ * opening and a yellow coin tucked in its low side. The launcher's square is shaded; here it is flat white, or its
+ * lower corner would fade into the page.
  *
  * Not a [PtutIcon]: this is artwork, not a glyph. It keeps its own colours, as a
  * launcher icon does, so it is drawn with `Image`, not tinted with `Icon`.
@@ -31,13 +44,42 @@ val PtutBrandMark: ImageVector = ImageVector.Builder(
         fill = SolidColor(Sky.raised),
     )
     addPath(
-        pathData = addPathNodes(
-            "M 44,23 H 69 A 28.5,28.5 0 0 1 69,80 H 60 V 105 L 53.75,98 L 47.5,105 L 41.25,98 L 35,105 V 32 A 9,9 0 0 1 44,23 Z",
+        pathData = addPathNodes(COIN),
+        fill = Brush.linearGradient(
+            0f to Color(0xFFFFE08A),
+            0.5f to Sky.attention,
+            1f to Sky.attention,
+            start = Offset(61.6f, 28.1f),
+            end = Offset(92.4f, 58.9f),
         ),
-        fill = SolidColor(Sky.onSurface),
     )
     addPath(
-        pathData = addPathNodes("M 54.5,51.5 A 12.5,12.5 0 1 1 79.5,51.5 A 12.5,12.5 0 1 1 54.5,51.5 Z"),
-        fill = SolidColor(Sky.raised),
+        pathData = addPathNodes(COIN_FACE),
+        fill = Brush.linearGradient(
+            0f to Color(0xFFFFBE1F),
+            1f to Color(0xFFFFD665),
+            start = Offset(66f, 32.5f),
+            end = Offset(88f, 54.5f),
+        ),
+    )
+    addPath(
+        pathData = addPathNodes(POCKET),
+        fill = Brush.linearGradient(
+            0f to Sky.accent,
+            0.4f to Color(0xFF2C2C80),
+            1f to Sky.primary,
+            start = Offset(26f, 40f),
+            end = Offset(100f, 108f),
+        ),
+    )
+    addPath(
+        pathData = addPathNodes(POCKET),
+        fill = Brush.radialGradient(
+            0f to Sky.chartRest.copy(alpha = 0.7f),
+            0.45f to Sky.chartRest.copy(alpha = 0.315f),
+            1f to Sky.chartRest.copy(alpha = 0f),
+            center = Offset(75f, 59f),
+            radius = 30f,
+        ),
     )
 }.build()
