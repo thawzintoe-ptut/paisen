@@ -3,11 +3,11 @@
   <desc id="desc">1. On the phone: slips are read by ML Kit and Apple Vision, and nothing is uploaded. 2. No account: your own spending needs no sign-in or ads. 3. Nothing lost: a slip it cannot read waits in To check with its picture.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif; }
-    .card { fill: #F0F0EE; }
-    .dot { fill: #414140; }
+    .card { fill: #EEEEF2; }
+    .dot { fill: #1E1E5D; }
     .num { font-size: 15px; font-weight: 700; fill: #FFFFFF; }
-    .title { font-size: 25px; font-weight: 700; letter-spacing: -0.4px; fill: #232322; }
-    .body { font-size: 15.5px; fill: #575753; }
+    .title { font-size: 25px; font-weight: 700; letter-spacing: -0.4px; fill: #17171B; }
+    .body { font-size: 15.5px; fill: #5C5C66; }
   </style>
 
   <g>

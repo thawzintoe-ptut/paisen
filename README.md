@@ -35,7 +35,7 @@
     <td align="center"><img src="docs/screenshots/group.png" width="260" alt="A shared group: balances, settle up and each expense"><br>A shared group</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/settings.png" width="260" alt="Settings: your spending stays on this phone, with goal jar, language and backup"><br>Settings</td>
+    <td align="center"><img src="docs/screenshots/settings.png" width="260" alt="Settings: search, and topics that each show how they are set now"><br>Settings</td>
   </tr>
 </table>
 
