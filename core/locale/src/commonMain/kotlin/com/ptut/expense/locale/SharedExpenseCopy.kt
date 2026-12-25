@@ -28,6 +28,7 @@ data class SharedExpenseCopy(
     val ratePer: (String, String, String) -> String = { symbol, unit, code -> "$symbol per $unit $code" },
     val splitLabel: (String, Int) -> String = { mode, n -> "$mode · $n ${if (n == 1) "person" else "people"}" },
     val locked: String = "From your History. Change the amount or date there.",
+    val payerLocked: String = "This bill is in your History, so you are the payer.",
     val changedElsewhere: String = "Someone changed this expense on another phone. Save again to keep yours.",
     val removedElsewhere: String = "Someone removed this expense. Save again to bring it back with your changes.",
     val tooManyPeople: (Int) -> String = { most -> "One expense can be split between $most people at most. Take some people out of the split." },
@@ -62,6 +63,8 @@ data class SharedExpenseCopy(
     val notInThisOne: String = "Not in this one",
     /** Said before the save, because the group shows only your part. */
     val alsoInHistory: (String) -> String = { amount -> "The full $amount also goes in your History" },
+    /** Said before the save too: a slip or purchase someone else paid. */
+    val leavesHistory: (String) -> String = { name -> "$name paid, so this leaves your History" },
 )
 
 val BurmeseSharedExpense = SharedExpenseCopy(
@@ -90,6 +93,7 @@ val BurmeseSharedExpense = SharedExpenseCopy(
     ratePer = { symbol, unit, code -> "$unit $code ကို $symbol" },
     splitLabel = { mode, n -> "$mode · ${n.inMyanmarDigits()} ယောက်" },
     locked = "မှတ်တမ်းကနေ လာတာ။ ပမာဏ ဒါမှမဟုတ် ရက်စွဲကို အဲဒီမှာ ပြင်ပါ။",
+    payerLocked = "ဒီဘေလ်က သင့်မှတ်တမ်းထဲမှာ ရှိလို့ ပေးသူက သင်ပါ။",
     changedElsewhere = "တခြားဖုန်းကနေ ဒီစရိတ်ကို ပြင်ထားတယ်။ သင့်ဟာကို ထားချင်ရင် ထပ်သိမ်းပါ။",
     removedElsewhere = "တခြားဖုန်းကနေ ဒီစရိတ်ကို ဖယ်ထားတယ်။ သင်ပြင်ထားတာနဲ့ ပြန်ထည့်ချင်ရင် ထပ်သိမ်းပါ။",
     tooManyPeople = { most -> "စရိတ်တစ်ခုကို အများဆုံး လူ ${most.inMyanmarDigits()} ယောက်အထိပဲ ခွဲလို့ရတယ်။ တချို့ကို ခွဲတမ်းထဲက ဖယ်ပါ။" },
@@ -122,6 +126,7 @@ val BurmeseSharedExpense = SharedExpenseCopy(
     splitBetween = "တူတူခွဲမယ့်သူတွေ",
     notInThisOne = "ဒါမှာ မပါဘူး",
     alsoInHistory = { amount -> "$amount အပြည့်ကို သင့်မှတ်တမ်းမှာလည်း ထည့်မယ်" },
+    leavesHistory = { name -> "$name ပေးထားလို့ ဒါကို သင့်မှတ်တမ်းကနေ ဖယ်မယ်" },
 )
 
 /** Repeat an expense: rent, a bill or a subscription that adds itself. */
@@ -217,6 +222,7 @@ val ThaiSharedExpense = SharedExpenseCopy(
     ratePer = { symbol, unit, code -> "$symbol ต่อ $unit $code" },
     splitLabel = { mode, n -> "$mode · $n คน" },
     locked = "มาจากประวัติของคุณ แก้จำนวนเงินหรือวันที่ได้ที่นั่น",
+    payerLocked = "บิลนี้อยู่ในประวัติของคุณ คุณจึงเป็นคนจ่าย",
     changedElsewhere = "มีคนแก้ไขค่าใช้จ่ายนี้ในโทรศัพท์อีกเครื่อง บันทึกอีกครั้งเพื่อใช้ของคุณ",
     removedElsewhere = "มีคนนำค่าใช้จ่ายนี้ออก บันทึกอีกครั้งเพื่อนำกลับมาพร้อมการแก้ไขของคุณ",
     tooManyPeople = { most -> "ค่าใช้จ่ายหนึ่งรายการหารได้ไม่เกิน $most คน นำบางคนออกจากการหาร" },
@@ -249,6 +255,7 @@ val ThaiSharedExpense = SharedExpenseCopy(
     splitBetween = "หารเท่ากันระหว่าง",
     notInThisOne = "ไม่ร่วมรายการนี้",
     alsoInHistory = { amount -> "ยอดเต็ม $amount จะอยู่ในประวัติของคุณด้วย" },
+    leavesHistory = { name -> "$name เป็นคนจ่าย รายการนี้จะออกจากประวัติของคุณ" },
 )
 
 val ThaiSharedRepeat = SharedRepeatCopy(

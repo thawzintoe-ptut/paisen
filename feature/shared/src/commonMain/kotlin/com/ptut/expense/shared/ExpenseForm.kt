@@ -62,8 +62,10 @@ data class ExpenseForm(
     val lastEdited: String? = null,
     val splitOpen: Boolean = false,
     val loaded: Boolean = false,
-    /** #186 (O4): amount, currency, date and payer come from History. The description and category stay editable. */
+    /** #186 (O4): amount, currency and date come from History. The description and category stay editable. */
     val locked: Boolean = false,
+    /** Saved and in your History, so you are the payer. A slip or purchase being split now can still be someone else's. */
+    val payerLocked: Boolean = false,
     /** A purchase shared from History keeps History's category until its first save links the two. */
     val categoryLocked: Boolean = false,
     val subCategoryId: String? = null,
@@ -116,6 +118,7 @@ data class ExpenseForm(
                 },
                 loaded = true,
                 locked = linked,
+                payerLocked = linked,
                 subCategoryId = existing.subCategoryId,
             )
         }

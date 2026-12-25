@@ -20,6 +20,7 @@ import com.ptut.expense.domain.BangkokTime
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.ledger.LedgerRepository
@@ -272,7 +273,8 @@ class RoomSharedRepository(
         val youPaid = group.isMe(draft.payerMemberId)
         // A group in other money keeps no own transaction (#48) until a second rate is asked.
         val inHome = group.currency == Home.money.code
-        val shareOf = draft.linkTransactionId?.takeIf { link == null }
+        // A slip undone while its bill was being split has no row left to share.
+        val shareOf = draft.linkTransactionId?.takeIf { link == null && dao.transaction(it) != null }
         // #186: a transaction is shared once at most. A link left by a removed expense gives way.
         if (shareOf != null) {
             require(snapshot.value.sharedExpenseOf(shareOf) == null) { "Transaction $shareOf is already shared" }
@@ -283,7 +285,9 @@ class RoomSharedRepository(
             shares = shares.map { it.toEntity(versionId) },
             newTransaction = if (youPaid && inHome && link == null && shareOf == null && draft.categoryId != null) yourTransaction(draft, satang, now) else null,
         )
-        if (shareOf != null) dao.upsertLink(ExpenseLinkEntity(expenseId = expenseId, transactionId = shareOf))
+        if (shareOf != null) {
+            if (group.paidByOther(draft.payerMemberId)) ledger.delete(shareOf) else dao.upsertLink(ExpenseLinkEntity(expenseId = expenseId, transactionId = shareOf))
+        }
         // #32: the full amount you paid stays your own transaction's amount after an edit too.
         if (youPaid && inHome && link != null && draft.categoryId != null) {
             ledger.applyEdit(
@@ -329,11 +333,12 @@ class RoomSharedRepository(
         queueIfShared(last.groupId, KIND_VERSION, versionId)
     }
 
-    override suspend fun undoNewExpense(expenseId: String): Unit = atomically {
+    override suspend fun undoNewExpense(expenseId: String, putBack: Transaction?): Unit = atomically {
         val own = dao.link(expenseId)?.transactionId
         remove(expenseId)
         // The link goes with the row, by its foreign key.
         if (own != null) ledger.delete(own)
+        if (putBack != null) ledger.restore(putBack)
     }
 
     override suspend fun recordPayment(draft: PaymentDraft): String = atomically {

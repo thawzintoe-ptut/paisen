@@ -1,5 +1,8 @@
 package com.ptut.expense.domain.shared
 
+import com.ptut.expense.domain.Transaction
+import com.ptut.expense.domain.ledger.LedgerRepository
+import com.ptut.expense.domain.ledger.rowWithId
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Clock
 
@@ -28,8 +31,11 @@ data class SharedExpenseInput(
 )
 
 sealed interface SaveExpenseResult {
-    /** [title] is the name every member sees, the description or the category's name (#183). */
-    data class Saved(val expenseId: String, val title: String) : SaveExpenseResult
+    /**
+     * [title] is the name every member sees, the description or the category's name (#183).
+     * [leftHistory] is your own row, taken out because someone else paid the bill; null when nothing left.
+     */
+    data class Saved(val expenseId: String, val title: String, val leftHistory: Transaction? = null) : SaveExpenseResult
 
     /** Another phone changed or removed the expense since the form opened; the next save writes over it. */
     data class Changed(val latestVersionId: String, val removed: Boolean) : SaveExpenseResult
@@ -45,10 +51,15 @@ sealed interface SaveExpenseResult {
 class SaveSharedExpenseUseCase(
     private val repository: SharedRepository,
     private val clock: Clock = Clock.System,
+    private val ledger: LedgerRepository? = null,
 ) {
     suspend operator fun invoke(input: SharedExpenseInput): SaveExpenseResult {
         val title = ExpenseTitle.shown(note = null, input.description, input.categoryName)
         if (input.weights.count { it.value > 0 } > SharedTextLimits.SHARES) return SaveExpenseResult.TooManyPeople
+        // Read before the save, which deletes it.
+        val leaving = input.linkTransactionId
+            ?.takeIf { repository.snapshot.value.group(input.groupId)?.paidByOther(input.payerMemberId) == true }
+            ?.let { ledger?.allTransactions?.value?.rowWithId(it) }
         return try {
             val id = repository.saveExpense(
                 ExpenseDraft(
@@ -69,7 +80,7 @@ class SaveSharedExpenseUseCase(
                     baseVersionId = input.baseVersionId,
                 ),
             )
-            SaveExpenseResult.Saved(id, title)
+            SaveExpenseResult.Saved(id, title, leftHistory = leaving)
         } catch (changed: ExpenseChanged) {
             SaveExpenseResult.Changed(changed.latestVersionId, changed.removed)
         } catch (cancelled: CancellationException) {

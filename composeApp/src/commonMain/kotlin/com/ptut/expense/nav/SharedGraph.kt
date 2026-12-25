@@ -3,6 +3,7 @@ package com.ptut.expense.nav
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
@@ -222,7 +223,12 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController, onSplit: (Spli
         val state by add.uiState.collectAsStateWithLifecycle()
         val saved by add.isSaved.collectAsStateWithLifecycle()
         val close: () -> Unit = { nav.popFrom(entry) }
-        LaunchedEffect(saved) { if (saved) close() }
+        LaunchedEffect(saved) {
+            if (!saved) return@LaunchedEffect
+            close()
+            // Someone else paid, so the purchase this was split from left History and its page would open empty.
+            if (add.leftHistory && nav.currentBackStackEntry?.destination?.hasRoute<PtutRoute.TransactionDetail>() == true) nav.popBackStack()
+        }
         AddExpenseView(
             uiState = state,
             actions = AddExpenseActions(

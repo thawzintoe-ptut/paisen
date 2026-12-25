@@ -1,6 +1,7 @@
 package com.ptut.expense.domain.shared
 
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.runSuspendCatching
 import kotlin.time.Clock
 
@@ -8,9 +9,12 @@ import kotlin.time.Clock
 class RemoveSharedExpenseUseCase(private val repository: SharedRepository) {
     suspend operator fun invoke(expenseId: String) = repository.removeExpense(expenseId)
 
-    /** Undo of a new expense. [wroteOwnRow] when its save also put the bill in History, which then goes with it. */
-    suspend fun undoNew(expenseId: String, wroteOwnRow: Boolean) =
-        if (wroteOwnRow) repository.undoNewExpense(expenseId) else repository.removeExpense(expenseId)
+    /**
+     * Undo of a new expense. [wroteOwnRow] when its save also put the bill in History, which then goes with it;
+     * [leftHistory] is the row its save took out, which comes back.
+     */
+    suspend fun undoNew(expenseId: String, wroteOwnRow: Boolean, leftHistory: Transaction? = null) =
+        if (wroteOwnRow || leftHistory != null) repository.undoNewExpense(expenseId, putBack = leftHistory) else repository.removeExpense(expenseId)
 }
 
 /** Undo of a removal or a new expense's save: the expense comes back as it was. */

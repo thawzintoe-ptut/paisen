@@ -1,6 +1,7 @@
 package com.ptut.expense.domain.shared
 
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.TransactionEdit
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
@@ -58,14 +59,18 @@ interface SharedRepository {
      * Writes a new expense, or the next version of one. When this phone's member paid in a group
      * counting in the ledger's home, the first version also records your own transaction for the
      * full amount (#32, #48), and later versions keep that transaction's amount, time and category in step.
+     * A [ExpenseDraft.linkTransactionId] someone else paid leaves History instead: it was never your money.
      */
     suspend fun saveExpense(draft: ExpenseDraft): String
 
     /** D8: a removal is a version of its own. Your transaction, if any, stays in History. */
     suspend fun removeExpense(expenseId: String)
 
-    /** Undo right after a new expense's save: the removal above, and the History row that save wrote goes too. */
-    suspend fun undoNewExpense(expenseId: String) = removeExpense(expenseId)
+    /**
+     * Undo right after a new expense's save: the removal above, and the History row that save wrote goes too.
+     * [putBack] is the row a bill someone else paid took out of History; it returns as it was.
+     */
+    suspend fun undoNewExpense(expenseId: String, putBack: Transaction? = null) = removeExpense(expenseId)
 
     suspend fun recordPayment(draft: PaymentDraft): String
 

@@ -75,6 +75,9 @@ data class SharedGroup(
 
     fun isMe(memberId: String): Boolean = memberId == meMemberId
 
+    /** Someone else paid. False while the group doesn't know which name is yours. */
+    fun paidByOther(payerMemberId: String): Boolean = meMemberId != null && !isMe(payerMemberId)
+
     /** #190: a name in a shared group has joined once an account claimed it. Me, and everyone in a group only on this phone, always have. */
     fun hasJoined(memberId: String): Boolean = !remote || isMe(memberId) || member(memberId)?.claimedByUid != null
 }

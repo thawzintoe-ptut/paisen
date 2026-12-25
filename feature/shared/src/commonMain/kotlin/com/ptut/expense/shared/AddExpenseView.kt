@@ -381,8 +381,8 @@ private fun ColumnScope.QuickSplitSheet(
         modifier = Modifier.padding(top = Spacing.sm),
     )
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-        state.lockedLine?.let {
-            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+        if (state.form.payerLocked) {
+            Text(text.expense.payerLocked, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         }
         if (quick.chips.isNotEmpty()) {
             Text(text.paidBy, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
@@ -480,13 +480,13 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SkySizes.transactionRow)
-                    .then(if (state.form.locked) Modifier else Modifier.tappable(PtutRadii.r12, Role.Button) { payerOpen = true }),
+                    .then(if (state.form.payerLocked) Modifier else Modifier.tappable(PtutRadii.r12, Role.Button) { payerOpen = true }),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             ) {
                 Text(text.shared.paidBy, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Text(state.payerName, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                if (!state.form.locked) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
+                if (!state.form.payerLocked) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
             }
             SkySegmentedToggle(
                 options = modes.map { it.label() },

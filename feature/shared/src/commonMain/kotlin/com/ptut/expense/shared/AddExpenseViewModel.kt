@@ -92,6 +92,10 @@ class AddExpenseViewModel(
     /** True once the expense is saved; the shell leaves on this. */
     val isSaved: StateFlow<Boolean> = saved.asStateFlow()
 
+    /** Set before [isSaved]: the purchase this was split from is gone, because someone else paid it. */
+    var leftHistory: Boolean = false
+        private set
+
     init {
         viewModelScope.launch {
             load()
@@ -114,6 +118,7 @@ class AddExpenseViewModel(
                 categoryId = if (current.categoryLocked) current.categoryId else savedState.get<String>(key(CATEGORY)),
                 subCategoryId = if (current.categoryLocked) current.subCategoryId else savedState.get<String>(key(SUB)),
                 rateText = savedState.get<String>(key(RATE)).orEmpty(),
+                payerMemberId = if (current.payerLocked) current.payerMemberId else savedState.get<String>(key(PAYER)) ?: current.payerMemberId,
                 splitMode = SplitMode.entries.firstOrNull { it.name == savedState.get<String>(key(MODE)) } ?: current.splitMode,
                 weightTexts = savedState.get<String>(key(WEIGHTS)).orEmpty().split(';').filter { '=' in it }
                     .associate { it.substringBefore('=') to it.substringAfter('=') },
@@ -125,7 +130,6 @@ class AddExpenseViewModel(
                     amountText = savedState.get<String>(key(AMOUNT)).orEmpty(),
                     currency = savedState.get<String>(key(CURRENCY))?.let(Currencies::of) ?: current.currency,
                     occurredAtEpochMillis = savedState.get<Long>(key(TIME)),
-                    payerMemberId = savedState.get<String>(key(PAYER)) ?: current.payerMemberId,
                 )
             }
         }
@@ -254,12 +258,12 @@ class AddExpenseViewModel(
 
     fun setCategory(id: String) = form.update { if (it.categoryLocked) it else it.copy(categoryId = id, subCategoryId = null) }
 
-    fun setPayer(memberId: String) = unlocked { it.copy(payerMemberId = memberId) }
+    fun setPayer(memberId: String) = form.update { if (it.payerLocked) it else it.copy(payerMemberId = memberId) }
 
     /** A row in the sheet: payer and split change together. A locked payer stays (#186). */
     fun setQuickSplit(payerId: String, choice: QuickSplit) {
         val members = currentMembers() ?: return
-        form.update { if (it.locked && it.payerMemberId != payerId) it else it.withQuick(payerId, choice, members) }
+        form.update { if (it.payerLocked && it.payerMemberId != payerId) it else it.withQuick(payerId, choice, members) }
     }
 
     /** A payer chip: Owed the full amount moves with the payer, any other split keeps its parts. */
@@ -267,9 +271,15 @@ class AddExpenseViewModel(
         val current = snapshot.value
         val group = current.group(groupId) ?: return
         val members = membersOf(current, group, form.value.splitMode)
-        unlocked {
-            // With three or more the ticks say who is in, and a new payer leaves them as they are.
-            if (members.size == 2 && it.quickIn(group, members) == QuickSplit.OwedInFull) it.withQuick(payerId, QuickSplit.OwedInFull, members) else it.copy(payerMemberId = payerId)
+        form.update {
+            when {
+                it.payerLocked -> it
+
+                // With three or more the ticks say who is in, and a new payer leaves them as they are.
+                members.size == 2 && it.quickIn(group, members) == QuickSplit.OwedInFull -> it.withQuick(payerId, QuickSplit.OwedInFull, members)
+
+                else -> it.copy(payerMemberId = payerId)
+            }
         }
     }
 
@@ -364,6 +374,7 @@ class AddExpenseViewModel(
                     val removeExpense = removeExpense
                     // A purchase shared from History was there before this save, so Undo leaves it.
                     val wroteOwnRow = transactionId == null
+                    leftHistory = result.leftHistory != null
                     // "Added Dinner · you are owed ฿320": the result line's meaning, said once more.
                     toasts?.show(
                         ToastMessage(
@@ -373,7 +384,7 @@ class AddExpenseViewModel(
                                 listOfNotNull(text.added(result.title), group.name, state.meaning).joinToString(Separators.DOT)
                             },
                             // #66: Undo takes back only a new expense; an edit has no version to step back to here.
-                            action = if (expenseId == null) toasts.undo { removeExpense.undoNew(result.expenseId, wroteOwnRow) } else null,
+                            action = if (expenseId == null) toasts.undo { removeExpense.undoNew(result.expenseId, wroteOwnRow, result.leftHistory) } else null,
                         ),
                     )
                     saved.value = true

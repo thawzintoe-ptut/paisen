@@ -64,13 +64,20 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             canSave = form.loaded && !form.saving && missing == null,
             lockedLine = if (form.locked) text.locked else null,
             hint = missing.takeIf { form.loaded && !form.saving },
-            historyLine = inGroup?.takeIf { missing == null && writesHistory(group, form) }?.let { text.alsoInHistory(it.formatCompact(group.moneyFormat())) },
+            historyLine = inGroup?.takeIf { missing == null }?.let { historyLine(group, form, it) },
         )
     }
 
-    /** As the repository decides it: my own row, for a new bill I paid in a group that counts in the home money. */
-    private fun writesHistory(group: SharedGroup, form: ExpenseForm): Boolean =
-        !isEdit && !form.locked && group.currency == Home.money.code && group.meMemberId != null && (form.payerMemberId ?: group.meMemberId) == group.meMemberId
+    /** As the repository decides it: a new bill I paid writes my own row, and a purchase someone else paid takes it out. */
+    private fun historyLine(group: SharedGroup, form: ExpenseForm, inGroup: Satang): String? {
+        val text = AppText.copy.shared.expense
+        val payer = form.payerMemberId ?: group.meMemberId ?: return null
+        return when {
+            isEdit -> null
+            form.locked -> text.leavesHistory(group.displayName(payer)).takeIf { group.paidByOther(payer) }
+            else -> text.alsoInHistory(inGroup.formatCompact(group.moneyFormat())).takeIf { group.isMe(payer) && group.currency == Home.money.code }
+        }
+    }
 
     /** #216: the first thing Save still needs, in the order the form asks for it; null when nothing. */
     private fun missingFor(group: SharedGroup, form: ExpenseForm, amount: Long?, inGroup: Satang?, check: SplitCheck?): String? {
@@ -140,7 +147,7 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
         val named = !many && ordered.size == 2 && ordered.first().isMe
         val among = if (many) form.equalAmong(group, members) else null
         val byHandNow = if (many) among == null else current == null
-        val payers = if (form.locked) ordered.filter { it.id == payerId } else ordered
+        val payers = if (form.payerLocked) ordered.filter { it.id == payerId } else ordered
 
         fun label(payer: SplitMember, choice: QuickSplit): String = when {
             choice == QuickSplit.Equally && payer.isMe -> text.quickYouEqual

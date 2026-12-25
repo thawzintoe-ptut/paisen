@@ -46,7 +46,7 @@ val sharedUseCases: Module = module {
 
     factory { CreatePersonGroupUseCase(get()) }
     factory { SavePromptPayUseCase(get()) }
-    factory { SaveSharedExpenseUseCase(get()) }
+    factory { SaveSharedExpenseUseCase(get(), ledger = get()) }
     factory { RemoveSharedExpenseUseCase(get()) }
     factory { RestoreSharedExpenseUseCase(get()) }
     factory { RecordPaymentUseCase(get()) }
