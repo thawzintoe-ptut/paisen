@@ -4,16 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
+<meta name="theme-color" content="#1E1E5D">
 <title>PaiSeN: Slip Expense Tracker</title>
 <meta name="description" content="Your bank slips become your spending record, read on your phone. Free on Google Play, with no account and no ads.">
 <meta property="og:title" content="PaiSeN: Slip Expense Tracker">
 <meta property="og:description" content="Bank slips become your spending record, read on your phone. Free on Google Play.">
-<meta property="og:image" content="https://paisen-expense.web.app/assets/og.png">
+<meta property="og:image" content="https://paisen-expense.web.app/assets/og.png?v=2">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta property="og:url" content="https://paisen-expense.web.app/">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://paisen-expense.web.app/">
-<link rel="icon" href="assets/icon-192.png">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<!-- Raise ?v= when an icon changes: browsers keep the old one for as long as its address stays the same. -->
+<link rel="icon" href="favicon.ico?v=2" sizes="32x32">
+<link rel="icon" href="assets/icon.svg?v=2" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png?v=2" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
 <script>document.documentElement.classList.add("js");</script>
 <style>
   /* Static on purpose: no analytics, no third-party requests. Geist is the app's own font (OFL).
@@ -26,68 +32,94 @@
   :root {
     --main: #1E1E5D; --on-main: #FFFFFF; --soft: #DDE1FF; --ink: #17171B; --surface: #EEEEF2; --paper: #FFFFFF;
     --slate: #5C5C66; --line: #D5D5DC; --accent: #4655E0; --quiet-on-main: #D6D7F0; --attention: #FFC93C;
+    --good: #0A7540; --bad: #A8271F; --deep: #2F2F80; --edge: #B9B9C6;
     --food: #FFE3D0; --on-food: #A84A0E;
-    --field: linear-gradient(135deg, #FAFAFC 10%, #E3E3EA 60%); --on-field: #17171B;
     --sans: "Geist", "Myanmar Sangam MN", "Noto Sans Myanmar", "Padauk", system-ui, -apple-system, sans-serif;
     --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    --quiet: var(--slate); --focus: var(--accent);
+    --right: polygon(0 calc(50% - 1px), calc(100% - 10px) calc(50% - 1px), calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, calc(100% - 10px) calc(50% + 1px), 0 calc(50% + 1px));
+    --down: polygon(calc(50% - 1px) 0, calc(50% - 1px) calc(100% - 10px), 0 calc(100% - 10px), 50% 100%, 100% calc(100% - 10px), calc(50% + 1px) calc(100% - 10px), calc(50% + 1px) 0);
+    --left: polygon(100% calc(50% - 1px), 10px calc(50% - 1px), 10px 0, 0 50%, 10px 100%, 10px calc(50% + 1px), 100% calc(50% + 1px));
+    --up: polygon(calc(50% - 1px) 100%, calc(50% - 1px) 10px, 0 10px, 50% 0, 100% 10px, calc(50% + 1px) 10px, calc(50% + 1px) 100%);
   }
 
   * { box-sizing: border-box; }
   html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-  body { margin: 0; background: var(--surface); color: var(--ink); font: 400 17px/1.55 var(--sans); }
-  html[lang="my"] body { line-height: 1.85; }
-  img { display: block; max-width: 100%; }
+  body { margin: 0; background: var(--surface); color: var(--ink); font: 400 17px/1.55 var(--sans); overflow-x: clip; }
+  body:lang(my) { line-height: 1.85; }
+  img, svg { display: block; max-width: 100%; }
   a { color: inherit; }
-  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
-  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
+  ul, ol, dl, dd, figure { list-style: none; margin: 0; padding: 0; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 6px; }
+  .wrap { max-width: 1112px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-  /* Top bar */
-  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; padding-bottom: 14px; }
-  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 19px; letter-spacing: -0.01em; text-decoration: none; }
-  .brand img { width: 32px; height: 32px; border-radius: 9px; }
-  .lang { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); }
-  .lang button { font: inherit; font-size: 14px; line-height: 1; color: var(--slate); background: none; border: 0; border-radius: 999px; padding: 9px 13px; min-height: 36px; cursor: pointer; }
-  .lang button[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
+  /* One idea per band, as on the brand panels */
+  .band { padding: 64px 0; }
+  .white { background: var(--paper); }
+  .lilac { background: var(--soft); --quiet: #3F3F55; }
+  .navy { background: var(--main); color: var(--on-main); --quiet: var(--quiet-on-main); --focus: var(--attention); }
+  .intro { margin: 0 0 32px; max-width: 36em; color: var(--quiet); font-size: 18px; text-wrap: pretty; }
+  h1 { font-weight: 500; font-size: clamp(2.6rem, 10.5vw, 4.6rem); line-height: 1; letter-spacing: -0.045em; margin: 0 0 18px; max-width: 11ch; text-wrap: balance; }
+  h1:lang(my) { font-size: clamp(1.9rem, 6.5vw, 3.1rem); line-height: 1.45; letter-spacing: 0; max-width: 16ch; }
+  h2 { font-weight: 500; font-size: clamp(2rem, 6.4vw, 3.4rem); line-height: 1.04; letter-spacing: -0.04em; margin: 0 0 18px; max-width: 17ch; text-wrap: balance; }
+  h2:lang(my) { font-size: clamp(1.5rem, 4.4vw, 2.2rem); line-height: 1.6; letter-spacing: 0; max-width: 24ch; }
+  h3 { font-weight: 500; font-size: 1.2rem; line-height: 1.3; letter-spacing: -0.01em; margin: 0 0 4px; }
+  h3:lang(my) { line-height: 1.7; letter-spacing: 0; }
+  p { max-width: 38em; }
+  h2 + .turn, h2 + .strip, h2 + .promises, h2 + .tabs, .split + .numbers, .cut + p { margin-top: 32px; }
 
-  /* Hero: the light ground the icon sits on, with a slip turning into a ledger row */
-  .hero { background: var(--field); color: var(--on-field); border-radius: 0 0 36px 36px; }
-  .hero .wrap { display: grid; gap: 36px; padding-top: 28px; padding-bottom: 44px; }
-  h1 { font-weight: 500; font-size: clamp(2.5rem, 9vw, 4.4rem); line-height: 1.02; letter-spacing: -0.04em; margin: 0 0 18px; max-width: 13ch; text-wrap: balance; }
-  html[lang="my"] h1 { font-size: clamp(1.9rem, 6.5vw, 3.1rem); line-height: 1.45; letter-spacing: 0; max-width: 16ch; text-wrap: balance; }
+  /* First screen: the coin behind the long hill */
+  .hero { padding: 0; overflow: hidden; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding-top: 14px; }
+  .brand { display: inline-flex; margin-right: auto; padding: 6px 0; }
+  .brand svg { width: auto; height: 34px; }
+  .jump { order: 3; display: flex; gap: 22px; width: 100%; font-size: 15px; }
+  .jump a { padding: 10px 0; color: var(--quiet); text-decoration: none; }
+  .jump a:hover { color: var(--on-main); text-decoration: underline; text-underline-offset: 5px; }
+  .lang { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--deep); }
+  .lang button { font: inherit; font-size: 14px; line-height: 1; color: var(--quiet-on-main); background: none; border: 0; border-radius: 999px; padding: 9px 13px; min-height: 38px; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--paper); color: var(--main); }
+  .pitch { position: relative; padding-top: 28px; }
   .keep { white-space: nowrap; }
-  .lead { margin: 0 0 24px; max-width: 34em; font-size: 18px; }
+  .lead { margin: 0 0 24px; max-width: 30em; font-size: 18px; text-wrap: pretty; }
   .cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
   /* Google's badge file carries its own clear space; the margin lines its edge up with the text. */
   .play { display: inline-block; margin: -12px 0 -12px -12px; }
+  .hero .play img, .next .play img { width: 220px; height: auto; }
   html:not([lang="my"]) .play .my, html[lang="my"] .play .en { display: none; }
   .steps .play { margin: 0 0 -12px -12px; }
-  .fine { margin: 16px 0 0; font-size: 15px; opacity: 0.8; }
+  .fine { margin: 18px 0 0; font-size: 15px; color: var(--quiet); max-width: 30em; }
+  .hill { width: 280px; height: auto; margin: 6px 0 0 auto; overflow: visible; }
 
-  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 999px; font-weight: 600; font-size: 16px; text-decoration: none; border: 1.5px solid var(--ink); }
-  .btn.primary { border-color: var(--main); background: var(--main); color: var(--on-main); }
-  .btn.ghost { background: transparent; color: var(--ink); }
-  .hero .btn.ghost { border-color: var(--on-field); color: var(--on-field); }
+  /* The logo moves once, 900 ms, then holds (Motion.kt) */
+  @keyframes drop { 0% { transform: translateY(-34px); opacity: 0; } 15% { opacity: 1; animation-timing-function: cubic-bezier(.4, 0, 1, 1); } 65% { transform: translateY(6px); animation-timing-function: cubic-bezier(.2, .8, .2, 1); } 100% { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: no-preference) { .coin { animation: drop 0.9s both; } .hill .coin { animation-delay: 0.25s; } }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 0 24px; border-radius: 999px; font: 500 16px/1.2 var(--sans); text-decoration: none; border: 1.5px solid var(--main); cursor: pointer; }
+  .btn.primary { background: var(--main); color: var(--on-main); }
+  .btn.ghost { background: transparent; color: var(--main); }
+  .navy .btn.ghost { border-color: var(--on-main); color: var(--on-main); }
   .btn.small { min-height: 44px; padding: 0 18px; font-size: 15px; margin-top: 12px; }
 
-  .demo { margin: 0; position: relative; max-width: 380px; width: 100%; justify-self: center; }
-  .slip { position: relative; background: #FFFFFF; color: var(--ink); padding: 20px 20px 26px; transform: rotate(-2.5deg); box-shadow: 0 18px 40px rgba(23, 23, 27, 0.16);
+  /* A slip turns into a row */
+  .turn { display: grid; justify-items: center; }
+  .slip { position: relative; width: 100%; max-width: 330px; background: #FFFFFF; color: var(--ink); padding: 22px 22px 30px; transform: rotate(-2.5deg);
     -webkit-mask: radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 0 / 16px 100% repeat-x;
             mask: radial-gradient(circle at 8px 100%, transparent 6px, #000 6.5px) 0 0 / 16px 100% repeat-x; }
-  .slip .done { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: #0A7540; }
+  .slip .done { display: flex; align-items: center; gap: 8px; font-weight: 500; font-size: 15px; color: var(--good); }
   .slip .amount { font: 400 2.3rem/1.1 var(--mono); letter-spacing: -0.02em; margin: 10px 0 14px; }
-  .slip dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0; font: 400 13px/1.4 var(--mono); }
+  .slip dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font: 400 13px/1.4 var(--mono); }
   .slip dt { color: var(--slate); }
-  .slip dd { margin: 0; text-align: right; }
-  .thread { height: 34px; width: 2px; margin: 0 auto; background: repeating-linear-gradient(to bottom, var(--accent) 0 5px, transparent 5px 10px); }
-  .row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; background: var(--paper); color: var(--ink); border-radius: 22px; padding: 14px 18px 14px 14px; box-shadow: 0 10px 30px rgba(23, 23, 27, 0.12); }
+  .slip dd { text-align: right; }
+  .turn .pocket { width: 150px; height: auto; margin: 26px 0; }
+  .row { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; width: 100%; max-width: 360px; background: var(--paper); color: var(--ink); border-radius: 22px; padding: 16px 18px 16px 14px; }
   .row .glyph { width: 48px; height: 48px; border-radius: 50%; background: var(--food); color: var(--on-food); display: grid; place-items: center; }
   .row .name { font: 500 17px/1.3 var(--sans); }
   .row .sub { color: var(--slate); font-size: 14px; line-height: 1.4; }
-  .row .money { color: var(--ink); font: 500 22px/1.2 var(--sans); letter-spacing: -0.02em; }
-  .demo figcaption { margin-top: 14px; font-size: 14px; opacity: 0.8; text-align: center; }
+  .row .money { font: 500 22px/1.2 var(--sans); letter-spacing: -0.02em; }
 
-  /* The amount rolls like the app's odometer (SkyRollingAmount), once, on load. */
+  /* The amount rolls like the app's odometer (SkyRollingAmount), once, when it comes into view. */
   .odo { display: inline-flex; align-items: flex-start; line-height: 1.15em; }
   .odo > span { display: block; height: 1.15em; }
   .reel { overflow: hidden; }
@@ -96,75 +128,443 @@
   .js .odo:not(.run) .reel > span { transform: translateY(0); transition: none; }
   @media (prefers-reduced-motion: reduce) { .reel > span { transition: none; } html { scroll-behavior: auto; } }
 
-  /* Sections */
-  section.block { padding-top: 56px; }
-  h2 { font-weight: 500; font-size: 1.85rem; line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 18px; text-wrap: balance; }
-  html[lang="my"] h2 { font-size: 1.5rem; line-height: 1.6; letter-spacing: 0; }
-  h3 { font-weight: 600; font-size: 1.15rem; line-height: 1.3; margin: 0 0 4px; }
-  html[lang="my"] h3 { line-height: 1.7; }
-  p { max-width: 38em; }
-
-  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); margin-bottom: 22px; }
-  .tabs button { font: inherit; font-weight: 600; font-size: 15px; color: var(--slate); background: none; border: 0; border-radius: 999px; padding: 0 20px; min-height: 44px; cursor: pointer; }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); margin-bottom: 26px; }
+  .tabs button { font: inherit; font-weight: 500; font-size: 15px; color: var(--slate); background: none; border: 0; border-radius: 999px; padding: 0 20px; min-height: 44px; cursor: pointer; }
   .tabs button[aria-selected="true"] { background: var(--main); color: var(--on-main); }
-
-  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; max-width: 640px; }
+  .steps { counter-reset: step; max-width: 640px; }
   .steps > li { counter-increment: step; position: relative; padding: 0 0 26px 58px; }
-  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--main); color: var(--on-main); font-weight: 600; display: grid; place-items: center; }
+  .steps > li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; background: var(--main); color: var(--on-main); font-weight: 500; display: grid; place-items: center; }
   .steps > li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 46px; bottom: 6px; width: 2px; background: var(--line); }
   .steps p { margin: 0; color: var(--slate); }
   .note { color: var(--slate); font-size: 15px; margin: 0 0 22px; }
   .panel > .note:last-child { margin: 4px 0 0; }
 
-  .strip { list-style: none; margin: 0 -16px; padding: 4px 16px 12px; display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: thin; }
+  .strip { margin: 0 -16px; padding: 4px 16px 12px; display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-left: 16px; scrollbar-width: thin; }
   .strip li { flex: 0 0 210px; scroll-snap-align: start; }
-  .strip img { width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; border-radius: 26px; border: 1px solid var(--line); background: var(--paper); }
-  .strip h3 { margin-top: 12px; font-size: 1rem; }
-  .strip p { margin: 0; color: var(--slate); font-size: 14px; line-height: 1.45; }
-  html[lang="my"] .strip p { line-height: 1.8; }
+  .strip img { width: 100%; height: auto; aspect-ratio: 9 / 20; object-fit: cover; border-radius: 26px; background: var(--paper); }
+  .strip h3 { margin-top: 14px; font-size: 1.05rem; }
+  .strip p { margin: 0; color: var(--quiet); font-size: 15px; line-height: 1.45; }
+  .strip p:lang(my) { line-height: 1.8; }
 
-  .promises { list-style: none; margin: 0; padding: 0; display: grid; gap: 22px; max-width: 760px; }
+  .promises { display: grid; gap: 22px; max-width: 760px; }
   .promises li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
   .promises .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; color: var(--main); }
   .promises p { margin: 0; color: var(--slate); }
-  .more { display: inline-block; margin-top: 20px; font-weight: 600; color: var(--accent); }
+  .more { display: inline-block; margin-top: 24px; padding: 8px 0; font-weight: 500; color: var(--accent); text-underline-offset: 4px; }
+  .navy .more { color: var(--on-main); }
+
+  /* Flow boxes. The arrow is one clipped box in the gap after a node, so it needs no drawing. */
+  .node { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 72px; padding: 14px 18px; border-radius: 18px; background: var(--paper); border: 1.5px solid var(--edge); }
+  .node b { font-weight: 500; line-height: 1.28; }
+  .node span { color: var(--slate); font-size: 15px; line-height: 1.4; }
+  .node.you { background: var(--soft); border-color: var(--soft); color: var(--main); }
+  .node.you span { color: var(--main); }
+  .node.ask { border-color: var(--accent); border-width: 2px; border-radius: 36px; padding: 14px 26px; }
+  .node.out { background: none; border: 2px dashed #7A7A88; }
+  .node.end { background: var(--attention); border-color: var(--attention); }
+  .node.end span { color: var(--ink); }
+  .go-r::after, .go-d::after, .go-l::after { content: ""; position: absolute; background: var(--accent); }
+  .go-r::after { left: calc(100% + 2px); top: calc(50% - 7px); width: calc(var(--gap) - 4px); height: 14px; clip-path: var(--right); }
+  .go-l::after { right: calc(100% + 2px); top: calc(50% - 7px); width: calc(var(--gap) - 4px); height: 14px; clip-path: var(--left); }
+  .go-d::after { top: calc(100% + 2px); left: 40px; width: 14px; height: calc(var(--gap) - 4px); clip-path: var(--down); }
+  .key { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 30px; font-size: 15px; color: var(--quiet); }
+  .key li { display: flex; align-items: center; gap: 10px; }
+  .key i { width: 30px; height: 20px; border-radius: 6px; border: 1.5px solid var(--edge); background: var(--paper); }
+  .key .you { background: var(--soft); border-color: var(--soft); }
+  .key .out { background: none; border: 2px dashed #7A7A88; }
+  .key .end { background: var(--attention); border-color: var(--attention); }
+  .key .ask { border: 2px solid var(--accent); border-radius: 10px; }
+
+  /* The loop */
+  .loop { --gap: 34px; display: grid; gap: var(--gap); justify-items: center; }
+  .loop img { width: 220px; height: auto; border-radius: 26px; box-shadow: 0 0 0 8px #101018, 0 0 0 10px #8C8CA6; margin-bottom: 8px; }
+  .loop ol { display: grid; gap: var(--gap); width: 100%; max-width: 420px; }
+  .loop .node { color: var(--ink); border: 0; padding: 20px 24px; }
+  .loop .node b { font-size: 1.2rem; }
+  .loop .node span { font-size: 16px; }
+  .loop .node::after { background: var(--soft); }
+
+  /* User stories */
+  .stories li { display: grid; grid-template-columns: 52px 1fr; gap: 6px 18px; padding: 24px 0; border-top: 1px solid var(--line); }
+  .stories li:last-child { border-bottom: 1px solid var(--line); }
+  .disc { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--b); color: var(--f); }
+  .disc svg { width: 46%; height: 46%; }
+  .stories p { margin: 0; }
+  .story { font-size: 1.15rem; line-height: 1.38; color: var(--slate); text-wrap: pretty; }
+  .story b { font-weight: 500; color: var(--ink); }
+  .done-when { grid-column: 2; font-size: 16px; line-height: 1.45; }
+  .done-when b { font-weight: 500; }
+
+  /* The first version */
+  .cut { display: grid; gap: 26px; }
+  .cut > div { display: grid; gap: 14px; }
+  .cut .areas { display: grid; gap: 18px; }
+  .cut h4 { margin: 0 0 8px; font-weight: 500; font-size: 15px; color: var(--slate); }
+  .cut .head p { margin: 0; color: var(--slate); font-size: 15px; }
+  .cut .areas ul { display: flex; flex-wrap: wrap; gap: 8px; }
+  .cut .areas li { padding: 10px 14px; border-radius: 12px; font-size: 16px; line-height: 1.25; background: var(--paper); font-weight: 500; }
+  .cut .off .areas li { background: none; border: 1.5px solid #A9A9B8; color: var(--slate); font-weight: 400; }
+  .cut .stop { position: relative; height: 6px; border-radius: 3px; background: var(--attention); margin: 14px 0; }
+  .cut .stop span { position: absolute; right: 0; top: 50%; transform: translateY(-50%); background: var(--attention); border-radius: 999px; padding: 8px 18px; font-size: 15px; font-weight: 500; line-height: 1.2; }
+  .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 22px; }
+  .numbers dt { font-weight: 500; font-size: 2.6rem; line-height: 1; letter-spacing: -0.04em; }
+  .numbers dd { margin-top: 10px; color: var(--quiet); font-size: 15px; line-height: 1.4; }
+  .numbers div { display: flex; flex-direction: column; }
+
+  /* First run, and three ways in: both end on one tall "Today" */
+  .ways { --gap: 36px; display: grid; gap: var(--gap); }
+  .ways .today { justify-content: center; font-size: 1.05rem; }
+  .ways .today b { font-size: 1.7rem; letter-spacing: -0.03em; line-height: 1.1; }
+  .first { display: grid; gap: var(--gap); }
+  .first > li { display: grid; gap: 12px; }
+  .first .picks { display: grid; gap: 10px; padding-left: 28px; border-left: 2px solid var(--accent); margin-left: 20px; }
+  .lanes { display: grid; gap: 40px; }
+  .lanes h3 { font-size: 1.5rem; letter-spacing: -0.03em; margin-bottom: 0; }
+  .lanes .head p { margin: 2px 0 14px; color: var(--slate); }
+  .lanes ol { --gap: 30px; display: grid; gap: var(--gap); }
+
+  /* A shared trip */
+  .trip { --gap: 30px; display: grid; gap: var(--gap); }
+  .trip .who { font-size: 14px; font-weight: 500; color: var(--accent); line-height: 1.4; }
+  .trip .end .who, .trip .you .who { color: inherit; }
+  .lane { display: none; }
+  .facts { display: grid; gap: 20px; margin-top: 40px; }
+  .facts h3 { margin-bottom: 2px; }
+  .facts p { margin: 0; color: var(--quiet); }
+
+  /* Reading a slip */
+  .read { --gap: 34px; display: grid; gap: var(--gap); }
+  .read > li { display: grid; gap: 10px; }
+  .exit { position: relative; margin: 0 0 0 58px; padding: 10px 16px 10px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 16px; }
+  .exit b { font-weight: 500; color: var(--accent); }
+  .exit span { padding: 6px 14px; border-radius: 12px; background: var(--paper); border: 1.5px solid var(--edge); font-size: 15px; line-height: 1.35; }
+
+  /* App map */
+  .map { --gap: 44px; display: grid; gap: var(--gap); }
+  .phone { border: 2px solid var(--soft); border-radius: 30px; background: #26266B; padding: 20px 16px 16px; }
+  .map h3 { color: var(--quiet); font-size: 1rem; margin-bottom: 12px; }
+  .layers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .layers li { grid-column: span 6; }
+  .layers .half { grid-column: span 3; }
+  .layers .third { grid-column: span 6; }
+  .map .node { background: var(--deep); border: 0; color: var(--on-main); min-height: 64px; }
+  .map .node span { color: var(--quiet); }
+  .map .node.end { background: var(--attention); color: var(--ink); }
+  .map .node.end span { color: var(--ink); }
+  .net { position: relative; }
+  .net ul { display: grid; gap: 10px; }
+  .net .node { background: none; border: 2px dashed var(--soft); }
+  .net::before { content: ""; position: absolute; left: 40px; bottom: calc(100% + 4px); width: 14px; height: calc(var(--gap) - 8px); background: var(--attention); clip-path: var(--down); }
+
+  /* Release */
+  .ship { --gap: 30px; display: grid; gap: var(--gap); }
+
+  .rules { display: grid; gap: 0 48px; }
+  .rules li { padding: 20px 0; border-top: 1px solid var(--line); }
+  .rules p { margin: 0 0 12px; color: var(--slate); }
+  .tag { display: inline-block; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 500; line-height: 1.3; background: var(--soft); color: var(--main); }
+  .tag.hard { background: var(--main); color: var(--on-main); }
+
+  /* Brand */
+  .build { display: grid; gap: 32px; }
+  .build > svg { width: 100%; height: auto; max-width: 620px; }
+  .measure { display: grid; gap: 20px; }
+  .measure div { display: grid; grid-template-columns: 72px 1fr; gap: 0 14px; align-items: baseline; }
+  .measure dt { font-size: 2.1rem; line-height: 1; font-weight: 500; letter-spacing: -0.04em; color: var(--main); }
+  .measure dd { color: var(--slate); }
+  .measure b { display: block; font-weight: 500; color: var(--ink); }
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tile { display: flex; flex-direction: column; justify-content: space-between; gap: 22px; min-height: 250px; padding: 26px 18px 20px; background: var(--g); color: var(--t, var(--ink)); }
+  .tile .pic { flex: 1; display: grid; place-items: center; }
+  .tile .pic svg { width: auto; height: 104px; }
+  .tile p { margin: 0; font-size: 15px; line-height: 1.38; }
+  .tile b { display: block; font-weight: 500; font-size: 16px; }
+  .tile.wide { grid-column: span 2; }
+  .tile.wide .pic svg { height: 92px; }
+  .bad { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
+  .bad .pic { height: 150px; border-radius: 22px; background: var(--surface); display: grid; place-items: center; overflow: hidden; }
+  .bad .pic svg { width: auto; height: 84px; overflow: visible; }
+  .bad p { margin: 10px 0 0; font-size: 16px; line-height: 1.35; display: grid; grid-template-columns: 20px 1fr; gap: 9px; }
+  .bad p::before { content: "×"; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: var(--bad); color: #FFFFFF; font: 500 16px/19px var(--sans); text-align: center; }
+
+  .mix { display: flex; height: clamp(110px, 18vw, 190px); border-radius: 22px; overflow: hidden; margin-bottom: 36px; outline: 1.5px solid var(--edge); }
+  .mix i { flex: var(--n); background: var(--c); }
+  .swatches { display: grid; gap: 20px 28px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .swatches li::before { content: ""; display: block; width: 44px; height: 44px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1.5px rgba(23, 23, 27, 0.14); margin-bottom: 10px; }
+  .swatches b { display: block; font-weight: 500; }
+  .swatches code, .swatches span { display: block; font: 400 15px/1.4 var(--sans); color: var(--slate); }
+  .swatches code { color: var(--ink); }
+  .pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 48px; border-radius: 22px; overflow: hidden; }
+  .pairs li { background: var(--g); color: var(--t); padding: 18px; min-height: 170px; display: flex; flex-direction: column; justify-content: space-between; }
+  .pairs .n { font-size: 2.4rem; line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
+  .pairs p { margin: 0; font-size: 15px; line-height: 1.35; color: var(--p, inherit); }
+  .pairs b { font-weight: 500; }
+
+  .aa { font-size: clamp(8rem, 30vw, 17rem); font-weight: 500; line-height: 0.9; letter-spacing: -0.05em; margin: 0 0 24px -0.03em; }
+  .sizes div { display: grid; gap: 2px; padding: 16px 0; border-top: 1px solid var(--line); }
+  .sizes dt { font-size: 15px; color: var(--slate); }
+  .sizes dt b { font-weight: 500; color: var(--ink); }
+  .sizes dd { line-height: 1.2; overflow-wrap: anywhere; }
+  .big { display: flex; justify-content: center; align-items: flex-start; line-height: 1; margin: 56px 0 28px; font-size: clamp(5rem, 25vw, 15rem); font-weight: 500; letter-spacing: -0.045em; }
+  .big .b { font-size: 0.386em; font-weight: 400; margin: 0.32em 0.1em 0 0; }
+  .big .c { font-size: 0.318em; align-self: flex-end; margin: 0 0 0.3em 0.1em; color: #6E6E78; letter-spacing: -0.02em; }
+
+  .cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 12px; text-align: center; font-size: 16px; line-height: 1.35; }
+  .cats .disc { width: 72px; height: 72px; margin: 0 auto 10px; }
+  .glyphs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 26px 8px; justify-items: center; margin: 36px 0; padding: 32px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .glyphs svg { width: 32px; height: 32px; }
+
+  .crew { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 16px; text-align: center; }
+  .crew svg { width: min(100%, 170px); height: auto; margin: 0 auto 18px; overflow: visible; }
+  .crew p { margin: 0 auto; color: var(--quiet); font-size: 16px; line-height: 1.4; }
+  .crew h3 { margin: 0; }
+  .crew li:nth-child(odd) svg { transform: rotate(-5deg); }
+  .crew li:nth-child(even) svg { transform: rotate(5deg); }
+
+  .move { display: grid; gap: 28px; }
+  .stage { display: grid; place-items: center; background: var(--paper); border-radius: 28px; min-height: 280px; }
+  .stage svg { width: auto; height: 170px; overflow: visible; }
+  .curves div { display: grid; grid-template-columns: 1fr auto; gap: 0 16px; padding: 13px 0; border-top: 1px solid var(--line); }
+  .curves dt { font-weight: 500; }
+  .curves dd { color: var(--slate); font-size: 16px; }
+  .curves .v { font: 400 14px/1.8 var(--mono); }
+
+  .says { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .says th { text-align: left; font-weight: 500; padding: 0 20px 12px 0; }
+  .says td { padding: 18px 20px 18px 0; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.4; width: 50%; }
+  .says td:first-child { font-size: 1.15rem; font-weight: 500; }
+  .says td:last-child { color: var(--slate); }
+  .says .yes { color: var(--good); }
+  .says .no { color: var(--bad); }
 
   /* The end: the app's navy card, the one that waits for the reader */
-  .next { background: var(--main); color: var(--on-main); border-radius: 28px; padding: 28px 24px 30px; }
-  .next .icon { width: 48px; height: 48px; border-radius: 50%; background: var(--attention); color: var(--ink); display: grid; place-items: center; margin-bottom: 18px; }
-  .next :focus-visible { outline-color: var(--on-main); }
-  .note.end { margin: 22px 0 0; color: var(--quiet-on-main); }
+  .next { padding: 64px 0; }
+  .next .wrap { display: grid; gap: 30px; align-items: center; }
+  .next .pal { width: 190px; height: auto; overflow: visible; transform: rotate(6deg); justify-self: center; }
+  .note.end { margin: 26px 0 0; color: var(--quiet); }
   .note.end a { color: var(--on-main); }
 
-  footer { margin-top: 64px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--slate); font-size: 14px; }
+  footer { padding: 28px 0 40px; color: var(--slate); font-size: 15px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center; }
-  footer p { margin: 0; flex: 1 1 260px; }
+  footer p { margin: 0; flex: 1 1 320px; max-width: 46em; }
+  footer a { padding: 8px 0; }
 
-  @media (min-width: 900px) {
-    .hero .wrap { grid-template-columns: 1.15fr 0.85fr; align-items: center; padding-top: 48px; padding-bottom: 72px; }
+  @media (max-width: 599px) {
+    .says, .says tbody, .says tr, .says td { display: block; width: auto; }
+    .says thead { position: absolute; clip-path: inset(50%); }
+    .cut .areas > div:empty { display: none; }
+    .says tr { border-top: 1px solid var(--line); padding: 16px 0; }
+    .says td { border: 0; padding: 0; }
+    .says td + td { margin-top: 6px; }
+    .says td + td::before { content: "Not: "; color: var(--bad); font-weight: 500; }
+  }
+
+  /* Below the desktop size the flows run down the page, so the arrows do too. */
+  @media (max-width: 999px) {
+    .first > li { position: relative; }
+    .first .go-d::after { content: none; }
+    .first > li::after { content: ""; position: absolute; left: 14px; top: calc(100% - 1px); width: 14px; height: calc(var(--gap) - 2px); background: var(--accent); clip-path: var(--down); }
+    .first .picks { margin-top: -12px; padding-top: 12px; }
+    .first .go-r::after, .lanes ol li:last-child::after { content: "Straight to Today"; position: static; width: auto; height: auto; clip-path: none; background: none; color: var(--main); font-size: 15px; line-height: 1.4; }
+    .lanes ol li:last-child:not(.you)::after { color: var(--slate); }
+    .reading .pal { width: 130px; height: auto; margin: 28px 0 0 auto; overflow: visible; }
+    .read .ask { --gap: 98px; }
+    .exit { min-height: 34px; }
+  }
+
+  @media (min-width: 600px) {
+    .numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .facts, .rules { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .facts { gap: 24px 40px; }
+    .layers .third { grid-column: span 2; }
+    .bad, .crew, .pairs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .swatches { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .cats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .glyphs { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .sizes div { grid-template-columns: 240px 1fr; align-items: center; }
+    .cut .areas { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cut .areas ul { flex-direction: column; }
+    .jump { order: 0; width: auto; }
+  }
+
+  @media (min-width: 1000px) {
+    .band { padding: 104px 0; }
+    .intro { margin-bottom: 48px; font-size: 19px; }
+    h2 + .turn, h2 + .strip, h2 + .promises, .cut + p { margin-top: 48px; }
+    .split .intro { margin-bottom: 18px; }
+    .hero { padding: 0; }
+    .top { padding-top: 22px; }
+    .brand svg { height: 40px; }
+    .pitch { padding-top: 60px; padding-bottom: 210px; }
+    .pitch .copy { max-width: 560px; position: relative; }
     .lead { font-size: 19px; }
-    section.block { padding-top: 80px; }
-    .promises { grid-template-columns: repeat(3, 1fr); max-width: none; }
+    .hill { position: absolute; right: 16px; bottom: 0; width: clamp(400px, 40vw, 580px); margin: 0; }
+    .fine { max-width: 27em; }
+    .turn { grid-template-columns: 1fr auto 1fr; align-items: center; gap: 48px; }
+    .turn .pocket { width: 230px; margin: 0; }
+    .get { display: grid; grid-template-columns: 1fr 1.25fr; gap: 0 64px; align-items: start; }
+    .promises { grid-template-columns: repeat(3, 1fr); max-width: none; gap: 40px; }
     .promises li { grid-template-columns: 1fr; align-content: start; }
-    .next { padding: 40px 44px 42px; }
     .strip { margin: 0; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }
-    .strip li { flex-basis: 220px; }
+    .strip li { flex-basis: 236px; }
+
+    .loop { grid-template-columns: 1fr 270px 1fr; gap: 0 56px; align-items: center; position: relative; }
+    .loop img { width: 250px; grid-column: 2; grid-row: 1; justify-self: center; margin: 0; z-index: 1; }
+    .loop ol { display: contents; }
+    .loop ol::before { content: ""; position: absolute; inset: 60px 150px; border: 3px solid var(--soft); border-radius: 36px; }
+    .loop .node { width: 100%; min-height: 150px; z-index: 1; --gap: 120px; }
+    .loop .node:nth-child(1) { grid-column: 1; grid-row: 1; align-self: start; margin-top: 110px; }
+    .loop .node:nth-child(2) { grid-column: 3; grid-row: 1; align-self: start; margin-top: 110px; }
+    .loop .node:nth-child(3) { grid-column: 3; grid-row: 1; align-self: end; margin-bottom: 110px; }
+    .loop .node:nth-child(4) { grid-column: 1; grid-row: 1; align-self: end; margin-bottom: 110px; }
+    .loop .node::after { content: ""; position: absolute; width: 20px; height: 13px; background: var(--soft); left: auto; right: auto; top: auto; bottom: auto; }
+    .loop .node:nth-child(1)::after, .loop .node:nth-child(4)::after { left: calc(150px - 8.5px); }
+    .loop .node:nth-child(2)::after, .loop .node:nth-child(3)::after { right: calc(150px - 8.5px); }
+    .loop .node:nth-child(2)::after, .loop .node:nth-child(3)::after { bottom: calc(100% + 1px); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+    .loop .node:nth-child(4)::after, .loop .node:nth-child(1)::after { top: calc(100% + 1px); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+
+    .stories li { grid-template-columns: 64px 1fr 330px; gap: 28px; align-items: center; padding: 26px 0; }
+    .disc { width: 64px; height: 64px; }
+    .done-when { grid-column: 3; }
+    .story { font-size: 1.3rem; }
+    .cut > div:not(.stop) { grid-template-columns: 180px 1fr; gap: 24px; }
+    .numbers { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .split { display: grid; grid-template-columns: 1.1fr 1fr; gap: 0 64px; align-items: end; }
+
+    .ways { --gap: 52px; grid-template-columns: 1fr 160px; }
+    .ways .today { text-align: center; align-items: center; }
+    .first > li { grid-template-columns: 1fr 1fr; gap: var(--gap); }
+    .first .picks { padding: 0; border: 0; margin: 0; }
+    .first .picks .node::before { content: ""; position: absolute; right: calc(100% + 2px); top: calc(50% - 7px); width: calc(var(--gap) - 4px); height: 14px; background: var(--accent); clip-path: var(--right); }
+    .lanes { gap: 24px; }
+    .lanes > li { display: grid; grid-template-columns: 180px 1fr; align-items: center; gap: 20px; }
+    .lanes ol { --gap: 36px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-right: calc(36px - 52px); }
+    .lanes .head p { margin-bottom: 0; }
+    .lanes .node { min-height: 124px; }
+    .lanes .go-d::after, .ship .go-d::after, .trip .go-d::after { top: calc(50% - 7px); left: calc(100% + 2px); width: calc(var(--gap) - 4px); height: 14px; clip-path: var(--right); }
+
+    .trip { --gap: 40px; grid-template-columns: 112px repeat(5, minmax(0, 1fr)); grid-template-rows: repeat(3, 172px); gap: 0 var(--gap); align-items: center; padding-right: 26px;
+      background: linear-gradient(var(--surface), var(--surface)) 0 0 / 100% 172px no-repeat, linear-gradient(var(--surface), var(--surface)) 0 100% / 100% 172px no-repeat; }
+    .trip .node { grid-area: var(--at); height: 116px; padding: 10px 14px; font-size: 16px; }
+    .trip .who { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .lane { display: block; grid-column: 1; padding-left: 20px; margin-right: -40px; font-size: 16px; line-height: 1.35; }
+    .lane b { display: block; font-weight: 500; }
+    .lane span { color: var(--slate); font-size: 14px; }
+    .trip .also-d::before, .trip .only-d::after { content: ""; position: absolute; background: var(--accent); clip-path: var(--down); top: calc(100% + 2px); left: calc(50% - 7px); width: 14px; height: 52px; }
+    .trip .only-u::after { clip-path: var(--up); background: var(--accent); top: auto; bottom: calc(100% + 2px); left: calc(50% - 7px); width: 14px; height: 52px; }
+    .trip .elbow::before { content: ""; position: absolute; left: calc(100% + 2px); top: auto; bottom: 50%; width: calc(var(--gap) + 50% - 4px); height: 104px; border: solid var(--accent); border-width: 0 2px 2px 0; border-bottom-right-radius: 14px; }
+    .trip .elbow::after { left: calc(150% + var(--gap) - 9px); top: auto; bottom: calc(50% + 100px); width: 14px; height: 12px; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .read { max-width: 860px; }
+    .read > li { grid-template-columns: 420px 1fr; gap: 0; align-items: center; }
+    .exit { margin: 0; padding: 0 0 0 150px; flex-wrap: nowrap; }
+    .exit::before { content: ""; position: absolute; left: 6px; top: calc(50% - 7px); width: 134px; height: 14px; background: var(--accent); clip-path: var(--right); }
+    .exit b { position: absolute; left: 6px; width: 120px; bottom: calc(50% + 6px); text-align: center; font-size: 15px; line-height: 1.3; }
+    .exit span { font-size: 16px; padding: 12px 18px; }
+    .reading { display: grid; grid-template-columns: 1fr 200px; }
+    .reading .pal { width: 190px; height: auto; overflow: visible; transform: rotate(-5deg); align-self: center; }
+
+    .map { --gap: 64px; grid-template-columns: 1fr 250px; align-items: end; }
+    .phone { padding: 26px 26px 24px; }
+    .map .node { text-align: center; }
+    .layers { gap: 12px; }
+    .net::before { left: auto; right: calc(100% + 4px); bottom: 128px; width: calc(var(--gap) + 20px); height: 14px; clip-path: var(--right); }
+
+    .ship { --gap: 40px; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 64px var(--gap); }
+    .ship .node { min-height: 156px; padding: 16px; }
+    .ship .turnd::after { left: calc(50% - 7px); top: calc(100% + 2px); width: 14px; height: 60px; clip-path: var(--down); }
+    .ship .back::after { left: auto; right: calc(100% + 2px); clip-path: var(--left); }
+    .ship li:nth-child(6) { grid-column: 5; grid-row: 2; } .ship li:nth-child(7) { grid-column: 4; grid-row: 2; }
+    .ship li:nth-child(8) { grid-column: 3; grid-row: 2; } .ship li:nth-child(9) { grid-column: 2; grid-row: 2; }
+    .ship .again { grid-column: 1; grid-row: 2; }
+
+    .build { grid-template-columns: 1fr 1.2fr; gap: 64px; }
+    .tiles { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .tile { min-height: 330px; padding: 30px 28px 26px; grid-column: span 3; }
+    .tile.wide { grid-column: span 6; }
+    .tile .pic svg { height: 140px; }
+    .tile.wide .pic svg { height: 130px; }
+    .bad .pic { height: 210px; }
+    .bad .pic svg { height: 116px; }
+    .swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .pairs li { min-height: 220px; padding: 24px; }
+    .face { display: grid; grid-template-columns: auto 1fr; gap: 64px; align-items: center; }
+    .glyphs svg { width: 38px; height: 38px; }
+    .crew svg { width: 200px; }
+    .move { grid-template-columns: 1.1fr 1fr; gap: 64px; align-items: center; }
+    .stage { min-height: 400px; }
+    .stage svg { height: 230px; }
+    .next { padding: 96px 0; }
+    .next .wrap { grid-template-columns: 1fr auto; }
+    .next .pal { width: 280px; }
   }
 </style>
 </head>
 <body>
 
-<header class="wrap top">
-  <a class="brand" href="./"><img src="assets/icon-192.png" width="32" height="32" alt="">PaiSeN</a>
-  <div class="lang" role="group" aria-label="Language">
-    <button type="button" data-lang="en" aria-pressed="true">English</button>
-    <button type="button" data-lang="my" aria-pressed="false" lang="my">မြန်မာ</button>
-  </div>
-</header>
+<!-- Shapes used more than once: the logo, the app's icons (core/ui SoftIcons.kt) and the four helpers (MoneyCrew.kt) -->
+<svg style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+  <defs>
+    <linearGradient id="g-coin" gradientUnits="userSpaceOnUse" x1="61.6" y1="28.1" x2="92.4" y2="58.9"><stop offset="0" stop-color="#FFE08A"/><stop offset=".5" stop-color="#FFC93C"/><stop offset="1" stop-color="#FFC93C"/></linearGradient>
+    <linearGradient id="g-face" gradientUnits="userSpaceOnUse" x1="66" y1="32.5" x2="88" y2="54.5"><stop offset="0" stop-color="#FFBE1F"/><stop offset="1" stop-color="#FFD665"/></linearGradient>
+    <linearGradient id="g-pocket" gradientUnits="userSpaceOnUse" x1="26" y1="40" x2="100" y2="108"><stop offset="0" stop-color="#4655E0"/><stop offset=".4" stop-color="#2C2C80"/><stop offset="1" stop-color="#1E1E5D"/></linearGradient>
+    <radialGradient id="g-glow" gradientUnits="userSpaceOnUse" cx="75" cy="59" r="30"><stop offset="0" stop-color="#5B6CFF" stop-opacity=".7"/><stop offset=".45" stop-color="#5B6CFF" stop-opacity=".315"/><stop offset="1" stop-color="#5B6CFF" stop-opacity="0"/></radialGradient>
+  </defs>
+  <symbol id="mark" viewBox="24 21.5 80 82.5"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-pocket)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-glow)"/></symbol>
+  <symbol id="mark-gap" viewBox="24 21.5 80 82.5"><path d="M 55.17,46.23 A 22,22 0 1 1 92.79,58.82 C 76.82,57.78 66.17,52.67 55.17,46.23 Z" fill="#FFC93C"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="currentColor"/></symbol>
+  <symbol id="mark-one" viewBox="24 21.5 80 82.5"><path d="M 55.17,46.23 A 22,22 0 1 1 92.79,58.82 C 76.82,57.78 66.17,52.67 55.17,46.23 Z" fill="currentColor"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="currentColor"/></symbol>
+  <symbol id="logo" viewBox="24 21.5 283.81 83.5"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-pocket)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-glow)"/><path transform="translate(116.73 104) scale(0.05775)" fill="currentColor" d="M74 0V-710H358Q486 -710 558.5 -648Q631 -586 631 -478Q631 -370 558.5 -307.5Q486 -245 358 -245H226V0ZM226 -373H349Q409 -373 442 -399.5Q475 -426 475 -478Q475 -530 442 -556Q409 -582 349 -582H226ZM857 12Q773 12 721 -26.5Q669 -65 669 -134Q669 -205 713.5 -243.5Q758 -282 845 -300L1018 -334Q1018 -439 927 -439Q844 -439 829 -362L678 -369Q693 -457 757.5 -502.5Q822 -548 927 -548Q1047 -548 1107.5 -490.5Q1168 -433 1168 -324V-141Q1168 -118 1175.5 -110.5Q1183 -103 1198 -103H1213V0Q1206 2 1190.5 4Q1175 6 1160 6Q1119 6 1086.5 -11.5Q1054 -29 1044 -77L1042 -82Q1022 -39 974 -13.5Q926 12 857 12ZM893 -91Q949 -91 983.5 -124Q1018 -157 1018 -214V-240L896 -214Q823 -200 823 -148Q823 -91 893 -91ZM1252 0V-536H1402V0ZM1249 -602V-722H1404V-602ZM1782 16Q1644 16 1565.5 -52Q1487 -120 1479 -234L1632 -241Q1641 -178 1678 -144Q1715 -110 1784 -110Q1840 -110 1871.5 -130.5Q1903 -151 1903 -192Q1903 -217 1891 -235.5Q1879 -254 1845 -269.5Q1811 -285 1745 -300Q1654 -321 1598.5 -347Q1543 -373 1518 -412.5Q1493 -452 1493 -512Q1493 -575 1524.5 -623.5Q1556 -672 1616 -699Q1676 -726 1759 -726Q1847 -726 1908 -695Q1969 -664 2003 -610Q2037 -556 2045 -486L1893 -478Q1887 -533 1852.5 -566.5Q1818 -600 1757 -600Q1705 -600 1675.5 -577Q1646 -554 1646 -517Q1646 -491 1659 -473.5Q1672 -456 1704 -443Q1736 -430 1794 -418Q1893 -398 1950 -367.5Q2007 -337 2031.5 -295Q2056 -253 2056 -199Q2056 -133 2022.5 -84.5Q1989 -36 1927.5 -10Q1866 16 1782 16ZM2375 12Q2293 12 2232.5 -23Q2172 -58 2138.5 -120.5Q2105 -183 2105 -268Q2105 -352 2138 -415Q2171 -478 2231.5 -513Q2292 -548 2374 -548Q2454 -548 2513 -513Q2572 -478 2604.5 -413Q2637 -348 2637 -258V-228H2260Q2263 -164 2294.5 -133Q2326 -102 2378 -102Q2456 -102 2478 -167L2629 -158Q2607 -78 2539.5 -33Q2472 12 2375 12ZM2260 -320H2483Q2480 -379 2450.5 -408Q2421 -437 2374 -437Q2327 -437 2296.5 -406.5Q2266 -376 2260 -320ZM2707 0V-710H2875L3157 -220V-710H3309V0H3139L2859 -473V0Z"/></symbol>
+  <symbol id="logo-gap" viewBox="24 21.5 283.81 83.5"><path d="M 55.17,46.23 A 22,22 0 1 1 92.79,58.82 C 76.82,57.78 66.17,52.67 55.17,46.23 Z" fill="#FFC93C"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="currentColor"/><path transform="translate(116.73 104) scale(0.05775)" fill="currentColor" d="M74 0V-710H358Q486 -710 558.5 -648Q631 -586 631 -478Q631 -370 558.5 -307.5Q486 -245 358 -245H226V0ZM226 -373H349Q409 -373 442 -399.5Q475 -426 475 -478Q475 -530 442 -556Q409 -582 349 -582H226ZM857 12Q773 12 721 -26.5Q669 -65 669 -134Q669 -205 713.5 -243.5Q758 -282 845 -300L1018 -334Q1018 -439 927 -439Q844 -439 829 -362L678 -369Q693 -457 757.5 -502.5Q822 -548 927 -548Q1047 -548 1107.5 -490.5Q1168 -433 1168 -324V-141Q1168 -118 1175.5 -110.5Q1183 -103 1198 -103H1213V0Q1206 2 1190.5 4Q1175 6 1160 6Q1119 6 1086.5 -11.5Q1054 -29 1044 -77L1042 -82Q1022 -39 974 -13.5Q926 12 857 12ZM893 -91Q949 -91 983.5 -124Q1018 -157 1018 -214V-240L896 -214Q823 -200 823 -148Q823 -91 893 -91ZM1252 0V-536H1402V0ZM1249 -602V-722H1404V-602ZM1782 16Q1644 16 1565.5 -52Q1487 -120 1479 -234L1632 -241Q1641 -178 1678 -144Q1715 -110 1784 -110Q1840 -110 1871.5 -130.5Q1903 -151 1903 -192Q1903 -217 1891 -235.5Q1879 -254 1845 -269.5Q1811 -285 1745 -300Q1654 -321 1598.5 -347Q1543 -373 1518 -412.5Q1493 -452 1493 -512Q1493 -575 1524.5 -623.5Q1556 -672 1616 -699Q1676 -726 1759 -726Q1847 -726 1908 -695Q1969 -664 2003 -610Q2037 -556 2045 -486L1893 -478Q1887 -533 1852.5 -566.5Q1818 -600 1757 -600Q1705 -600 1675.5 -577Q1646 -554 1646 -517Q1646 -491 1659 -473.5Q1672 -456 1704 -443Q1736 -430 1794 -418Q1893 -398 1950 -367.5Q2007 -337 2031.5 -295Q2056 -253 2056 -199Q2056 -133 2022.5 -84.5Q1989 -36 1927.5 -10Q1866 16 1782 16ZM2375 12Q2293 12 2232.5 -23Q2172 -58 2138.5 -120.5Q2105 -183 2105 -268Q2105 -352 2138 -415Q2171 -478 2231.5 -513Q2292 -548 2374 -548Q2454 -548 2513 -513Q2572 -478 2604.5 -413Q2637 -348 2637 -258V-228H2260Q2263 -164 2294.5 -133Q2326 -102 2378 -102Q2456 -102 2478 -167L2629 -158Q2607 -78 2539.5 -33Q2472 12 2375 12ZM2260 -320H2483Q2480 -379 2450.5 -408Q2421 -437 2374 -437Q2327 -437 2296.5 -406.5Q2266 -376 2260 -320ZM2707 0V-710H2875L3157 -220V-710H3309V0H3139L2859 -473V0Z"/></symbol>
+  <symbol id="i-cup" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 9.3h12v5.4a4.4 4.4 0 0 1-4.4 4.4H8.7a4.4 4.4 0 0 1-4.4-4.4Z"/><path d="M16.3 10.6h1.1a2.6 2.6 0 0 1 0 5.2h-1.2"/><path d="M8.2 3.6v2.3M12.4 3.6v2.3"/></g></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8.2h10a2.5 2.5 0 0 1 2.5 2.25l.55 6.05a3.4 3.4 0 0 1-3.4 3.7h-9.3a3.4 3.4 0 0 1-3.4-3.7l.55-6.05A2.5 2.5 0 0 1 7 8.2Z"/><path d="M8.6 11V7.3a3.4 3.4 0 0 1 6.8 0V11"/></g></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.3 11l1.3-4a3 3 0 0 1 2.8-2h5.2a3 3 0 0 1 2.8 2l1.3 4"/><path d="M6.5 11h11a3 3 0 0 1 3 3v1.8a1.8 1.8 0 0 1-1.8 1.8H5.3a1.8 1.8 0 0 1-1.8-1.8V14a3 3 0 0 1 3-3Z"/><path d="M6.7 17.7v1.6M17.3 17.7v1.6M7.2 14.3h1.5M15.3 14.3h1.5"/></g></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h1.4c.8 0 1.4.5 1.5 1.3L7.1 14c.1.9.9 1.5 1.7 1.5h8.1c.8 0 1.5-.5 1.7-1.3l1.3-5.4c.2-.9-.4-1.8-1.4-1.8H6.3"/><path d="M7.7 19.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z"/><path d="M15.5 19.4a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0 -2.6 0Z"/></g></symbol>
+  <symbol id="i-house" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c.5 0 1 .17 1.4.5l5 4.05c.7.57 1.1 1.42 1.1 2.32v5.93a3.7 3.7 0 0 1-3.7 3.7H8.2a3.7 3.7 0 0 1-3.7-3.7v-5.93c0-.9.4-1.75 1.1-2.32l5-4.05c.4-.33.9-.5 1.4-.5Z"/></g></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19.5s-7.5-4.3-7.5-9.6C4.5 7.4 6.3 5.5 8.6 5.5c1.5 0 2.7.8 3.4 2 .7-1.2 1.9-2 3.4-2 2.3 0 4.1 1.9 4.1 4.4 0 5.3-7.5 9.6-7.5 9.6Z"/></g></symbol>
+  <symbol id="i-tray" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 4h7.4A4.3 4.3 0 0 1 20 8.3v7.4a4.3 4.3 0 0 1-4.3 4.3H8.3A4.3 4.3 0 0 1 4 15.7V8.3A4.3 4.3 0 0 1 8.3 4Z"/><path d="M4.2 13.4h3.4c.6 0 1.1.36 1.34.9.3.7 1 1.2 1.76 1.2h2.6c.77 0 1.46-.5 1.76-1.2.24-.54.74-.9 1.34-.9h3.4"/></g></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.8h8a3.2 3.2 0 0 1 3.2 3.2v12.6l-2.4-1.3-2.4 1.3-2.4-1.3-2.4 1.3-2.4-1.3-2.4 1.3V7A3.2 3.2 0 0 1 8 3.8Z"/><path d="M9 8.9h6M9 12.6h3.4"/></g></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 4h7.4A4.3 4.3 0 0 1 20 8.3v7.4a4.3 4.3 0 0 1-4.3 4.3H8.3A4.3 4.3 0 0 1 4 15.7V8.3A4.3 4.3 0 0 1 8.3 4Z"/><path d="M4.4 16.2l3.5-3.5a2 2 0 0 1 2.8 0l5.6 5.6M13.9 14.9l.9-.9a2 2 0 0 1 2.8 0l2.2 2.2"/><path stroke-width="2.7" d="M15 8.6h.01"/></g></symbol>
+  <symbol id="i-banknote" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6h11.0a3.5 3.5 0 0 1 3.5 3.5v5.0a3.5 3.5 0 0 1 -3.5 3.5h-11.0a3.5 3.5 0 0 1 -3.5 -3.5v-5.0a3.5 3.5 0 0 1 3.5 -3.5Z"/><path d="M9.6 12a2.4 2.4 0 1 0 4.8 0a2.4 2.4 0 1 0 -4.8 0Z"/><path stroke-width="2.7" d="M6.6 12h.01M17.4 12h.01"/></g></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.0 5.5h10.0a3.5 3.5 0 0 1 3.5 3.5v6.0a3.5 3.5 0 0 1 -3.5 3.5h-10.0a3.5 3.5 0 0 1 -3.5 -3.5v-6.0a3.5 3.5 0 0 1 3.5 -3.5Z"/><path d="M3.5 10h17"/><path d="M7 14.5h3"/></g></symbol>
+  <symbol id="i-wallet" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7.5h10a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3Z"/><path d="M5 8.2l9.6-3.5c1-.4 2 .3 2 1.4v1.4"/><path d="M20 11.5h-3a2 2 0 0 0 0 4h3"/><path stroke-width="2.7" d="M17 13.5h.01"/></g></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0-16.8 0Z"/><path d="M7.9 12a4.1 4.1 0 1 0 8.2 0a4.1 4.1 0 1 0-8.2 0Z"/><path stroke-width="2.7" d="M12 12h.01"/></g></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.6V10c0 .7.3 1.3.8 1.8l7.4 7.4c.8.8 2 .8 2.8 0l4.2-4.2c.8-.8.8-2 0-2.8L11.8 4.8c-.5-.5-1.1-.8-1.8-.8H5.6C4.7 4 4 4.7 4 5.6Z"/><path stroke-width="2.7" d="M8.2 8.2h.01"/></g></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.6a5.9 5.9 0 0 1 5.9 5.9v3.1c0 .6.2 1.2.55 1.7l.6.85c.8 1.15 0 2.7-1.4 2.7H6.35c-1.4 0-2.2-1.55-1.4-2.7l.6-.85c.35-.5.55-1.1.55-1.7V9.5A5.9 5.9 0 0 1 12 3.6Z"/><path d="M9.7 20.3c.6.45 1.4.7 2.3.7s1.7-.25 2.3-.7"/></g></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 17.0 0a8.5 8.5 0 1 0 -17.0 0Z"/><path d="M12 7.5V12l3 2"/></g></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 5h7.6A4.2 4.2 0 0 1 20 9.2v6.6a4.2 4.2 0 0 1-4.2 4.2H8.2A4.2 4.2 0 0 1 4 15.8V9.2A4.2 4.2 0 0 1 8.2 5Z"/><path d="M4.2 10.2h15.6M8.5 3.4v3.1M15.5 3.4v3.1"/></g></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.3 4h7.4A4.3 4.3 0 0 1 20 8.3v7.4a4.3 4.3 0 0 1-4.3 4.3H8.3A4.3 4.3 0 0 1 4 15.7V8.3A4.3 4.3 0 0 1 8.3 4Z"/><path d="M8.5 15.6v-3.1M12 15.6V8.4M15.5 15.6v-4.8"/></g></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 11.3a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z"/><path d="M3.3 17.4c0-2.1 2.6-3.3 5.9-3.3s5.9 1.2 5.9 3.3-2.6 2.7-5.9 2.7-5.9-.6-5.9-2.7Z"/><path d="M15.7 4.6a3.3 3.3 0 0 1 0 6.4"/><path d="M17.8 14.3c1.8.3 3 1.2 3 2.6 0 1-.7 1.7-1.9 2.1"/></g></symbol>
+  <symbol id="i-personadd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 8a3.2 3.2 0 1 0 6.4 0a3.2 3.2 0 1 0 -6.4 0Z"/><path d="M3.8 18.3c0-3 2.7-4.8 6.2-4.8s6.2 1.8 6.2 4.8c0 .9-.7 1.7-1.7 1.7H5.5c-1 0-1.7-.8-1.7-1.7Z"/><path d="M19 7.5v5M16.5 10h5"/></g></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7.6 19V5M4.4 8.2 7.6 5l3.2 3.2M16.4 5v14M13.2 15.8l3.2 3.2 3.2-3.2"/></g></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3.6 12a8.4 8.4 0 1 0 16.8 0a8.4 8.4 0 1 0-16.8 0Z"/><path d="M3.9 12h16.2M12 3.6c4.4 4.9 4.4 11.9 0 16.8M12 3.6c-4.4 4.9-4.4 11.9 0 16.8"/></g></symbol>
+  <symbol id="i-microphone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.4a3.3 3.3 0 0 1 3.3 3.3v4.4a3.3 3.3 0 0 1-6.6 0V6.7A3.3 3.3 0 0 1 12 3.4Z"/><path d="M5.7 11.3a6.3 6.3 0 0 0 12.6 0M12 17.6v3"/></g></symbol>
+  <symbol id="i-magnifier" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.3 11a6.7 6.7 0 1 0 13.4 0a6.7 6.7 0 1 0-13.4 0Z"/><path d="M16 16l3.9 3.9"/></g></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 8h6.5M15.5 8h4M4.5 16h3.5M12.5 16h7"/><path d="M11.1 8a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0Z"/><path d="M8.1 16a2.1 2.1 0 1 0 4.2 0a2.1 2.1 0 1 0 -4.2 0Z"/></g></symbol>
+  <symbol id="i-padlock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.4 10.2h7.2a3.4 3.4 0 0 1 3.4 3.4v3a3.4 3.4 0 0 1-3.4 3.4H8.4A3.4 3.4 0 0 1 5 16.6v-3a3.4 3.4 0 0 1 3.4-3.4Z"/><path d="M8 10.2V7.7a4 4 0 0 1 8 0v2.5M12 14.2v1.9"/></g></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.1a2.6 2.6 0 0 1 3.7 0l.7.7a2.6 2.6 0 0 1 0 3.7l-8.8 8.8a3 3 0 0 1-1.6.83l-2.9.5a.8.8 0 0 1-.93-.93l.5-2.9a3 3 0 0 1 .83-1.6Z"/><path d="M12.8 6.9l4.3 4.3"/></g></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h14M9.3 7V5.9A2.2 2.2 0 0 1 11.5 3.7h1a2.2 2.2 0 0 1 2.2 2.2V7"/><path d="M6.4 7l.7 10a3.3 3.3 0 0 0 3.3 3.1h3.2a3.3 3.3 0 0 0 3.3-3.1l.7-10"/><path d="M10.3 11.2v4.6M13.7 11.2v4.6"/></g></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.6 12.6l4.1 4.1 8.7-9"/></g></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.4v13.2M5.4 12h13.2"/></g></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5h7A2.5 2.5 0 0 1 18 6v12a2.5 2.5 0 0 1-2.5 2.5h-7A2.5 2.5 0 0 1 6 18V6a2.5 2.5 0 0 1 2.5-2.5Z"/><path d="M10.5 17.5h3"/></g></symbol>
+  <symbol id="pal-money-cheer" viewBox="-8 -2 80 76"><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,30 q-10,-4 -9,-14 M52,30 q10,-4 9,-14" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="19" width="52" height="34" rx="3" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="8.5" y="21.5" width="47" height="29" rx="1.5" fill="#fff" stroke="#fff" stroke-width="5.9" stroke-linecap="round" stroke-linejoin="round"/><g fill="#4C9A2F"><path d="M8.5,21.5 L15.00,21.50 A6.5,6.5 0 0 1 8.50,28.00 Z" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M55.5,21.5 L55.50,28.00 A6.5,6.5 0 0 1 49.00,21.50 Z" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M55.5,50.5 L49.00,50.50 A6.5,6.5 0 0 1 55.50,44.00 Z" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M8.5,50.5 L8.50,44.00 A6.5,6.5 0 0 1 15.00,50.50 Z" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></g><circle cx="15.5" cy="36" r="2.2" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48.5" cy="36" r="2.2" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="36" r="11" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#4C9A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,30 q-10,-4 -9,-14 M52,30 q10,-4 9,-14" fill="none" stroke="#4C9A2F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="19" width="52" height="34" rx="3" fill="#8FD460"/><rect x="8.5" y="21.5" width="47" height="29" rx="1.5" fill="none" stroke="#4C9A2F" stroke-width="2.5"/><g fill="#4C9A2F"><path d="M8.5,21.5 L15.00,21.50 A6.5,6.5 0 0 1 8.50,28.00 Z"/><path d="M55.5,21.5 L55.50,28.00 A6.5,6.5 0 0 1 49.00,21.50 Z"/><path d="M55.5,50.5 L49.00,50.50 A6.5,6.5 0 0 1 55.50,44.00 Z"/><path d="M8.5,50.5 L8.50,44.00 A6.5,6.5 0 0 1 15.00,50.50 Z"/></g><circle cx="15.5" cy="36" r="2.2" fill="#4C9A2F"/><circle cx="48.5" cy="36" r="2.2" fill="#4C9A2F"/><circle cx="32" cy="36" r="11" fill="#4C9A2F"/><g transform="translate(32,36)"><path d="M-10,-1 q3,-4.5 6,0 M4,-1 q3,-4.5 6,0" fill="none" stroke="#E6F8D4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M-5,4 A5,5 0 0 0 5,4 Z" fill="#E6F8D4"/></g></symbol>
+  <symbol id="pal-slip-idle" viewBox="-8 -2 80 76"><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,8 L52,8 L52,54 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 Z" fill="#fff" stroke="#fff" stroke-width="5.0" stroke-linecap="round" stroke-linejoin="round"/><path d="M19,16 L33,16 M19,21 L45,21" fill="#fff" stroke="#fff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,8 L52,8 L52,54 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 Z" fill="#DDF6F1" stroke="#8FD6CA" stroke-width="1.6" stroke-linejoin="round"/><path d="M19,16 L33,16 M19,21 L45,21" stroke="#8FD6CA" stroke-width="2.4" stroke-linecap="round"/><g transform="translate(32,37)"><circle cx="-12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="-7" cy="-2" r="2" fill="#1F8478"/><circle cx="7" cy="-2" r="2" fill="#1F8478"/><path d="M-4,5 q4,3.5 8,0" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+  <symbol id="pal-jar-idle" viewBox="-8 -2 80 76"><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="10" y="17" width="44" height="41" rx="8" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="10" y="17" width="44" height="41" rx="8" fill="#fff" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="19" y="7.5" width="26" height="8" rx="3" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="16" y1="27" x2="16" y2="39" fill="#fff" stroke="#fff" stroke-width="6.0" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#2F6FA8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><clipPath id="clip-jar-idle"><rect x="10" y="17" width="44" height="41" rx="8"/></clipPath><rect x="10" y="17" width="44" height="41" rx="8" fill="#E3F3FC"/><rect x="8" y="33.4" width="48" height="24.6" fill="#F6C85A" clip-path="url(#clip-jar-idle)"/><rect x="10" y="17" width="44" height="41" rx="8" fill="none" stroke="#9CCDEA" stroke-width="2"/><rect x="19" y="7.5" width="26" height="8" rx="3" fill="#2F6FA8"/><line x1="16" y1="27" x2="16" y2="39" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".8"/><g transform="translate(32,41)"><circle cx="-12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="-7" cy="-2" r="2" fill="#1F4F7D"/><circle cx="7" cy="-2" r="2" fill="#1F4F7D"/><path d="M-4,5 q4,3.5 8,0" fill="none" stroke="#1F4F7D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+  <symbol id="pal-bank-idle" viewBox="-8 -2 80 76"><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="26" width="40" height="25" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="14.5" y="29" width="4.5" height="21" rx="1" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="45" y="29" width="4.5" height="21" rx="1" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M32,9 L58,23.5 L58,28 L6,28 L6,23.5 Z" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="19.5" r="2.8" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="7" y="50" width="50" height="5.5" rx="1.5" fill="#fff" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#3B82C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#3B82C4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="12" y="26" width="40" height="25" fill="#BFE3F8"/><rect x="14.5" y="29" width="4.5" height="21" rx="1" fill="#3B82C4" opacity=".45"/><rect x="45" y="29" width="4.5" height="21" rx="1" fill="#3B82C4" opacity=".45"/><path d="M32,9 L58,23.5 L58,28 L6,28 L6,23.5 Z" fill="#3B82C4"/><circle cx="32" cy="19.5" r="2.8" fill="#BFE3F8"/><rect x="7" y="50" width="50" height="5.5" rx="1.5" fill="#3B82C4"/><g transform="translate(32,39)"><circle cx="-12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="-7" cy="-2" r="2" fill="#235E96"/><circle cx="7" cy="-2" r="2" fill="#235E96"/><path d="M-4,5 q4,3.5 8,0" fill="none" stroke="#235E96" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></symbol>
+  <symbol id="pal-slip-sleep" viewBox="-8 -2 80 76"><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#fff" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,8 L52,8 L52,54 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 Z" fill="#fff" stroke="#fff" stroke-width="5.0" stroke-linecap="round" stroke-linejoin="round"/><path d="M19,16 L33,16 M19,21 L45,21" fill="#fff" stroke="#fff" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M50,6 l6,0 l-6,7 l6,0" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M26,52 L26,63 L22,63 M38,52 L38,63 L42,63" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,36 q-10,2 -10,11 M52,36 q10,2 10,11" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M12,8 L52,8 L52,54 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 l-5,3 l-5,-3 Z" fill="#DDF6F1" stroke="#8FD6CA" stroke-width="1.6" stroke-linejoin="round"/><path d="M19,16 L33,16 M19,21 L45,21" stroke="#8FD6CA" stroke-width="2.4" stroke-linecap="round"/><g transform="translate(32,37)"><circle cx="-12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><circle cx="12.5" cy="4.5" r="2.6" fill="#D98C8C" opacity=".22"/><path d="M-10,-2 q3,2.5 6,0 M4,-2 q3,2.5 6,0" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="6" r="1.6" fill="none" stroke="#1F8478" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M50,6 l6,0 l-6,7 l6,0" fill="none" stroke="#1F8478" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 
-<section class="hero">
-  <div class="wrap">
-    <div>
+<div class="band navy hero">
+  <header class="wrap top">
+    <a class="brand" href="./"><svg viewBox="24 21.5 283.81 83.5" role="img" aria-label="PaiSeN"><use href="#logo-gap" x="24" y="21.5" width="283.81" height="83.5"/></svg></a>
+    <nav class="jump" lang="en" aria-label="On this page"><a href="#get">Get the app</a><a href="#product">The product</a><a href="#brand">The brand</a></nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
+      <button type="button" data-lang="my" aria-pressed="false" lang="my">မြန်မာ</button>
+    </div>
+  </header>
+  <div class="wrap pitch">
+    <div class="copy">
       <h1 data-t="heroTitle">Bank slips become your spending record</h1>
       <p class="lead" data-t="heroBody">PaiSeN reads the payment slips in your photos and keeps a record of what you spent. Slips are read on your phone and never uploaded.</p>
       <div class="cta">
@@ -176,8 +576,15 @@
       </div>
       <p class="fine" data-t="heroFine">Free. Your own spending needs no account. Set your bank slips to English so PaiSeN can read them.</p>
     </div>
+    <svg class="hill" viewBox="24 21.5 75 50.5" width="280" height="189" aria-hidden="true"><defs><linearGradient id="g-hill" gradientUnits="userSpaceOnUse" x1="-60" y1="0" x2="180" y2="0"><stop offset="0" stop-color="#4655E0"/><stop offset=".5" stop-color="#3B46BE"/><stop offset="1" stop-color="#4655E0"/></linearGradient></defs><g class="coin"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/></g><path d="M-900,73 V70 C-300,70 -60,69 -20,64 C8,60 16,39 31,39 C34,39 36.2,39.69 38.5,41 C57,51.5 70,62.5 97,63 C130,63.6 190,60 260,60 C420,60 600,66 900,62 V73 Z" fill="url(#g-hill)"/></svg>
+  </div>
+</div>
 
-    <figure class="demo">
+<main>
+<section class="band" aria-labelledby="turn-title">
+  <div class="wrap">
+    <h2 id="turn-title" data-t="demoCaption">A slip in your photos becomes a row in PaiSeN.</h2>
+    <div class="turn">
       <div class="slip" aria-hidden="true">
         <div class="done">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
@@ -190,7 +597,7 @@
           <dt data-t="slipRef">Ref</dt><dd>016318A04B27</dd>
         </dl>
       </div>
-      <div class="thread" aria-hidden="true"></div>
+      <svg viewBox="24 21.5 80.00 82.5" aria-hidden="true" class="pocket"><use href="#mark" x="24" y="21.5" width="80.00" height="82.5"/></svg>
       <div class="row">
         <div class="glyph" aria-hidden="true">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V9z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3.5c0 1 1 1.5 1 2.5M12 3.5c0 1 1 1.5 1 2.5"/></svg>
@@ -204,19 +611,20 @@
           <span class="odo" aria-hidden="true"><span>฿</span><span class="reel" style="--v:6"><span>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</span></span><span class="reel" style="--v:10"><span>0<br>1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>0</span></span></span>
         </div>
       </div>
-      <figcaption data-t="demoCaption">A slip in your photos becomes a row in PaiSeN.</figcaption>
-    </figure>
+    </div>
   </div>
 </section>
 
-<main>
-<section class="wrap block" id="get" aria-labelledby="get-title">
+<section class="band white" id="get" aria-labelledby="get-title">
+  <div class="wrap get">
+  <div>
   <h2 id="get-title" data-t="getTitle">How to start</h2>
   <div class="tabs" role="tablist" aria-labelledby="get-title">
     <button type="button" role="tab" id="tab-android" aria-controls="panel-android" aria-selected="true">Android</button>
     <button type="button" role="tab" id="tab-iphone" aria-controls="panel-iphone" aria-selected="false" tabindex="-1">iPhone</button>
   </div>
-
+  </div>
+  <div>
   <div class="panel" role="tabpanel" id="panel-android" aria-labelledby="tab-android">
     <ol class="steps">
       <li>
@@ -262,9 +670,12 @@
     </ol>
     <p class="note" data-t="iLimits">On iPhone, Sign in with Apple and notifications don't work yet. For shared groups, sign in with Google.</p>
   </div>
+  </div>
+  </div>
 </section>
 
-<section class="wrap block" aria-labelledby="screens-title">
+<section class="band lilac" aria-labelledby="screens-title">
+  <div class="wrap">
   <h2 id="screens-title" data-t="screensTitle">What you get</h2>
   <ul class="strip">
     <li><img src="assets/shots/history.jpg?v=4" width="540" height="1212" loading="lazy" decoding="async" alt="History screen with purchases listed by day"><h3 data-t="s0t">History</h3><p data-t="s0b">Every purchase by day, and you can search them all.</p></li>
@@ -275,9 +686,11 @@
     <li><img src="assets/shots/group.jpg?v=4" width="540" height="1212" loading="lazy" decoding="async" alt="A shared group for a trip with members and balances"><h3 data-t="s5t">A shared group</h3><p data-t="s5b">Split a trip or a bill, and settle up with a PromptPay QR.</p></li>
     <li><img src="assets/shots/settings.jpg?v=4" width="540" height="1212" loading="lazy" decoding="async" alt="Settings screen with search and topics such as Slips, Notifications and Money"><h3 data-t="s6t">Settings</h3><p data-t="s6b">Language, backup and app lock.</p></li>
   </ul>
+  </div>
 </section>
 
-<section class="wrap block" aria-labelledby="privacy-title">
+<section class="band white" aria-labelledby="privacy-title">
+  <div class="wrap">
   <h2 id="privacy-title" data-t="promTitle">What stays on your phone</h2>
   <ul class="promises">
     <li>
@@ -294,26 +707,475 @@
     </li>
   </ul>
   <a class="more" href="https://github.com/thawzintoe-ptut/paisen/blob/main/PRIVACY.md" target="_blank" rel="noopener" data-t="privacyLink">Read the privacy policy</a>
+  </div>
 </section>
 
-<section class="wrap block" aria-labelledby="end-title">
-  <div class="next">
-  <span class="icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4.5"/><path d="M3.5 13.5h4.2c.5 0 .9.3 1.1.7l.5 1c.2.5.7.8 1.2.8h3c.5 0 1-.3 1.2-.8l.5-1c.2-.4.6-.7 1.1-.7h4.2"/></svg></span>
-  <h2 id="end-title" data-t="endTitle">Start with your next slip</h2>
-  <div class="cta">
-    <a class="play" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener">
-      <img class="en" src="assets/google-play-en.png" width="194" height="75" alt="Get it on Google Play">
-      <img class="my" src="assets/google-play-my.png" width="194" height="75" alt="Google Play တွင် ရယူပါ">
-    </a>
+<!-- From here to the end card: how the product and the brand are made. English only. -->
+<div lang="en">
+<section class="band navy" id="product" aria-labelledby="loop-title">
+  <div class="wrap">
+    <h2 id="loop-title">Pay. It’s already written down.</h2>
+    <p class="intro">This is the whole product in one loop. The next parts show how it was planned, how it flows and how it is built.</p>
+    <div class="loop">
+      <img src="assets/shots/home.jpg?v=4" width="540" height="1212" loading="lazy" decoding="async" alt="PaiSeN Today screen with today's spending">
+      <ol>
+        <li class="node go-d"><b>You pay</b><span>Your bank app saves the slip to your photos.</span></li>
+        <li class="node go-d"><b>PaiSeN reads the slip</b><span>On the phone. The picture is never uploaded.</span></li>
+        <li class="node go-d"><b>A new shop? It asks once</b><span>You pick the category one time.</span></li>
+        <li class="node"><b>It remembers the shop</b><span>The next slip from there files itself.</span></li>
+      </ol>
+    </div>
   </div>
-  <p class="note end" data-t="endHelp">Something broken or unclear? <a href="https://tally.so/r/1W95VQ?lang=en" target="_blank" rel="noopener">Send feedback</a> or <a href="https://github.com/thawzintoe-ptut/paisen/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>
+</section>
+
+<section class="band white" aria-labelledby="stories-title">
+  <div class="wrap">
+    <h2 id="stories-title">Seven stories, each with a finish line</h2>
+    <p class="intro">Written from public app reviews and desk research. The finish lines come from the tickets and the app.</p>
+    <ul class="stories">
+      <li><span class="disc" style="--b:#D2F0F0;--f:#0E6A70"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-receipt"/></svg></span><p class="story">As someone who pays by QR all day, <b>I want my spending written down without typing</b>, so the record keeps itself.</p><p class="done-when"><b>Done when</b> a new install files its first real slip and shows it on Today, without leaving the app.</p></li>
+      <li><span class="disc" style="--b:#FFE3D0;--f:#A84A0E"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tray"/></svg></span><p class="story">As someone who doesn’t trust guesses, <b>I want to see any slip PaiSeN isn’t sure about</b>, so the total stays right.</p><p class="done-when"><b>Done when</b> an unclear slip waits with its picture, and isn’t counted until I confirm it.</p></li>
+      <li><span class="disc" style="--b:#D8F3DC;--f:#1B7A3D"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-banknote"/></svg></span><p class="story">As someone who still pays cash, <b>I want to add it in a few words</b>, so small things aren’t lost.</p><p class="done-when"><b>Done when</b> “coffee 60” fills the form, and nothing is saved until I press Save.</p></li>
+      <li><span class="disc" style="--b:#D9E8FF;--f:#1F5FBF"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"/></svg></span><p class="story">As someone who wonders where it went, <b>I want one tap from today to my categories</b>, so I can see what changed.</p><p class="done-when"><b>Done when</b> the category line on Today opens Reports, by period and by category.</p></li>
+      <li><span class="disc" style="--b:#EBDDFF;--f:#6B3FC0"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg></span><p class="story">As someone saving for one thing, <b>I want to watch it grow</b>, so moving money feels worth it.</p><p class="done-when"><b>Done when</b> a transfer to my savings fills the jar without a tap, and the jar matches the money I moved.</p></li>
+      <li><span class="disc" style="--b:#FFE0EC;--f:#A82C5E"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-people"/></svg></span><p class="story">As someone sharing a trip, <b>I want to know who owes whom</b>, so we can square it without a spreadsheet.</p><p class="done-when"><b>Done when</b> two phones can make a group, add an expense and record the payment that squares it.</p></li>
+      <li><span class="disc" style="--b:#DDE1FF;--f:#1E1E5D"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-phone"/></svg></span><p class="story">As someone changing phones, <b>I want to take my history with me</b>, so I don’t need an account.</p><p class="done-when"><b>Done when</b> a backup made on one phone restores on another.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="mvp-title">
+  <div class="wrap">
+    <h2 id="mvp-title">The smallest version that proves the idea</h2>
+    <p class="intro">Pay, see it filed, check the total, save toward one goal, split with friends. The first build had only that.</p>
+    <div class="cut">
+      <div>
+        <div class="head"><h3>First build</h3><p>The must-haves</p></div>
+        <div class="areas">
+          <div><h4>Slips</h4><ul><li>Read a slip</li><li>Check an unclear one</li><li>Add by hand</li></ul></div>
+          <div><h4>Looking back</h4><ul><li>Today’s total</li><li>Reports by category</li><li>Backup and restore</li></ul></div>
+          <div><h4>Saving</h4><ul><li>One goal, one jar</li></ul></div>
+          <div><h4>Friends</h4><ul><li>Start a group</li><li>Split a cost</li><li>Settle up</li></ul></div>
+        </div>
+      </div>
+      <div class="stop"><span>The first build stops here</span></div>
+      <div class="off">
+        <div class="head"><h3>Next</h3><p>Built, but switched off</p></div>
+        <div class="areas">
+          <div><h4>Slips</h4><ul><li>Add by voice</li><li>Pick photo folders</li></ul></div>
+          <div><h4>Looking back</h4><ul><li>Year view</li><li>Day receipt</li></ul></div>
+          <div></div>
+          <div><h4>Friends</h4><ul><li>More ways to split</li><li>Repeating costs</li></ul></div>
+        </div>
+      </div>
+      <div class="off">
+        <div class="head"><h3>Later</h3><p>Switched off for longer</p></div>
+        <div class="areas">
+          <div></div>
+          <div><h4>Looking back</h4><ul><li>Guess the week</li><li>Stamps</li></ul></div>
+          <div><h4>Saving</h4><ul><li>Under-usual nudge</li></ul></div>
+          <div><h4>Friends</h4><ul><li>Who-pays wheel</li><li>Trip recap</li></ul></div>
+        </div>
+      </div>
+    </div>
+    <p>Every switch was on by version 1.0.0, the first public one.</p>
+  </div>
+</section>
+
+<section class="band navy" aria-labelledby="numbers-title">
+  <div class="wrap">
+    <div class="split">
+      <h2 id="numbers-title">Six numbers pick what comes next</h2>
+      <p class="intro">These are targets for the first 8 weeks, not results. The number furthest from its target becomes the next ticket.</p>
+    </div>
+    <dl class="numbers">
+      <div><dt>60%</dt><dd>file a first slip within a day</dd></div>
+      <div><dt>40%</dt><dd>open Today on 4 or more days a week</dd></div>
+      <div><dt>90%</dt><dd>of slips need no edit</dd></div>
+      <div><dt>25%</dt><dd>put money in the jar each week</dd></div>
+      <div><dt>50%</dt><dd>of groups record a payment in 2 weeks</dd></div>
+      <div><dt>99.5%</dt><dd>of sessions don’t crash</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="band white" aria-labelledby="run-title">
+  <div class="wrap">
+    <h2 id="run-title">First run: three steps, and always a way on</h2>
+    <p class="intro">No account needed. Someone who says no to every question still reaches the app.</p>
+    <div class="ways">
+      <ol class="first">
+        <li><div class="node go-d"><b>1. The promise</b><span>Slips become a record of every baht. Your spending stays on this phone.</span></div>
+          <div class="picks"><div class="node you go-r"><b>Restore from a backup</b></div><div class="node you go-r"><b>Add expenses by hand</b></div></div></li>
+        <li><div class="node go-d"><b>2. Find your slips</b><span>Allow photos, then pick the folder your bank app saves to.</span></div>
+          <div class="picks"><div class="node you"><b>No photo access?</b><span>Go on to step 3 without it, or change it in phone settings.</span></div></div></li>
+        <li><div class="node last"><b>3. Saving for something?</b><span>Pick a trip, something new, or a cushion.</span></div>
+          <div class="picks"><div class="node you go-r"><b>Start my jar</b></div><div class="node you go-r"><b>Not now</b></div></div></li>
+      </ol>
+      <div class="node end today"><b>Today</b><span>Every way in ends here.</span></div>
+    </div>
+    <ul class="key"><li><i></i>A screen</li><li><i class="you"></i>What you pick</li><li><i class="end"></i>Where it ends up</li></ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="ways-title">
+  <div class="wrap">
+    <h2 id="ways-title">Three ways in, one total</h2>
+    <p class="intro">The best flow is the one you never see. Each one after it asks for a little more.</p>
+    <div class="ways">
+      <ul class="lanes">
+        <li><div class="head"><h3>No taps</h3><p>A shop it knows</p></div>
+          <ol><li class="node you go-d"><b>You pay</b><span>Your bank app saves a slip</span></li><li class="node go-d"><b>It finds the slip</b><span>Even when the app is closed</span></li><li class="node go-d"><b>It files it</b><span>In that shop’s category</span></li></ol></li>
+        <li><div class="head"><h3>One answer</h3><p>A new shop. Next time, no taps.</p></div>
+          <ol><li class="node you go-d"><b>You pay</b><span>Somewhere new</span></li><li class="node go-d"><b>The slip waits in To check</b><span>Not counted yet</span></li><li class="node you go-d"><b>You pick the category</b><span>One time</span></li></ol></li>
+        <li><div class="head"><h3>A few words</h3><p>Cash, or no slip</p></div>
+          <ol><li class="node you go-d"><b>Tap the plus</b><span>On any main screen</span></li><li class="node you go-d"><b>Type or say “coffee 60”</b><span>The form fills in</span></li><li class="node you go-d"><b>Check it, then save</b><span>Undo is right there</span></li></ol></li>
+      </ul>
+      <div class="node end today"><b>Today</b><span>One total, whichever way it came in.</span></div>
+    </div>
+    <ul class="key"><li><i class="you"></i>You do this</li><li><i></i>PaiSeN does this</li><li><i class="end"></i>Where it ends up</li></ul>
+  </div>
+</section>
+
+<section class="band white" aria-labelledby="trip-title">
+  <div class="wrap">
+    <h2 id="trip-title">A shared trip, from start to square</h2>
+    <p class="intro">Two people, two phones. The flow ends when the group is square, not when the bill is split.</p>
+    <ol class="trip">
+      <li class="lane" style="grid-row:1" aria-hidden="true"><b>You</b><span>On your phone</span></li>
+      <li class="lane" style="grid-row:2" aria-hidden="true"><b>Your friend</b><span>On theirs</span></li>
+      <li class="lane" style="grid-row:3" aria-hidden="true"><b>Their bank</b><span>Outside PaiSeN</span></li>
+      <li class="node you go-d" style="--at:1/2"><span class="who">You</span><b>Start a group</b></li>
+      <li class="node you go-d also-d" style="--at:1/3"><span class="who">You</span><b>Share the link or QR</b></li>
+      <li class="node you go-d only-d" style="--at:1/4"><span class="who">You</span><b>Add what you paid</b></li>
+      <li class="node you go-d" style="--at:2/3"><span class="who">Your friend</span><b>Join from the link</b></li>
+      <li class="node go-d" style="--at:2/4"><span class="who">Your friend</span><b>See who owes what</b></li>
+      <li class="node you go-d only-d" style="--at:2/5"><span class="who">Your friend</span><b>Save the PromptPay QR</b></li>
+      <li class="node out go-d elbow" style="--at:3/5"><span class="who">Their bank app</span><b>Pay in their bank app</b></li>
+      <li class="node you go-d only-u" style="--at:2/6"><span class="who">Your friend</span><b>Record the payment</b></li>
+      <li class="node end" style="--at:1/6"><span class="who">Both of you</span><b>All square</b></li>
+    </ol>
+    <ul class="key"><li><i class="you"></i>A person does this</li><li><i></i>PaiSeN does this</li><li><i class="out"></i>Outside PaiSeN</li><li><i class="end"></i>Where it ends up</li></ul>
+    <ul class="facts">
+      <li><h3>Sign in only to share</h3><p>Your own spending stays on your phone.</p></li>
+      <li><h3>No money moves through PaiSeN</h3><p>It records the payment. The bank app makes it.</p></li>
+      <li><h3>No internet? It waits</h3><p>What you add is sent when you are back online.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="read-title">
+  <div class="wrap">
+    <h2 id="read-title">How a picture becomes a row</h2>
+    <p class="intro">Four questions, all answered on the phone. When the answer is “not sure”, a person decides.</p>
+    <div class="reading">
+    <ol class="read">
+      <li><div class="node go-d"><b>A new picture</b><span>Only from the folders you chose</span></div></li>
+      <li><div class="node ask go-d"><b>Seen before?</b><span>Each file has its own fingerprint</span></div><p class="exit"><b>Yes</b><span>Nothing is written</span></p></li>
+      <li><div class="node go-d"><b>Read the text</b><span>On the phone, with no upload</span></div></li>
+      <li><div class="node ask go-d"><b>Is it a payment slip?</b><span>Most pictures are not</span></div><p class="exit"><b>No</b><span>Nothing is written</span></p></li>
+      <li><div class="node ask go-d"><b>Is the amount clear?</b><span>A guess is never filed</span></div><p class="exit"><b>No</b><span>Waits in To check</span></p></li>
+      <li><div class="node ask go-d"><b>Is the shop known?</b><span>Your own rules come first</span></div><p class="exit"><b>No</b><span>Waits in To check</span></p></li>
+      <li><div class="node go-d"><b>Write the row</b><span>The same payment counts once</span></div></li>
+      <li><div class="node end"><b>Today</b></div></li>
+    </ol>
+    <svg viewBox="-8 -2 80 76" aria-hidden="true" class="pal"><use href="#pal-slip-sleep" x="-8" y="-2" width="80" height="76"/></svg>
+    </div>
+    <ul class="facts">
+      <li><h3>Nothing is written</h3><p>The picture is left alone, and your gallery keeps it. PaiSeN never deletes your own photos.</p></li>
+      <li><h3>To check</h3><p>The slip waits with its picture and isn’t counted. Your answer files it, and the shop is remembered.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band navy" aria-labelledby="map-title">
+  <div class="wrap">
+    <h2 id="map-title">One door to the internet</h2>
+    <p class="intro">Only Sync may open a connection. The build fails if code in any other part tries. Slips, amounts and shops of your own never pass this door.</p>
+    <div class="map">
+      <div class="phone">
+        <h3>On the phone</h3>
+        <ul class="layers">
+          <li class="node half"><b>Android app</b></li>
+          <li class="node half"><b>iPhone app</b></li>
+          <li class="node"><b>One shared app, drawn once for both phones</b></li>
+          <li class="node"><b>11 features</b><span>Today, History, Reports, To check, Add, Shared and five more</span></li>
+          <li class="node"><b>Use cases: the rules, with no screen in them</b></li>
+          <li class="node third"><b>Slip reader</b><span>Photo to text</span></li>
+          <li class="node third"><b>Quick add</b><span>Words to a form</span></li>
+          <li class="node third end"><b>Sync</b><span>The only door</span></li>
+          <li class="node"><b>One database. Money is whole satang</b></li>
+        </ul>
+      </div>
+      <div class="net">
+        <h3>The internet</h3>
+        <ul>
+          <li class="node"><b>Shared groups</b><span>If you sign in</span></li>
+          <li class="node"><b>Feature switches</b><span>On or off</span></li>
+          <li class="node"><b>Usage counts</b><span>Never an amount</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="intro" style="margin:28px 0 0;font-size:16px">Speech in a language with no offline pack goes through the phone’s own speech service. PaiSeN asks before the first time.</p>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="ship-title">
+  <div class="wrap">
+    <h2 id="ship-title">From ticket to phone, and back again</h2>
+    <p class="intro">One person can run this. Machines do the checking, and a person makes one decision.</p>
+    <ol class="ship">
+      <li class="node go-d"><b>A ticket</b><span>With one “done when” line</span></li>
+      <li class="node go-d"><b>A short branch</b><span>One topic, two days at most</span></li>
+      <li class="node go-d"><b>Checks before a push</b><span>No secrets, no slip photos, tests pass</span></li>
+      <li class="node go-d"><b>Checks on GitHub</b><span>Code rules, Android, iPhone, security</span></li>
+      <li class="node go-d turnd"><b>Main</b><span>Always ready to release</span></li>
+      <li class="node go-d back"><b>A beta each night</b><span>Only if every check passed</span></li>
+      <li class="node end go-d back"><b>A person approves</b><span>The same commit the testers had</span></li>
+      <li class="node go-d back"><b>20% of phones first</b><span>A slow start on Google Play</span></li>
+      <li class="node go-d back"><b>Six numbers</b><span>Read every week</span></li>
+      <li class="node out again"><b>The next ticket</b><span>The weakest number picks it</span></li>
+    </ol>
+    <ul class="facts">
+      <li><h3>Unfinished work ships switched off</h3><p>It never waits on a long branch.</p></li>
+      <li><h3>Commit titles set the version</h3><p>A feature moves the middle number. A fix moves the last.</p></li>
+      <li><h3>A practice release every Monday</h3><p>The files are built, then deleted. A broken tool shows up before release day.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band white" aria-labelledby="rules-title">
+  <div class="wrap">
+    <h2 id="rules-title">Eight rules the code has to keep</h2>
+    <p class="intro">More than 2,200 tests and the build checks hold these, so nobody has to remember them.</p>
+    <ul class="rules">
+      <li><h3>Keep the privacy promise in code</h3><p>No analytics or crash SDK, and network code in one place only.</p><span class="tag hard">The build fails</span></li>
+      <li><h3>Keep parts apart</h3><p>No feature uses another one, or reads the database directly.</p><span class="tag hard">The build fails</span></li>
+      <li><h3>Old records always open</h3><p>A released database format never changes. A new one is added beside it.</p><span class="tag hard">The build fails</span></li>
+      <li><h3>Count money in whole satang</h3><p>Never a decimal number that can drift by a satang.</p><span class="tag">Its own type</span></li>
+      <li><h3>Count a payment once</h3><p>The file’s fingerprint first, then the reference, amount and time.</p><span class="tag">Tests</span></li>
+      <li><h3>Ask when unsure</h3><p>An unclear amount or a new shop waits for a person.</p><span class="tag">Tests</span></li>
+      <li><h3>Ship small, switched off</h3><p>A feature can be turned off without a new release.</p><span class="tag">Remote switches</span></li>
+      <li><h3>Write down why</h3><p>A big choice gets a page in the repo: the options, the pick, the reason.</p><span class="tag">Decision records</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="brand" aria-labelledby="logo-title">
+  <div class="wrap build">
+    <div>
+      <h2 id="logo-title">A coin in a slanted pocket</h2>
+      <p class="intro">The slip goes in the pocket. The coin is what you spent.</p>
+      <dl class="measure">
+        <div><dt>128</dt><dd><b>The grid</b>Every number here is in these units. Scale all of them together.</dd></div>
+        <div><dt>44</dt><dd><b>The coin</b>It sits behind the low side, never in the middle.</dd></div>
+        <div><dt>25</dt><dd><b>The round corners</b>Only the two at the bottom. The left shoulder stays high.</dd></div>
+        <div><dt>22</dt><dd><b>The clear space</b>Half a coin on every side. No text, edge or picture inside it.</dd></div>
+      </dl>
+      <a class="more" href="https://github.com/thawzintoe-ptut/paisen/tree/main/docs/brand/logo" target="_blank" rel="noopener">Get the logo files, SVG and PNG</a>
+    </div>
+    <svg role="img" aria-label="The mark on its 128 unit grid. The coin is 44 wide, the pocket 80, and the clear space 22." viewBox="0 0 149 144" font-family="Geist, Arial, sans-serif" font-size="6" font-weight="500" fill="#17171B"><rect width="128" height="128" fill="#fff"/><g stroke="#D5D5DC" stroke-width=".25"><path d="M0 0V128M0 0H128"/><path d="M8 0V128M0 8H128"/><path d="M16 0V128M0 16H128"/><path d="M24 0V128M0 24H128"/><path d="M32 0V128M0 32H128"/><path d="M40 0V128M0 40H128"/><path d="M48 0V128M0 48H128"/><path d="M56 0V128M0 56H128"/><path d="M64 0V128M0 64H128"/><path d="M72 0V128M0 72H128"/><path d="M80 0V128M0 80H128"/><path d="M88 0V128M0 88H128"/><path d="M96 0V128M0 96H128"/><path d="M104 0V128M0 104H128"/><path d="M112 0V128M0 112H128"/><path d="M120 0V128M0 120H128"/><path d="M128 0V128M0 128H128"/></g><use href="#mark" x="24" y="21.5" width="80" height="82.5"/><rect x="2" y="-.5" width="124" height="126.5" fill="none" stroke="#4655E0" stroke-width=".5" stroke-dasharray="2 1.6"/><g fill="none" stroke="#fff" stroke-width=".4" stroke-dasharray="1.2 1"><circle cx="49" cy="79" r="24.3"/><circle cx="79" cy="79" r="24.3"/></g><g stroke="#4655E0" stroke-width=".6"><path d="M104 91H126M64 104V126"/></g><g fill="#4655E0"><text x="115" y="88.500" text-anchor="middle">22</text><text x="66.500" y="117">22</text></g><path d="M55 16.5L99 16.5M55 15.0v3M99 15.0v3" stroke="#17171B" stroke-width=".4" fill="none"/><text x="77" y="13.5" text-anchor="middle">44</text><path d="M132 39.5L132 104M130.5 39.5h3M130.5 104h3" stroke="#17171B" stroke-width=".4" fill="none"/><text x="134" y="74" text-anchor="start">64.5</text><path d="M24 133L104 133M24 131.5v3M104 131.5v3" stroke="#17171B" stroke-width=".4" fill="none"/><text x="64" y="141" text-anchor="middle">80</text></svg>
+  </div>
+</section>
+
+<section aria-label="Logo versions">
+  <ul class="tiles">
+    <li class="tile wide" style="--g:#FFFFFF"><div class="pic"><svg viewBox="24 21.5 283.81 83.5" role="img" aria-label="PaiSeN logo"><use href="#logo" x="24" y="21.5" width="283.81" height="83.5"/></svg></div><p><b>Main logo</b>Website, documents, the README</p></li>
+    <li class="tile wide" style="--g:#1E1E5D;--t:#FFFFFF"><div class="pic"><svg viewBox="24 21.5 283.81 83.5" role="img" aria-label="PaiSeN logo with a white pocket"><use href="#logo-gap" x="24" y="21.5" width="283.81" height="83.5"/></svg></div><p><b>White pocket</b>On navy, where the navy one would vanish</p></li>
+    <li class="tile" style="--g:#EEEEF2"><div class="pic"><svg viewBox="0 0 128 128" role="img" aria-label="PaiSeN app icon" style="border-radius:30%"><rect width="128" height="128" fill="#FAFAFC"/><use href="#mark" x="24" y="21.5" width="80" height="82.5"/></svg></div><p><b>App icon</b>Stores and phones</p></li>
+    <li class="tile" style="--g:#FFFFFF"><div class="pic" style="color:#1E1E5D"><svg viewBox="24 21.5 80.00 82.5" role="img" aria-label="One-colour mark in navy"><use href="#mark-one" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p><b>One colour, navy</b>Print, and under 24 px</p></li>
+    <li class="tile" style="--g:#17171B;--t:#FFFFFF"><div class="pic"><svg viewBox="24 21.5 80.00 82.5" role="img" aria-label="One-colour mark in white"><use href="#mark-one" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p><b>One colour, white</b>Dark photos</p></li>
+    <li class="tile" style="--g:#FFC93C"><div class="pic"><svg viewBox="24 21.5 80.00 82.5" role="img" aria-label="One-colour mark in ink"><use href="#mark-one" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p><b>One colour, ink</b>On yellow, with no yellow coin</p></li>
+  </ul>
+</section>
+
+<section class="band white" aria-labelledby="bad-title">
+  <div class="wrap">
+    <h2 id="bad-title">Eight ways to break it</h2>
+    <ul class="bad" style="margin-top:36px">
+      <li><div class="pic"><svg style="transform:scaleX(1.45)" viewBox="24 21.5 80.00 82.5" aria-hidden="true"><use href="#mark" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p>Don’t stretch it</p></li>
+      <li><div class="pic"><svg style="transform:rotate(-24deg)" viewBox="24 21.5 80.00 82.5" aria-hidden="true"><use href="#mark" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p>Don’t tilt it</p></li>
+      <li><div class="pic"><svg viewBox="24 21.5 80 82.5" aria-hidden="true"><circle cx="77" cy="43.5" r="22" fill="#FF8FB1"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="#0E6A70"/></svg></div><p>Don’t change its colours</p></li>
+      <li><div class="pic"><svg viewBox="24 21.5 80 82.5" aria-hidden="true"><g transform="translate(12 -17)"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/></g><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-pocket)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-glow)"/></svg></div><p>Don’t take the coin out</p></li>
+      <li><div class="pic"><svg viewBox="24 21.5 80 82.5" aria-hidden="true"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-pocket)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-glow)"/><text x="77" y="51" text-anchor="middle" font-family="Geist, Arial, sans-serif" font-weight="500" font-size="22" fill="#17171B">฿</text></svg></div><p>Don’t print ฿ on the coin</p></li>
+      <li><div class="pic" style="background:#1E1E5D"><svg viewBox="24 21.5 80.00 82.5" aria-hidden="true"><use href="#mark" x="24" y="21.5" width="80.00" height="82.5"/></svg></div><p>Don’t put navy on navy</p></li>
+      <li><div class="pic"><svg viewBox="24 21.5 80 82.5" aria-hidden="true"><g stroke="#17171B" stroke-width="3"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-pocket)"/><path d="M 24,50 C 24,41 31.5,37 38.5,41 C 57,51.5 70,62.5 97,63 C 101.5,63.1 104,65.6 104,70 V 79 A 25,25 0 0 1 79,104 H 49 A 25,25 0 0 1 24,79 Z" fill="url(#g-glow)"/></g></svg></div><p>Don’t add an outline</p></li>
+      <li><div class="pic"><span style="font-size:1.9rem;font-weight:500;line-height:1.25;text-align:center">Paisen<br>PAISEN</span></div><p>Don’t respell it. It is PaiSeN</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="colour-title">
+  <div class="wrap">
+    <h2 id="colour-title">Mostly quiet. <span class="keep">One navy thing.</span> <span class="keep">One yellow thing.</span></h2>
+    <div class="mix" style="margin-top:36px" role="img" aria-label="How much of each colour: Page about half, Navy a quarter, then White, Ink and a little Coin yellow"><i style="--n:52;--c:#EEEEF2"></i><i style="--n:24;--c:#1E1E5D"></i><i style="--n:12;--c:#FFFFFF"></i><i style="--n:7;--c:#17171B"></i><i style="--n:5;--c:#FFC93C"></i></div>
+    <ul class="swatches">
+      <li style="--c:#EEEEF2"><b>Page</b><code>#EEEEF2</code><span>The ground</span></li>
+      <li style="--c:#1E1E5D"><b>Navy</b><code>#1E1E5D</code><span>The main button, and the one card that waits</span></li>
+      <li style="--c:#FFFFFF"><b>White</b><code>#FFFFFF</code><span>Cards and slips</span></li>
+      <li style="--c:#17171B"><b>Ink</b><code>#17171B</code><span>Words and amounts. Never pure black</span></li>
+      <li style="--c:#FFC93C"><b>Coin yellow</b><code>#FFC93C</code><span>Add, and slips that need you</span></li>
+      <li style="--c:#4655E0"><b>Indigo</b><code>#4655E0</code><span>Progress, links</span></li>
+      <li style="--c:#5B6CFF"><b>Bar blue</b><code>#5B6CFF</code><span>Chart bars</span></li>
+      <li style="--c:#DDE1FF"><b>Lilac</b><code>#DDE1FF</code><span>Good to know</span></li>
+      <li style="--c:#5C5C66"><b>Grey</b><code>#5C5C66</code><span>Quiet words</span></li>
+      <li style="--c:#D5D5DC"><b>Rule</b><code>#D5D5DC</code><span>Hairlines</span></li>
+      <li style="--c:#0A7540"><b>Green</b><code>#0A7540</code><span>Money owed to you</span></li>
+      <li style="--c:#A8271F"><b>Red</b><code>#A8271F</code><span>Errors, delete. Never spending</span></li>
+    </ul>
+    <h3 style="margin-top:56px;font-size:1.5rem">Text needs 4.5 to 1</h3>
+    <p style="margin:0;color:var(--slate)">Never let colour alone carry the meaning. Add a word or an arrow.</p>
+    <ul class="pairs" style="margin-top:24px">
+      <li style="--g:#FFFFFF;--t:#17171B"><span class="n">฿358</span><p><b>17.9</b> Ink on White</p></li>
+      <li style="--g:#1E1E5D;--t:#FFFFFF"><span class="n">฿358</span><p><b>15.0</b> White on Navy</p></li>
+      <li style="--g:#FFC93C;--t:#17171B"><span class="n">฿358</span><p><b>11.6</b> Ink on Coin yellow</p></li>
+      <li style="--g:#DDE1FF;--t:#1E1E5D"><span class="n">฿358</span><p><b>11.6</b> Navy on Lilac</p></li>
+      <li style="--g:#FFFFFF;--t:#0A7540"><span class="n">฿358</span><p><b>5.8</b> Green on White</p></li>
+      <li style="--g:#FBE7E5;--t:#A8271F"><span class="n">฿358</span><p><b>5.9</b> Red on its own tint</p></li>
+      <li style="--g:#FFC93C;--t:#FFFFFF;--p:#17171B"><span class="n" aria-hidden="true">฿358</span><p><b>1.5, fails.</b> White on yellow</p></li>
+      <li style="--g:#1E1E5D;--t:#4655E0;--p:#FFFFFF"><span class="n" aria-hidden="true">฿358</span><p><b>2.6, fails.</b> Indigo on Navy</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band white" aria-labelledby="type-title">
+  <div class="wrap">
+    <div class="face">
+      <p class="aa" aria-hidden="true">Aa9</p>
+      <div>
+        <h2 id="type-title">Geist, in two weights</h2>
+        <p class="intro">Medium for titles, names and amounts. Regular for everything you read. Bold belongs to the PaiSeN name alone.</p>
+      </div>
+    </div>
+    <dl class="sizes">
+      <div><dt><b>Day amount</b><br>88 / 92, Medium</dt><dd style="font-size:3.6rem;font-weight:500;letter-spacing:-.045em">358</dd></div>
+      <div><dt><b>Page heading</b><br>28 / 34, Medium</dt><dd style="font-size:28px;font-weight:500;letter-spacing:-.02em">Know who owes what</dd></div>
+      <div><dt><b>Section</b><br>17 / 22, Medium</dt><dd style="font-size:17px;font-weight:500">Top categories</dd></div>
+      <div><dt><b>Body</b><br>16 / 24, Regular</dt><dd style="font-size:16px">Not counted until you confirm them.</dd></div>
+      <div><dt><b>Receipt</b><br>14 / 22, Geist Mono</dt><dd style="font:14px/1.6 var(--mono);white-space:pre">Mali coffee      60.00</dd></div>
+    </dl>
+    <div class="big" role="img" aria-label="4,865 baht"><span class="b">฿</span>4,865<span class="c">.00</span></div>
+    <ul class="facts">
+      <li><h3>The amount is the picture</h3><p>It is the biggest thing on the page, with nothing beside it.</p></li>
+      <li><h3>Small satang</h3><p>In quiet grey, and only on a large amount. A list drops .00.</p></li>
+      <li><h3>Never red</h3><p>Spending is ink, or white on navy. Rent day is not a mistake.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="icons-title">
+  <div class="wrap">
+    <h2 id="icons-title">Soft squares, open arcs, few lines</h2>
+    <p class="intro">A 24 grid with 2 kept empty at the edge, and a 1.75 line with round ends. Line at rest, solid when chosen.</p>
+    <ul class="cats">
+      <li><span class="disc" style="--b:#FFE3D0;--f:#A84A0E"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cup"/></svg></span>Food</li>
+      <li><span class="disc" style="--b:#D8F3DC;--f:#1B7A3D"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bag"/></svg></span>Groceries</li>
+      <li><span class="disc" style="--b:#D9E8FF;--f:#1F5FBF"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-car"/></svg></span>Transport</li>
+      <li><span class="disc" style="--b:#EBDDFF;--f:#6B3FC0"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cart"/></svg></span>Shopping</li>
+      <li><span class="disc" style="--b:#D2F0F0;--f:#0E6A70"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-house"/></svg></span>Home, bills</li>
+      <li><span class="disc" style="--b:#FFE0EC;--f:#A82C5E"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg></span>Health, fun</li>
+    </ul>
+    <div class="glyphs" role="img" aria-label="24 of the app's icons">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tray"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-receipt"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-photo"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-banknote"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-card"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-wallet"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tag"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bell"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-calendar"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chart"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-people"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-personadd"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-swap"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-globe"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-microphone"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-magnifier"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sliders"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-padlock"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pencil"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-bin"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tick"/></svg>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>
+    </div>
+    <p style="color:var(--slate)">Categories wear a pale disc and a deep icon of the same hue. Red is not a category colour, and bright green is kept for good news.</p>
+  </div>
+</section>
+
+<section class="band navy" aria-labelledby="crew-title">
+  <div class="wrap">
+    <h2 id="crew-title">Four helpers. <span class="keep">One or two at a time.</span></h2>
+    <p class="intro">They keep money light. They never explain a rule, never sit on an amount, and never show up beside an error.</p>
+    <ul class="crew">
+      <li><svg viewBox="-8 -2 80 76" aria-hidden="true"><use href="#pal-money-cheer" x="-8" y="-2" width="80" height="76"/></svg><h3>Note</h3><p>Good news</p></li>
+      <li><svg viewBox="-8 -2 80 76" aria-hidden="true"><use href="#pal-slip-idle" x="-8" y="-2" width="80" height="76"/></svg><h3>Slip</h3><p>Something to check</p></li>
+      <li><svg viewBox="-8 -2 80 76" aria-hidden="true"><use href="#pal-jar-idle" x="-8" y="-2" width="80" height="76"/></svg><h3>Jar</h3><p>Saving for a goal</p></li>
+      <li><svg viewBox="-8 -2 80 76" aria-hidden="true"><use href="#pal-bank-idle" x="-8" y="-2" width="80" height="76"/></svg><h3>Bank</h3><p>Reports and groups</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="motion-title">
+  <div class="wrap move">
+    <div>
+      <h2 id="motion-title">The coin drops in and settles</h2>
+      <p class="intro">The logo moves once, in 900 ms, then holds. With Reduce Motion on, only the last frame shows.</p>
+      <dl class="curves">
+        <div><dt>Standard</dt><dd class="v">0.2, 0.8, 0.2, 1</dd><dd>Screens, 300 ms</dd></div>
+        <div><dt>Emphasized</dt><dd class="v">0.2, 0.9, 0.2, 1</dd><dd>Large sheets</dd></div>
+        <div><dt>Overshoot</dt><dd class="v">0.2, 1.4, 0.4, 1</dd><dd>Dialogs</dd></div>
+        <div><dt>Exit</dt><dd class="v">0.4, 0, 1, 1</dd><dd>Anything leaving</dd></div>
+      </dl>
+    </div>
+    <div class="stage">
+      <svg viewBox="24 21.5 80 82.5" role="img" aria-label="The coin drops into the pocket"><g class="coin"><circle cx="77" cy="43.5" r="22" fill="url(#g-coin)"/><circle cx="77" cy="43.5" r="14.52" fill="url(#g-face)"/></g><path d="M24 50C24 41 31.5 37 38.5 41C57 51.5 70 62.5 97 63C101.5 63.1 104 65.6 104 70V79A25 25 0 0 1 79 104H49A25 25 0 0 1 24 79Z" fill="url(#g-pocket)"/></svg>
+      <button class="btn ghost small" id="again" type="button">Play it again</button>
+    </div>
+  </div>
+</section>
+
+<section class="band white" aria-labelledby="voice-title">
+  <div class="wrap">
+    <h2 id="voice-title">Plain words. No judging.</h2>
+    <p class="intro">The number first, then what to do next. Only what ships today is promised, and nobody is scored.</p>
+    <table class="says">
+      <thead><tr><th class="yes" scope="col">We write</th><th class="no" scope="col">We don’t</th></tr></thead>
+      <tbody>
+        <tr><td>฿383 less than a usual Friday</td><td>Great job! You saved ฿383</td></tr>
+        <tr><td>2 slips to check</td><td>Action required: 2 pending items</td></tr>
+        <tr><td>Slips are read on your phone and never uploaded.</td><td>Bank-grade security you can trust</td></tr>
+        <tr><td>The phone couldn’t download Thai. Try again on Wi-Fi, or type it.</td><td>Download failed (error 403)</td></tr>
+        <tr><td>Type it: coffee 60</td><td>Effortlessly log your transactions</td></tr>
+      </tbody>
+    </table>
+    <a class="more" href="https://www.behance.net/gallery/260457863/PaiSeN-brand-guidelines-and-product-design" target="_blank" rel="noopener">See all 27 panels on Behance</a>
+  </div>
+</section>
+</div>
+
+<section class="navy next" aria-labelledby="end-title">
+  <div class="wrap">
+    <div>
+      <h2 id="end-title" data-t="endTitle">Start with your next slip</h2>
+      <div class="cta">
+        <a class="play" href="https://play.google.com/store/apps/details?id=com.ptut.expense" target="_blank" rel="noopener">
+          <img class="en" src="assets/google-play-en.png" width="194" height="75" alt="Get it on Google Play">
+          <img class="my" src="assets/google-play-my.png" width="194" height="75" alt="Google Play တွင် ရယူပါ">
+        </a>
+      </div>
+      <p class="note end" data-t="endHelp">Something broken or unclear? <a href="https://tally.so/r/1W95VQ?lang=en" target="_blank" rel="noopener">Send feedback</a> or <a href="https://github.com/thawzintoe-ptut/paisen/issues" target="_blank" rel="noopener">open an issue on GitHub</a>.</p>
+    </div>
+    <svg viewBox="-8 -2 80 76" aria-hidden="true" class="pal"><use href="#pal-money-cheer" x="-8" y="-2" width="80" height="76"/></svg>
   </div>
 </section>
 </main>
 
 <footer>
   <div class="wrap">
-    <p><span data-t="foot">PaiSeN is free software under GPL-3.0.</span> Google Play and the Google Play logo are trademarks of Google LLC.</p>
+    <p><span data-t="foot">PaiSeN is free software under GPL-3.0.</span> <span lang="en">PaiSeN is not made by, or connected with, any bank.</span> Google Play and the Google Play logo are trademarks of Google LLC.</p>
     <a href="https://github.com/thawzintoe-ptut/paisen" target="_blank" rel="noopener" data-t="footCode">Source code</a>
     <a href="https://github.com/thawzintoe-ptut/paisen/blob/main/PRIVACY.md" target="_blank" rel="noopener" data-t="footPrivacy">Privacy</a>
     <a href="https://tally.so/r/1W95VQ?lang=en" target="_blank" rel="noopener" data-t="footFeedback">Send feedback</a>
@@ -431,9 +1293,21 @@
   show(chosen());
   pick(/iPhone|iPad|iPod/.test(navigator.userAgent) ? "iphone" : "android");
 
-  // One moment of motion: the row's amount rolls in, as amounts do in the app.
+  // The row's amount rolls in when it is first seen, as amounts do in the app.
   var odo = document.querySelector(".odo");
-  requestAnimationFrame(function () { requestAnimationFrame(function () { odo.classList.add("run"); }); });
+  if ("IntersectionObserver" in window) {
+    var seen = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) { odo.classList.add("run"); seen.disconnect(); }
+    }, { threshold: 1 });
+    seen.observe(odo);
+  } else odo.classList.add("run");
+
+  // "Play it again": a new copy of the coin starts the drop from the top.
+  var again = document.getElementById("again");
+  again.addEventListener("click", function () {
+    var coin = document.querySelector(".stage .coin");
+    coin.replaceWith(coin.cloneNode(true));
+  });
 })();
 </script>
 </body>
