@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>Join a group on PaiSen</title>
 <style>
   /* #202: static, no scripts but the code reader and Copy, no tracking. */
-  :root { --ink: #232322; --main: #414140; --on-main: #FFFFFF; --soft: #575753; --card: #FFFFFF; --bg: #DFDFDC; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #F0F0EE; --main: #DFDFDC; --on-main: #232322; --soft: #B4B4AF; --card: #262625; --bg: #1B1B1A; } }
-  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 40px 16px; color: var(--ink); background: var(--bg); }
+  @font-face { font-family: "Geist"; src: url(/assets/fonts/geist-regular.ttf) format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Geist"; src: url(/assets/fonts/geist-medium.ttf) format("truetype"); font-weight: 500 700; font-display: swap; }
+  :root { --ink: #17171B; --main: #1E1E5D; --on-main: #FFFFFF; --soft: #5C5C66; --card: #FFFFFF; --bg: #EEEEF2; }
+  body { font-family: "Geist", -apple-system, system-ui, sans-serif; margin: 0; padding: 40px 16px; color: var(--ink); background: var(--bg); }
   main { max-width: 440px; margin: 0 auto; }
-  h1 { font-weight: 400; font-size: 28px; margin: 0 0 8px; }
+  h1 { font-weight: 500; font-size: 28px; letter-spacing: -0.02em; margin: 0 0 8px; }
   p { color: var(--soft); line-height: 1.5; }
   .code { font-size: 32px; letter-spacing: 4px; font-family: ui-monospace, monospace; color: var(--ink); background: var(--card); border-radius: 16px; padding: 16px; text-align: center; margin: 16px 0 12px; -webkit-user-select: all; user-select: all; }
   .stores { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
@@ -19,7 +20,7 @@
   button.store { width: 100%; font: inherit; font-weight: 600; background: transparent; cursor: pointer; }
   .ink { background: var(--main); color: var(--on-main); }
   .outline { border: 1px solid var(--ink); color: var(--ink); }
-  .soon { opacity: 0.6; pointer-events: none; }
+  .soon { opacity: 0.65; pointer-events: none; }
   .store[hidden] { display: none; }
   ol { color: var(--soft); padding-left: 20px; line-height: 1.6; }
 </style>
