@@ -3,14 +3,17 @@ package com.ptut.expense.settings
 import app.cash.turbine.test
 import com.ptut.expense.ViewModelTest
 import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.SubCategory
+import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.categories.CategoryRepository
 import com.ptut.expense.domain.categories.ObserveCategoryCountsUseCase
 import com.ptut.expense.domain.folders.FakeFolders
 import com.ptut.expense.domain.folders.ObserveWatchedFoldersUseCase
 import com.ptut.expense.domain.folders.WatchedFolder
 import com.ptut.expense.domain.ledger.FakeLedger
+import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.settings.AppChoices
@@ -168,6 +171,51 @@ class SettingsViewModelTest : ViewModelTest() {
         assertEquals(null, due("2026-11-25"))
         // The phone's clock moved back since the copy was made.
         assertEquals(null, due("2027-01-01"))
+    }
+
+    /** An old slip brought in after a copy is in no file, whatever day it was paid. */
+    @Test
+    fun `an entry counts for the backup from the day it was added`() {
+        fun row(paid: String, filed: String?) = Transaction(
+            id = paid,
+            occurredAtEpochMillis = Instant.parse(paid).toEpochMilliseconds(),
+            amount = Satang(4_000),
+            direction = Direction.Expense,
+            categoryId = "food",
+            counterparty = "7-Eleven",
+            filedAt = filed?.let { Instant.parse(it).toEpochMilliseconds() },
+        )
+        val rows = listOf(row(paid = "2026-07-31T05:00:00Z", filed = "2026-12-24T05:00:00Z"), row(paid = "2026-07-30T05:00:00Z", filed = null))
+
+        assertEquals(listOf(LocalDate(2026, 12, 24), LocalDate(2026, 7, 30)), LedgerSnapshot.Rows(rows).filedDays())
+        assertEquals(emptyList(), LedgerSnapshot.Unanswered.filedDays())
+    }
+
+    @Test
+    fun `a phone that blocks notifications shows them off until they are allowed`() = runTest {
+        val vm = viewModel()
+        vm.setNoticesAllowed(false)
+
+        val blocked = loaded(vm)
+
+        assertEquals("Off until you allow notifications", blocked.rows.row(SettingsAction.Notifications).value)
+        assertEquals(
+            listOf(SettingsAction.SlipNotices to false, SettingsAction.EveningSummary to false),
+            blocked.pages.getValue(SettingsAction.Notifications).single().rows.map { it.id to it.switchedOn },
+        )
+
+        vm.setNoticesAllowed(true)
+        runCurrent()
+
+        assertEquals("Slips, evening summary at 20:00", vm.uiState.value.rows.row(SettingsAction.Notifications).value)
+    }
+
+    @Test
+    fun `notifications the reader turned off are off whatever the phone allows`() = runTest {
+        val vm = viewModel(settings = appSettings(AppChoices(slipNotices = false, eveningSummary = false)))
+        vm.setNoticesAllowed(false)
+
+        assertEquals("All off", loaded(vm).rows.row(SettingsAction.Notifications).value)
     }
 
     @Test

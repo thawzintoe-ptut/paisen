@@ -4,14 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ptut.expense.agent.ModelState
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.SUBSCRIPTION_STOP_MILLIS
 import com.ptut.expense.domain.categories.CategoryCounts
 import com.ptut.expense.domain.categories.ObserveCategoryCountsUseCase
+import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.dayLabel
 import com.ptut.expense.domain.folders.ObserveWatchedFoldersUseCase
 import com.ptut.expense.domain.folders.WatchedFolder
 import com.ptut.expense.domain.folders.watched
 import com.ptut.expense.domain.importFix
+import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.ObserveLastImportUseCase
 import com.ptut.expense.domain.play.Goal
 import com.ptut.expense.domain.settings.AppChoices
@@ -42,6 +45,7 @@ import com.ptut.expense.locale.incomeSlipCopy
 import com.ptut.expense.locale.noteCopy
 import com.ptut.expense.ui.elapsedPhrase
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -168,10 +172,12 @@ class SettingsViewModel(
     private val showV2: Boolean = false,
     /** #101: the goals behind the Goal jar row. None where play binds no book. */
     observeGoals: Flow<List<Goal>> = flowOf(emptyList()),
-    /** The day of every row in the ledger, so the Backup row can say how many no file holds. */
+    /** The day every row was added ([filedDays]), so the Backup row can say how many no file holds. */
     observeRowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
     private val usage: UsageLog = UsageLog.None,
 ) : ViewModel() {
+
+    private val noticesAllowed = MutableStateFlow(true)
 
     private fun counted(setting: UsageSetting, on: Boolean) =
         usage.log(UsageEvent.SettingChanged, mapOf(UsageKey.Setting to setting), mapOf(UsageFlag.On to on))
@@ -201,6 +207,11 @@ class SettingsViewModel(
     fun setWeeklyCheckIn(on: Boolean) {
         saveWeeklyCheckIn(on)
         counted(UsageSetting.WeeklyCheckIn, on)
+    }
+
+    /** Whether the phone lets PaiSeN notify. The saved choices stay as they are, so allowing it later is enough. */
+    fun setNoticesAllowed(allowed: Boolean) {
+        noticesAllowed.value = allowed
     }
 
     fun setSlipNotices(on: Boolean) {
@@ -236,6 +247,7 @@ class SettingsViewModel(
         observeAssistant(),
         ::Inputs,
     ).combine(observeGoals) { inputs, goals -> inputs to goals.firstOrNull { it.archivedAtEpochMillis == null } }
+        .combine(noticesAllowed) { (inputs, goal), allowed -> inputs.copy(noticesAllowed = allowed) to goal }
         .combine(observeRowDays) { (inputs, goal), days -> state(inputs, goal, days) }
         .stateIn(
             scope = viewModelScope,
@@ -247,17 +259,24 @@ class SettingsViewModel(
             ),
         )
 
-    private data class Inputs(val since: Long?, val choices: AppChoices, val watched: List<WatchedFolder>, val counts: CategoryCounts, val model: ModelState)
+    private data class Inputs(
+        val since: Long?,
+        val choices: AppChoices,
+        val watched: List<WatchedFolder>,
+        val counts: CategoryCounts,
+        val model: ModelState,
+        val noticesAllowed: Boolean = true,
+    )
 
     private fun state(inputs: Inputs, goal: Goal?, rowDays: List<LocalDate>, text: SettingsCopy = AppText.copy.settings): SettingsUiState {
-        val (since, choices, watched, counts, model) = inputs
+        val (since, choices, watched, counts, model, noticesAllowed) = inputs
         val lastExport = choices.lastExportOn?.let(LocalDate::parse)
         val pages = mapOf(
             SettingsAction.Slips to listOf(
                 SettingsGroupUiModel(readingRows(since, choices, watched, text)),
                 SettingsGroupUiModel(keptSlipRows(since, choices, text)),
             ),
-            SettingsAction.Notifications to listOf(SettingsGroupUiModel(noticeRows(choices, text))),
+            SettingsAction.Notifications to listOf(SettingsGroupUiModel(noticeRows(choices, noticesAllowed, text))),
             SettingsAction.Money to listOf(SettingsGroupUiModel(moneyRows(counts, text))),
             SettingsAction.Goals to listOf(SettingsGroupUiModel(goalRows(choices, goal, text))),
             SettingsAction.Safety to listOf(
@@ -277,7 +296,8 @@ class SettingsViewModel(
         val topics = listOfNotNull(
             topic(SettingsAction.Slips, text.topicSlips, "receipt_long") { rows -> slipsLine(rows, text) },
             topic(SettingsAction.Notifications, text.topicNotifications, "notifications") { rows ->
-                text.notificationsLine(rows.switch(SettingsAction.SlipNotices) == true, rows.valueOf(SettingsAction.EveningTime))
+                text.notificationsBlocked.takeIf { !noticesAllowed && wantsNotices(choices) }
+                    ?: text.notificationsLine(rows.switch(SettingsAction.SlipNotices) == true, rows.valueOf(SettingsAction.EveningTime))
             },
             topic(SettingsAction.Money, text.topicMoney, "payments") { rows ->
                 text.moneyLine(Home.choice.value.money.code.takeIf { rows.valueOf(SettingsAction.HomeCurrency) != null }, counts.categories)
@@ -487,14 +507,17 @@ class SettingsViewModel(
         ),
     )
 
-    private fun noticeRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
+    private fun wantsNotices(choices: AppChoices) = choices.eveningSummary || (choices.slipNotices && cadence.importIsAdjustable)
+
+    /** A switch is on only while its notice can arrive, so one tap on it asks the phone. */
+    private fun noticeRows(choices: AppChoices, allowed: Boolean, text: SettingsCopy) = listOfNotNull(
         // #141: only a phone that imports in the background has a filed slip to tell about.
         SettingsRowUiModel(
             id = SettingsAction.SlipNotices,
             name = text.slipNotices,
             value = text.slipNoticesValue,
             icon = "notifications",
-            switchedOn = choices.slipNotices,
+            switchedOn = choices.slipNotices && allowed,
         ).takeIf { cadence.importIsAdjustable && saveSlipNotices != null },
         // #142, #148: one switch for the evening summary and Sunday's week.
         SettingsRowUiModel(
@@ -502,14 +525,14 @@ class SettingsViewModel(
             name = text.eveningSummary,
             value = text.eveningSummaryValue,
             icon = "calendar_month",
-            switchedOn = choices.eveningSummary,
+            switchedOn = choices.eveningSummary && allowed,
         ).takeIf { saveEveningSummary != null },
         SettingsRowUiModel(
             id = SettingsAction.EveningTime,
             name = text.eveningTime,
             value = choices.eveningSummaryMinutes.clockTime(),
             icon = "schedule",
-        ).takeIf { saveEveningSummary != null && choices.eveningSummary },
+        ).takeIf { saveEveningSummary != null && choices.eveningSummary && allowed },
     )
 
     private fun helpRows(text: SettingsCopy) = listOf(
@@ -563,9 +586,13 @@ class SettingsViewModel(
     private fun offers(since: Long?, row: SettingsAction) = showV2 || ownsTheFix(since, row)
 }
 
+/** The day each entry was added, which is what a backup can miss. One from before that was kept counts from the day it was paid. */
+fun LedgerSnapshot.filedDays(): List<LocalDate> =
+    (this as? LedgerSnapshot.Rows)?.transactions.orEmpty().map { (it.filedAt ?: it.occurredAtEpochMillis).dateIn(HomeTime) }
+
 /**
  * The Backup row says what no file holds once that is worth a copy: every row before the first
- * export, then the rows dated after the last one. Under the floor it keeps its plain value.
+ * export, then the rows added after the last one. Under the floor it keeps its plain value.
  */
 internal fun backupValue(lastExport: LocalDate?, rowDays: List<LocalDate>, text: SettingsCopy): String {
     val unsaved = unsaved(lastExport, rowDays)

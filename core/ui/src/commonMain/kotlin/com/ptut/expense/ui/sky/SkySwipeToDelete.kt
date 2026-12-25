@@ -154,7 +154,11 @@ fun SkySwipeToDelete(
                             val velocity = speed.calculateVelocity().x
                             scope.launch { settle(velocity) }
                         },
-                        onDragCancel = { scope.launch { settle(velocity = 0f) } },
+                        // The phone took the finger over, so nobody let go past the line.
+                        onDragCancel = {
+                            past = false
+                            scope.launch { settle(velocity = 0f) }
+                        },
                     ) { change, dx ->
                         change.consume()
                         speed.addPointerInputChange(change)

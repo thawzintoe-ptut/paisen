@@ -209,6 +209,8 @@ Each topic's row on Settings says how it is set now. {folders} and {goal} are na
 | Slips, evening summary at 20:00 | စလစ်၊ ညနေ အနှစ်ချုပ် 20:00 | `SettingsCopy` notificationsLine |
 | Evening summary at 20:00 | ညနေ အနှစ်ချုပ် 20:00 | `SettingsCopy` notificationsLine |
 | All off | အားလုံး ပိတ်ထားတယ် | `SettingsCopy` notificationsLine |
+| Off until you allow notifications | အသိပေးချက် ခွင့်မပြုမချင်း ပိတ်ထားမယ် | `SettingsCopy` notificationsBlocked |
+| Notifications are off for PaiSeN in system settings. | ဖုန်းဆက်တင်မှာ PaiSeN အတွက် အသိပေးချက်တွေ ပိတ်ထားတယ်။ | `SettingsCopy` notificationsRefused |
 | Money | ငွေ | `SettingsCopy` topicMoney |
 | THB · 8 categories | THB · အမျိုးအစား ၈ | `SettingsCopy` moneyLine |
 | Goals and play | ပန်းတိုင်နဲ့ ကစားစရာ | `SettingsCopy` topicGoals |

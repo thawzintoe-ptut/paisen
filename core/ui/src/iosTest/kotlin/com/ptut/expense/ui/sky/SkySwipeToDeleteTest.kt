@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Recomposer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -93,6 +95,22 @@ class SkySwipeToDeleteTest {
     }
 
     @Test
+    fun aSwipeSomethingElseTakesOverDeletesNothing() = runComposeUiTest {
+        var deletes = 0
+        var takenOver = false
+        // Not performTouchInput's cancel(), which sends nothing on iOS.
+        show(Modifier.takesFingerOver { takenOver }) { deletes++ }
+
+        drag(steps = 12)
+        takenOver = true
+        onNodeWithTag(SWIPE).performTouchInput { step() }
+        waitForIdle()
+
+        assertEquals(0, deletes)
+        assertEquals(0f, rowLeft(), absoluteTolerance = 1f)
+    }
+
+    @Test
     fun aDragMovesTheRowWithoutRecomposing() = runComposeUiTest {
         show()
         drag(steps = 4)
@@ -107,9 +125,18 @@ class SkySwipeToDeleteTest {
         assertEquals(before, recompositions())
     }
 
-    private fun ComposeUiTest.show(onDelete: () -> Unit = {}) = setContent {
+    private fun Modifier.takesFingerOver(now: () -> Boolean) = pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (now()) event.changes.forEach { it.consume() }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.show(modifier: Modifier = Modifier, onDelete: () -> Unit = {}) = setContent {
         PtutTheme {
-            Box(Modifier.testTag(SWIPE)) {
+            Box(modifier.testTag(SWIPE)) {
                 SkySwipeToDelete(onDelete = {
                     onDelete()
                     true

@@ -98,13 +98,17 @@ actual fun rememberNotificationAsk(): NotificationAsk {
         pending[0] = null
     }
     return remember(context, launcher) {
-        NotificationAsk {
-            if (context.notificationsAllowed()) return@NotificationAsk true
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@NotificationAsk false
-            val answer = CompletableDeferred<Boolean>()
-            pending[0] = answer
-            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            answer.await() && context.notificationsAllowed()
+        object : NotificationAsk {
+            override suspend fun request(): Boolean {
+                if (allowed()) return true
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+                val answer = CompletableDeferred<Boolean>()
+                pending[0] = answer
+                launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return answer.await() && allowed()
+            }
+
+            override suspend fun allowed(): Boolean = context.notificationsAllowed()
         }
     }
 }

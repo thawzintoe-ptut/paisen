@@ -19,9 +19,12 @@ interface RepeatReminders {
 }
 
 /** The app's second permission ask, after photos (#182): made on the first save of a repeat. */
-fun interface NotificationAsk {
+interface NotificationAsk {
     /** True when notifications are allowed, asking first if the platform has not been asked yet. */
     suspend fun request(): Boolean
+
+    /** The same answer without asking. */
+    suspend fun allowed(): Boolean
 }
 
 @Composable

@@ -35,6 +35,7 @@ import com.ptut.expense.folders.PhotoFoldersViewModel
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.platform.lock.AppLock
 import com.ptut.expense.platform.lock.DeviceAuth
+import com.ptut.expense.platform.notify.rememberNotificationAsk
 import com.ptut.expense.platform.share.rememberShareSheet
 import com.ptut.expense.settings.AssistantModelView
 import com.ptut.expense.settings.AssistantModelViewModel
@@ -281,6 +282,8 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
     val noEmailApp = LocalCopy.current.settings.noEmailApp(FEEDBACK_ADDRESS)
     val shareAppText = LocalCopy.current.settings.shareAppText
     val shareSheet = rememberShareSheet()
+    val ask = rememberNotificationAsk()
+    val refused = LocalCopy.current.settings.notificationsRefused
     val deviceAuth = koinInject<DeviceAuth>()
     val appLock = koinInject<AppLock>()
     val unlockReason = LocalCopy.current.settings.unlockReason
@@ -296,6 +299,19 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
     val openAccount = { accountSheet = if (accountState is AccountUiState.SignedIn) AccountSheet.Account else AccountSheet.SignIn }
     LaunchedEffect(accountState) {
         if (accountSheet == AccountSheet.Account && accountState !is AccountUiState.SignedIn) accountSheet = AccountSheet.None
+    }
+    // Read again on return, since the phone's own settings can change it.
+    LifecycleResumeEffect(ask) {
+        scope.launch { settings.setNoticesAllowed(ask.allowed()) }
+        onPauseOrDispose { }
+    }
+    // D15: turning a notice on asks for notifications first, as the play reminder does.
+    val setNotice: (Boolean, (Boolean) -> Unit) -> Unit = { on, save ->
+        scope.launch {
+            val allowed = !on || ask.request()
+            if (on) settings.setNoticesAllowed(allowed)
+            if (allowed) save(on) else toasts.show(ToastMessage(refused, ToastTone.Error))
+        }
     }
     if (editingOwner) {
         SlipOwnerDialog(
@@ -390,9 +406,9 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
 
             SettingsAction.WeeklyCheckIn -> settings.setWeeklyCheckIn(on)
 
-            SettingsAction.SlipNotices -> settings.setSlipNotices(on)
+            SettingsAction.SlipNotices -> setNotice(on, settings::setSlipNotices)
 
-            SettingsAction.EveningSummary -> settings.setEveningSummary(on)
+            SettingsAction.EveningSummary -> setNotice(on, settings::setEveningSummary)
 
             SettingsAction.ShareUsage -> settings.setShareUsage(on)
 

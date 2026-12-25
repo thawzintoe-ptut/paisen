@@ -44,6 +44,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 class RoomLedgerArchiveTest {
 
@@ -312,7 +314,50 @@ class RoomLedgerArchiveTest {
 
         archive(settings = phone).restore(file)
 
-        assertEquals(choices, phone.choices.value)
+        assertEquals(choices, phone.choices.value.copy(lastExportOn = null))
+    }
+
+    @Test
+    fun `a restored file is the last copy of a phone that held nothing else`() = runTest {
+        val file = archive(holding = listOf(satangExact), clock = At("2026-11-01T05:00:00Z")).export()
+        val empty = AppSettings(FakeAppSettingsStore())
+        val same = AppSettings(FakeAppSettingsStore())
+
+        archive(settings = empty).restore(file)
+        archive(holding = listOf(satangExact), table = FakeLedgerTable(satangExact), settings = same).restore(file)
+
+        assertEquals("2026-11-01", empty.choices.value.lastExportOn)
+        assertEquals("2026-11-01", same.choices.value.lastExportOn)
+    }
+
+    @Test
+    fun `a restored file is no copy of the entries it does not hold`() = runTest {
+        val file = archive(holding = listOf(satangExact), clock = At("2026-11-01T05:00:00Z")).export()
+        val phone = AppSettings(FakeAppSettingsStore())
+
+        archive(holding = listOf(byHand), table = FakeLedgerTable(byHand), settings = phone).restore(file)
+
+        assertEquals(null, phone.choices.value.lastExportOn)
+    }
+
+    @Test
+    fun `restoring an old file keeps the day of a later copy`() = runTest {
+        val file = archive(holding = listOf(satangExact), clock = At("2026-11-01T05:00:00Z")).export()
+        val phone = AppSettings(FakeAppSettingsStore(AppChoices(lastExportOn = "2026-12-01")))
+
+        archive(holding = listOf(satangExact), table = FakeLedgerTable(satangExact), settings = phone).restore(file)
+
+        assertEquals("2026-12-01", phone.choices.value.lastExportOn)
+    }
+
+    @Test
+    fun `a file with no entries is no copy`() = runTest {
+        val file = archive(settings = AppSettings(FakeAppSettingsStore())).export()
+        val phone = AppSettings(FakeAppSettingsStore())
+
+        archive(settings = phone).restore(file)
+
+        assertEquals(null, phone.choices.value.lastExportOn)
     }
 
     @Test
@@ -478,6 +523,7 @@ class RoomLedgerArchiveTest {
         play: PlayTables? = null,
         settings: AppSettings? = null,
         language: LanguageStore? = null,
+        clock: Clock = Clock.System,
     ) = RoomLedgerArchive(
         transactionDao = TransactionsOnDisk(holding) { mapOf("coffee" to "food") + catalog?.parents().orEmpty() },
         categoryDao = SeededCategories(setOf("food", "transport")),
@@ -487,7 +533,12 @@ class RoomLedgerArchiveTest {
         playDao = play,
         settings = settings,
         languages = language,
+        clock = clock,
     )
+
+    private class At(private val instant: String) : Clock {
+        override fun now(): Instant = Instant.parse(instant)
+    }
 
     private class HeldLanguage(var held: Language?) : LanguageStore {
         override fun read(): Language? = held

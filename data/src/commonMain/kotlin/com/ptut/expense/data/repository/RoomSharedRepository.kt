@@ -191,11 +191,18 @@ class RoomSharedRepository(
         dao.queue(listOf(SyncOutboxEntity("$kind:$rowId", groupId, kind, rowId, clock.now().toEpochMilliseconds())))
     }
 
-    /** A new name becomes a person too (#56), so the People list knows them across groups. */
-    private fun membersOf(groupId: String, members: List<NewMember>, now: Long): Pair<List<PersonEntity>, List<GroupMemberEntity>> {
+    /**
+     * A new name becomes a person too (#56), so the People list knows them across groups. A name typed again
+     * is the person already there, unless they are in this group: a second Tom beside Tom is someone else.
+     */
+    private suspend fun membersOf(groupId: String, members: List<NewMember>, now: Long): Pair<List<PersonEntity>, List<GroupMemberEntity>> {
+        val here = dao.membersOf(groupId).filterNot { it.archived }.mapNotNullTo(mutableSetOf()) { it.personId }
+        val known = dao.people().filterNot { it.archived || it.id in here }
         val people = mutableListOf<PersonEntity>()
         val rows = members.filter { it.name.isNotBlank() }.map { member ->
-            val personId = member.personId ?: newId().also { people += PersonEntity(it, member.name.trim(), archived = false) }
+            val personId = member.personId
+                ?: known.firstOrNull { it.name.equals(member.name.trim(), ignoreCase = true) }?.id
+                ?: newId().also { people += PersonEntity(it, member.name.trim(), archived = false) }
             GroupMemberEntity(newId(), groupId, member.name.trim(), personId, archived = false, createdAtEpochMillis = now)
         }
         return people to rows
@@ -271,6 +278,8 @@ class RoomSharedRepository(
         )
         val link = dao.link(expenseId)
         val youPaid = group.isMe(draft.payerMemberId)
+        // A version you wrote as the payer had its row, so one missing now was deleted on purpose.
+        val hadRow = dao.versionsOf(expenseId).any { it.authorMemberId == group.meMemberId && group.isMe(it.payerMemberId) && it.categoryId != null }
         // A group in other money keeps no own transaction (#48) until a second rate is asked.
         val inHome = group.currency == Home.money.code
         // A slip undone while its bill was being split has no row left to share.
@@ -283,7 +292,7 @@ class RoomSharedRepository(
         dao.writeVersion(
             version = row,
             shares = shares.map { it.toEntity(versionId) },
-            newTransaction = if (youPaid && inHome && link == null && shareOf == null && draft.categoryId != null) yourTransaction(draft, satang, now) else null,
+            newTransaction = if (youPaid && inHome && link == null && !hadRow && shareOf == null && draft.categoryId != null) yourTransaction(draft, satang, now) else null,
         )
         if (shareOf != null) {
             if (group.paidByOther(draft.payerMemberId)) ledger.delete(shareOf) else dao.upsertLink(ExpenseLinkEntity(expenseId = expenseId, transactionId = shareOf))

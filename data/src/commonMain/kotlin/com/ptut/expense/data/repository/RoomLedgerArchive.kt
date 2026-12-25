@@ -32,6 +32,7 @@ import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeChoice
 import com.ptut.expense.domain.HomeMoney
+import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.backup.BackupCategory
 import com.ptut.expense.domain.backup.BackupDeposit
 import com.ptut.expense.domain.backup.BackupExpenseVersion
@@ -64,11 +65,13 @@ import com.ptut.expense.domain.backup.MergeReport
 import com.ptut.expense.domain.backup.preview
 import com.ptut.expense.domain.backup.restoredFrom
 import com.ptut.expense.domain.backup.toBackup
+import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.home.HomeBook
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.locale.Language
 import com.ptut.expense.locale.LanguageStore
+import kotlinx.datetime.LocalDate
 import kotlin.time.Clock
 
 /**
@@ -130,7 +133,10 @@ class RoomLedgerArchive(
         // A failure part way must not leave the file's rows under the old home, which refuses the retry.
         lateinit var report: MergeReport
         lateinit var known: Set<String>
+        val held = transactionDao.count()
         mergeDao.inOneWrite { report = restoreAll(backup) { known = it } }
+        // The file is this phone's copy only while the phone holds no entry the file lacks.
+        if (backup.transactions.isNotEmpty() && held <= report.alreadyHeld) copiedOn(backup.exportedAtEpochMillis.dateIn(HomeTime))
         // After the write and after a new home, which would otherwise clear the file's weekly target.
         val file = backup.settings ?: return report
         settings?.restore { it.restoredFrom(file, known) }
@@ -138,6 +144,11 @@ class RoomLedgerArchive(
         val language = Language.of(file.language)?.takeIf { it in Language.offered(offersUnreleased = false) } ?: return report
         languages?.write(language)
         return report.copy(language = language)
+    }
+
+    /** The later copy stays: an old file does not undo a newer one. Both days are ISO, so they compare as text. */
+    private fun copiedOn(day: LocalDate) {
+        settings?.restore { it.copy(lastExportOn = maxOf(day.toString(), it.lastExportOn.orEmpty())) }
     }
 
     private suspend fun restoreAll(backup: LedgerBackup, onKnown: (Set<String>) -> Unit): MergeReport {

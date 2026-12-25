@@ -253,6 +253,8 @@ Each topic's row on Settings says how it is set now. {folders} and {goal} are na
 | Slips, evening summary at 20:00 | สลิป และสรุปตอนเย็น 20:00 | `SettingsCopy` notificationsLine |
 | Evening summary at 20:00 | สรุปตอนเย็น 20:00 | `SettingsCopy` notificationsLine |
 | All off | ปิดทั้งหมด | `SettingsCopy` notificationsLine |
+| Off until you allow notifications | ปิดอยู่จนกว่าจะอนุญาตการแจ้งเตือน | `SettingsCopy` notificationsBlocked |
+| Notifications are off for PaiSeN in system settings. | การแจ้งเตือนของ PaiSeN ปิดอยู่ในการตั้งค่าเครื่อง | `SettingsCopy` notificationsRefused |
 | Money | เงิน | `SettingsCopy` topicMoney |
 | THB · 8 categories | THB · 8 หมวดหมู่ | `SettingsCopy` moneyLine |
 | Goals and play | เป้าหมายและ Play | `SettingsCopy` topicGoals |

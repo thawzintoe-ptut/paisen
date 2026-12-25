@@ -73,10 +73,13 @@ class SplitWithViewModel(
     /** One name is a group of two named after them; more are a group called [name]. */
     fun splitWithNew(members: List<NewMember>, name: String, onReady: (groupId: String) -> Unit) {
         val only = members.singleOrNull()
-        val shared = only?.personId?.let { id -> uiState.value.people.firstOrNull { it.personId == id }?.groupId }
+        val met = only?.let { one ->
+            // A typed name has no id, and is still someone already here.
+            uiState.value.people.firstOrNull { if (one.personId != null) it.personId == one.personId else it.name.equals(one.name.trim(), ignoreCase = true) }
+        }
         when {
             members.isEmpty() -> Unit
-            shared != null -> onReady(shared)
+            met != null -> splitWith(met, onReady)
             only != null -> make(onReady) { createPersonGroup(only.name, only.personId, GroupType.Other.defaultIcon()) }
             else -> make(onReady) { createGroup(name, GroupType.Other, GroupType.Other.defaultIcon(), members, Home.money.code) }
         }

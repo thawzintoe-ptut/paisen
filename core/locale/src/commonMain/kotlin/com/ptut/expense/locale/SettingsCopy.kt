@@ -26,6 +26,10 @@ data class SettingsCopy(
             else -> "All off"
         }
     },
+    /** On here, and stopped by the phone. */
+    val notificationsBlocked: String = "Off until you allow notifications",
+    /** Said when a notification switch is tapped on while the phone refuses. */
+    val notificationsRefused: String = "Notifications are off for PaiSeN in system settings.",
     val topicMoney: String = "Money",
     val moneyLine: (currency: String?, categories: Int) -> String = { currency, categories ->
         (currency?.let { "$it · " } ?: "") + "$categories ${if (categories == 1) "category" else "categories"}"
@@ -230,6 +234,8 @@ val BurmeseSettings = SettingsCopy(
             else -> "အားလုံး ပိတ်ထားတယ်"
         }
     },
+    notificationsBlocked = "အသိပေးချက် ခွင့်မပြုမချင်း ပိတ်ထားမယ်",
+    notificationsRefused = "ဖုန်းဆက်တင်မှာ PaiSeN အတွက် အသိပေးချက်တွေ ပိတ်ထားတယ်။",
     topicMoney = "ငွေ",
     moneyLine = { currency, categories -> (currency?.let { "$it · " } ?: "") + "အမျိုးအစား ${categories.inMyanmarDigits()}" },
     topicGoals = "ပန်းတိုင်နဲ့ ကစားစရာ",
@@ -421,6 +427,8 @@ val ThaiSettings = SettingsCopy(
             else -> "ปิดทั้งหมด"
         }
     },
+    notificationsBlocked = "ปิดอยู่จนกว่าจะอนุญาตการแจ้งเตือน",
+    notificationsRefused = "การแจ้งเตือนของ PaiSeN ปิดอยู่ในการตั้งค่าเครื่อง",
     topicMoney = "เงิน",
     moneyLine = { currency, categories -> (currency?.let { "$it · " } ?: "") + "$categories หมวดหมู่" },
     topicGoals = "เป้าหมายและ Play",

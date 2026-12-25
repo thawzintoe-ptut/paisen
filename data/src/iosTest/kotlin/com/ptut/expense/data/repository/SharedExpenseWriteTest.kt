@@ -42,6 +42,91 @@ class SharedExpenseWriteTest {
         assertEquals(9_000L, database.transactionDao().all().single().amountMinor)
     }
 
+    @Test
+    fun editingABillLeavesTheTransactionYouDeletedDeleted() = withShared { shared, database ->
+        val groupId = shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Aye")), currency = "THB")
+        val dinner = shared.youPaidDinner(groupId)
+        val expenseId = shared.saveExpense(dinner)
+        database.transactionDao().deleteById(database.transactionDao().all().single().id)
+
+        shared.saveExpense(dinner.copy(expenseId = expenseId, description = "Late dinner"))
+
+        assertTrue(database.transactionDao().all().isEmpty(), "the deleted purchase came back")
+    }
+
+    @Test
+    fun aBillAFriendPaidWritesYourTransactionOnceYouAreThePayer() = withShared { shared, database ->
+        val groupId = shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Aye")), currency = "THB")
+        val dinner = shared.youPaidDinner(groupId)
+        val aye = dinner.weights.keys.first { it != dinner.payerMemberId }
+        val expenseId = shared.saveExpense(dinner.copy(payerMemberId = aye))
+
+        shared.saveExpense(dinner.copy(expenseId = expenseId))
+
+        assertEquals(9_000L, database.transactionDao().all().single().amountMinor)
+    }
+
+    @Test
+    fun aBillSavedWithNoCategoryWritesYourTransactionOnceItHasOne() = withShared { shared, database ->
+        val groupId = shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Aye")), currency = "THB")
+        val dinner = shared.youPaidDinner(groupId)
+        val expenseId = shared.saveExpense(dinner.copy(categoryId = null))
+
+        shared.saveExpense(dinner.copy(expenseId = expenseId))
+
+        assertEquals(9_000L, database.transactionDao().all().single().amountMinor)
+    }
+
+    /** Aye's phone says you paid, so nothing was written here for you to delete. */
+    @Test
+    fun aBillAnotherPhoneSaysYouPaidWritesYourTransactionWhenYouEditIt() = withShared { shared, database ->
+        val groupId = shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Aye")), currency = "THB")
+        val dinner = shared.youPaidDinner(groupId)
+        val aye = dinner.weights.keys.first { it != dinner.payerMemberId }
+        val expenseId = shared.saveExpense(dinner.copy(payerMemberId = aye))
+        val dao = database.sharedDao()
+        val first = dao.latestVersion(expenseId)!!
+        dao.receiveVersion(
+            first.copy(versionId = "aye-v2", version = 2, payerMemberId = dinner.payerMemberId, authorMemberId = aye, createdAtEpochMillis = first.createdAtEpochMillis + 1),
+            dao.sharesOf(first.versionId).map { it.copy(versionId = "aye-v2") },
+        )
+
+        shared.saveExpense(dinner.copy(expenseId = expenseId))
+
+        assertEquals(9_000L, database.transactionDao().all().single().amountMinor)
+    }
+
+    @Test
+    fun aNameTypedAgainIsThePersonYouAlreadyHave() = withShared { shared, database ->
+        shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Tom")), currency = "THB")
+
+        shared.createGroup("Yangon trip", GroupType.Trip, "work", listOf(NewMember(" tom ")), currency = "THB")
+
+        val tom = database.sharedDao().people().single()
+        assertEquals("Tom", tom.name)
+        assertEquals(2, database.sharedDao().membersOfPerson(tom.id).size)
+    }
+
+    /** Someone taken off the People list stays off it, so the name starts again. */
+    @Test
+    fun aNameOnlyAnArchivedPersonHadIsSomeoneNew() = withShared { shared, database ->
+        shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Tom")), currency = "THB")
+        database.sharedDao().setPersonArchived(database.sharedDao().people().single().id, archived = true)
+
+        shared.createGroup("Yangon trip", GroupType.Trip, "work", listOf(NewMember("Tom")), currency = "THB")
+
+        assertEquals(listOf(false, true), database.sharedDao().people().map { it.archived }.sorted())
+    }
+
+    @Test
+    fun aSecondTomAddedToTomsOwnGroupIsSomeoneElse() = withShared { shared, database ->
+        val groupId = shared.createGroup("Flat 12", GroupType.Flat, "home", listOf(NewMember("Tom")), currency = "THB")
+
+        shared.addMembers(groupId, listOf(NewMember("Tom")))
+
+        assertEquals(2, database.sharedDao().membersOf(groupId).mapNotNull { it.personId }.distinct().size)
+    }
+
     /** A dinner in the group's own money, paid by this phone's member and split equally. */
     private suspend fun RoomSharedRepository.youPaidDinner(groupId: String): ExpenseDraft {
         val group = snapshot.first { it.group(groupId)?.members?.size == 2 }.group(groupId)!!

@@ -4,8 +4,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.ptut.expense.data.local.PtutDatabaseContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import platform.Foundation.NSBundle
 import platform.UserNotifications.UNAuthorizationOptionAlert
 import platform.UserNotifications.UNAuthorizationOptionSound
+import platform.UserNotifications.UNAuthorizationStatusAuthorized
+import platform.UserNotifications.UNAuthorizationStatusEphemeral
+import platform.UserNotifications.UNAuthorizationStatusProvisional
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotificationRequest
 import platform.UserNotifications.UNNotificationSound
@@ -56,11 +60,21 @@ actual fun repeatReminders(context: PtutDatabaseContext, kind: ReminderKind): Re
 
 @Composable
 actual fun rememberNotificationAsk(): NotificationAsk = remember {
-    NotificationAsk {
-        suspendCancellableCoroutine { continuation ->
+    object : NotificationAsk {
+        override suspend fun request(): Boolean = suspendCancellableCoroutine { continuation ->
             UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions(
                 UNAuthorizationOptionAlert or UNAuthorizationOptionSound,
             ) { granted, _ -> continuation.resume(granted) }
+        }
+
+        override suspend fun allowed(): Boolean {
+            // The notification centre throws in a program with no app bundle, which is what a test is.
+            if (NSBundle.mainBundle.bundleIdentifier == null) return true
+            return suspendCancellableCoroutine { continuation ->
+                UNUserNotificationCenter.currentNotificationCenter().getNotificationSettingsWithCompletionHandler { settings ->
+                    continuation.resume(settings?.authorizationStatus in listOf(UNAuthorizationStatusAuthorized, UNAuthorizationStatusProvisional, UNAuthorizationStatusEphemeral))
+                }
+            }
         }
     }
 }
