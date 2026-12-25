@@ -55,6 +55,8 @@ data class GroupTabsState(
     val onSelect: (GroupTab) -> Unit = {},
     val balances: WhoPaysWhomUiState = WhoPaysWhomUiState.Missing,
     val onSimplify: (Boolean) -> Unit = {},
+    /** #93: "Settle my part", with the plan's amount. */
+    val onSettleMine: (from: String, to: String, amount: String) -> Unit = { _, _, _ -> },
     val activity: SharedActivityUiState? = null,
 )
 
@@ -68,6 +70,8 @@ internal fun GroupHeader(
     refreshing: Boolean = false,
     onRetrySync: () -> Unit = {},
     onAddAgain: (amount: String, description: String) -> Unit = { _, _ -> },
+    /** False while the "All square" card under it says the same. */
+    showChip: Boolean = true,
 ) {
     val text = LocalCopy.current.shared
     val on = MaterialTheme.colorScheme.onSurface
@@ -80,7 +84,7 @@ internal fun GroupHeader(
                 money = state.money,
                 modifier = Modifier.padding(top = Spacing.xs),
             )
-        } else {
+        } else if (showChip) {
             BalanceChip(state.balanceChip, Modifier.padding(top = Spacing.sm))
         }
         GroupPeople(state, Modifier.padding(top = Spacing.sm))
@@ -187,7 +191,7 @@ internal fun GroupTabRow(selected: GroupTab, activityCount: Int, onSelect: (Grou
                     selected = tab == selected,
                     onClick = { onSelect(tab) },
                     wide = true,
-                    end = { if (count > 0) CountBadge(count, onCharcoal = tab == selected) },
+                    end = { if (count > 0) CountBadge(count, onNavy = tab == selected) },
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -197,20 +201,20 @@ internal fun GroupTabRow(selected: GroupTab, activityCount: Int, onSelect: (Grou
 
 private const val TAB_FONT_SCALE = 1.3f
 
-/** How many are new: white on charcoal, and the other way round on the chosen tab, which is charcoal itself. */
+/** How many are new: white on navy, and the other way round on the chosen tab, which is navy itself. */
 @Composable
-private fun CountBadge(count: Int, onCharcoal: Boolean) {
+private fun CountBadge(count: Int, onNavy: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .sizeIn(minWidth = SkySizes.statusPill, minHeight = SkySizes.statusPill)
             .clip(CircleShape)
-            .background(if (onCharcoal) scheme.onPrimary else scheme.primary)
+            .background(if (onNavy) scheme.onPrimary else scheme.primary)
             .padding(horizontal = Spacing.xxs)
             .clearAndSetSemantics {},
     ) {
-        Text(LocalCopy.current.shared.detail.badgeCount(count), style = MaterialTheme.typography.labelMedium, color = if (onCharcoal) scheme.primary else scheme.onPrimary)
+        Text(LocalCopy.current.shared.detail.badgeCount(count), style = MaterialTheme.typography.labelMedium, color = if (onNavy) scheme.primary else scheme.onPrimary)
     }
 }
 
@@ -277,24 +281,21 @@ private fun NoExpensesYet(canInvite: Boolean, onAddExpense: () -> Unit, onInvite
     }
 }
 
-/** #64: Who pays whom in place; with nobody to settle with, "Everyone's square" and who is in the group. */
+/** #64: Who pays whom in place; with nobody to settle with, who is in the group. The header says they are square. */
 internal fun LazyListScope.balancesTab(
     state: GroupDetailUiState.Loaded,
     balances: WhoPaysWhomUiState,
     onSimplify: (Boolean) -> Unit,
     onSettle: (String, String) -> Unit,
+    onSettleMine: (from: String, to: String, amount: String) -> Unit,
 ) {
     val loaded = balances as? WhoPaysWhomUiState.Loaded ?: return
     if (loaded.cards.isNotEmpty()) {
-        item(key = "balances") { WhoPaysWhomContent(loaded, onSimplify = onSimplify, onSettle = onSettle, modifier = skyItem().padding(top = Spacing.sm)) }
+        item(key = "balances") { WhoPaysWhomContent(loaded, onSimplify = onSimplify, onSettle = onSettle, onSettleMine = onSettleMine, namesGroup = false, modifier = skyItem().padding(top = Spacing.sm)) }
         return
     }
     item(key = "square") {
-        val text = LocalCopy.current.shared.detail
-        Column(skyItem()) {
-            Text(text.everyoneSquare, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm))
-            SkyCardPiece(CardPart.of(first = true, last = state.members.isEmpty())) { DayLabel(text.whoIsIn) }
-        }
+        SkyCardPiece(CardPart.of(first = true, last = state.members.isEmpty()), skyItem().padding(top = Spacing.xs)) { DayLabel(LocalCopy.current.shared.detail.whoIsIn) }
     }
     items(state.members, key = { "member-${it.id}" }) { member ->
         SkyCardPiece(CardPart.of(first = false, last = member.id == state.members.last().id), skyItem()) {

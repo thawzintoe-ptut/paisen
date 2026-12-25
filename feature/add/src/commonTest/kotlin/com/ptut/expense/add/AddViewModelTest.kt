@@ -230,16 +230,19 @@ class AddViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `the group chip goes once something other than the amount is given`() = runTest {
+    fun `splitting stays offered with a note and goes for income`() = runTest {
         val viewModel = AddViewModel(ledger = RecordingLedger(), toasts = ToastMessages(), recentGroup = flowOf(RecentGroup("krabi", "Krabi trip", "THB", Long.MAX_VALUE)))
         runCurrent()
         viewModel.type(AmountEntry("60"))
 
-        assertTrue(viewModel.uiState.value.offersGroup)
-
         viewModel.setMemo("Dinner")
 
-        assertFalse(viewModel.uiState.value.offersGroup)
+        assertTrue(viewModel.uiState.value.offersSplit)
+        assertEquals("Dinner", viewModel.bill().description)
+
+        viewModel.setKind(Direction.Income)
+
+        assertFalse(viewModel.uiState.value.offersSplit)
     }
 
     @Test

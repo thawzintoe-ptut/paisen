@@ -1,5 +1,9 @@
 package com.ptut.expense.reports
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -53,6 +57,31 @@ class ReportsViewTest {
     }
 
     @Test
+    fun aDragTicksForEachBarItMovesOnTo() = runComposeUiTest {
+        val picked = mutableListOf<Int>()
+        val felt = mutableListOf<HapticFeedbackType>()
+        show(week(), onSelectBar = picked::add, felt = felt)
+
+        onNodeWithContentDescription("Mon 30, 460").performTouchInput { swipeRight(startX = centerX, endX = centerX + width * 2) }
+
+        assertTrue(picked.size >= 2, "picked $picked")
+        assertEquals(List(picked.size - 1) { HapticFeedbackType.SegmentTick }, felt)
+    }
+
+    @Test
+    fun aTapOnABarIsNotFelt() = runComposeUiTest {
+        val felt = mutableListOf<HapticFeedbackType>()
+        show(week(), felt = felt)
+
+        onNodeWithContentDescription("Mon 30, 460").performTouchInput {
+            down(center)
+            up()
+        }
+
+        assertEquals(emptyList(), felt)
+    }
+
+    @Test
     fun aTapOnThePickedBarOpensItsDay() = runComposeUiTest {
         var opened: Pair<String, String>? = null
         show(week(), onOpenHistory = { from, to, _ -> opened = from to to })
@@ -76,18 +105,29 @@ class ReportsViewTest {
 
     @Test
     fun spendingMoreShowsAnUpArrowAndIsReadAsASentence() = runComposeUiTest {
-        show(week().copy(delta = DeltaUiModel("11% more than last week", TrendDirection.Up, "vs last week", badge = "▲ 11%", figure = "฿210", note = "more")))
+        show(week().copy(delta = DeltaUiModel("฿210 more than last week", TrendDirection.Up, "more than last week", badge = "▲ ฿210")))
 
-        onNodeWithContentDescription("11% more than last week").assertExists()
-        onNodeWithText("▲ 11% vs last week", useUnmergedTree = true).assertExists()
+        onNodeWithContentDescription("฿210 more than last week", substring = true).assertExists()
+        onNodeWithText("▲ ฿210 more than last week", useUnmergedTree = true).assertExists()
     }
 
     private fun ComposeUiTest.show(
         state: ReportsUiState,
         onSelectBar: (Int) -> Unit = {},
         onOpenHistory: (String, String, String?) -> Unit = { _, _, _ -> },
+        felt: MutableList<HapticFeedbackType> = mutableListOf(),
     ) = setContent {
-        PtutTheme { ReportsView(uiState = state, onChoosePeriod = {}, onSelectBar = onSelectBar, onOpenHistory = onOpenHistory) }
+        PtutTheme {
+            CompositionLocalProvider(LocalHapticFeedback provides Recorder(felt)) {
+                ReportsView(uiState = state, onChoosePeriod = {}, onSelectBar = onSelectBar, onOpenHistory = onOpenHistory)
+            }
+        }
+    }
+
+    private class Recorder(private val felt: MutableList<HapticFeedbackType>) : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            felt += hapticFeedbackType
+        }
     }
 
     private fun week() = ReportsUiState.Success(
@@ -99,7 +139,7 @@ class ReportsViewTest {
         total = Satang(169_000),
         income = Satang.Zero,
         net = Satang(-169_000),
-        delta = DeltaUiModel("11% less than last week", TrendDirection.Down, "vs last week", badge = "▼ 11%", figure = "฿210", note = "less"),
+        delta = DeltaUiModel("฿210 less than last week", TrendDirection.Down, "less than last week", badge = "▼ ฿210"),
         hasTransactions = true,
         bars = listOf("Mon 30" to 460, "Tue 1" to 575, "Wed 2" to 655, "Thu 3" to 0, "Fri 4" to 0, "Sat 5" to 0, "Sun 6" to 0).mapIndexed { index, (name, spent) ->
             BarUiModel(

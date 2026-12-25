@@ -2,7 +2,12 @@ package com.ptut.expense.design
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 /**
  * Whether the reader has asked the system to stop animating things.
@@ -31,4 +36,18 @@ val ptutReduceMotion: Boolean
  * "Both honour the system reduce-motion flag without a separate build" — page 06.
  */
 @Composable
-expect fun systemReduceMotion(): Boolean
+fun systemReduceMotion(): Boolean = readOnResume(reduceMotionReader())
+
+@Composable
+internal expect fun reduceMotionReader(): () -> Boolean
+
+/** The switch is in the system's settings, so it can change while the app is away: read again on each return. */
+@Composable
+internal fun readOnResume(read: () -> Boolean): Boolean {
+    var on by remember { mutableStateOf(read()) }
+    LifecycleResumeEffect(read) {
+        on = read()
+        onPauseOrDispose {}
+    }
+    return on
+}

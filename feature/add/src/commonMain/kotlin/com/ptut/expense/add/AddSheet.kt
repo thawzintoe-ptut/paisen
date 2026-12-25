@@ -107,8 +107,10 @@ data class AddActions(
     val manageCategories: CategoryManage? = null,
     /** A recent spend fills the sheet; SAVE still writes it. */
     val onRecent: (RecentAdd) -> Unit = {},
-    /** Leaves this sheet for that group's Add expense. */
+    /** Leaves this sheet for Split a bill in that group, with what was typed. */
     val onGroup: (RecentGroup) -> Unit = {},
+    /** Asks who with first, for anyone but the last group. */
+    val onSplit: () -> Unit = {},
 )
 
 /** #212: the mic. Opened with the sheet, and whatever it was hearing is dropped when the sheet closes. */
@@ -223,12 +225,6 @@ fun AddSheet(
                 }
             }
 
-            // A spend for the group used this week goes straight to its split, not Shared, the group and its +.
-            // Only while the amount is all that was given: the group's form cannot take a note, time or chosen category.
-            uiState.recentGroup?.takeIf { uiState.offersGroup }?.let { group ->
-                SkyChip(label = AppText.copy.add.addToGroup(group.name), selected = false, onClick = { actions.onGroup(group) }, height = SkySizes.sheetChip, icon = PtutIcon.Group.image)
-            }
-
             // Anything but baht counts as baht at a rate: one line says what it comes to, and a tap changes the rate.
             uiState.rateLine?.let { line -> RateLine(line = line, asking = uiState.needsRate, onClick = rateActions.onOpenRate) }
 
@@ -272,6 +268,8 @@ fun AddSheet(
                     )
                 }
             }
+
+            if (uiState.offersSplit) SplitWith(group = uiState.recentGroup, onGroup = actions.onGroup, onSomeoneElse = actions.onSplit)
         }
 
         // What still stops a save: grey once an amount is typed, warning ink after SAVE was tapped too early.
@@ -291,6 +289,25 @@ fun AddSheet(
             enabled = !uiState.saving,
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12),
         )
+    }
+}
+
+/** The way to a shared bill: the group used this week in one tap, or anyone else. One line, so the sheet stays short. */
+@Composable
+private fun SplitWith(group: RecentGroup?, onGroup: (RecentGroup) -> Unit, onSomeoneElse: () -> Unit) {
+    val text = LocalCopy.current.add
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (group == null) {
+            SkyChip(label = text.splitThisBill, selected = false, onClick = onSomeoneElse, height = SkySizes.sheetChip, icon = PtutIcon.Group.image)
+        } else {
+            Text(text.splitWith, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SkyChip(label = group.name, selected = false, onClick = { onGroup(group) }, height = SkySizes.sheetChip, icon = PtutIcon.Group.image)
+            SkyChip(label = text.someoneElse, selected = false, onClick = onSomeoneElse, height = SkySizes.sheetChip)
+        }
     }
 }
 

@@ -141,12 +141,6 @@ fun SkyAskField(
         horizontalArrangement = Arrangement.spacedBy(Spacing.s10),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = PtutIcon.AutoAwesome.image,
-            contentDescription = null,
-            tint = hint,
-            modifier = Modifier.size(SkySizes.searchGlyph),
-        )
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (text.isEmpty()) {
                 Text(

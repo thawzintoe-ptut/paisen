@@ -62,7 +62,7 @@ class KeepFailedSlipsViewModelTest : ViewModelTest() {
     fun `an empty queue says nothing is being kept and names no deadline`() = runTest {
         val state = state()
 
-        assertEquals("No slips are waiting — nothing is being kept", state.kept)
+        assertEquals("No slips are waiting", state.kept)
         assertNull(state.deadline)
     }
 

@@ -1,8 +1,6 @@
 package com.ptut.expense.design
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,27 +93,15 @@ fun MoneyCrew(
     }
 }
 
-/**
- * The mood's loop, played [CREW_LOOPS] times when the character arrives, then at rest. An endless
- * loop kept every screen with a character, and the glass nav over it, redrawing every frame.
- */
+/** The mood's loop, played when the character arrives, then at rest. */
 @Composable
 private fun crewProgress(mood: CrewMood): State<Float>? {
     if (ptutReduceMotion) return null
     val period = MaterialTheme.ptutMotion.crewLoop(mood)
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        repeat(CREW_LOOPS) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, tween(period.inMillis, easing = LinearEasing))
-        }
-        progress.snapTo(0f)
-    }
+    LaunchedEffect(Unit) { progress.playThenRest(period) }
     return progress.asState()
 }
-
-/** How many times a mood plays before the character rests. */
-private const val CREW_LOOPS = 2
 
 /** One character centred in a drawing slot, as tall as the slot allows: an empty state's picture. */
 @Composable

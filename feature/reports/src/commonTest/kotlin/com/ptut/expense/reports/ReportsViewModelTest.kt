@@ -51,11 +51,9 @@ class ReportsViewModelTest : ViewModelTest() {
             val state = awaitItem() as ReportsUiState.Success
             assertEquals("Spent Mon 10 – Sun 16", state.periodLabel)
             assertEquals(Satang(40_000), state.total)
-            assertEquals("20% less than last week", state.delta?.text)
-            assertEquals("vs last week", state.delta?.label)
-            assertEquals("▼ 20%", state.delta?.badge)
-            assertEquals("฿100", state.delta?.figure)
-            assertEquals("less", state.delta?.note)
+            assertEquals("฿100 less than the same days last week", state.delta?.text)
+            assertEquals("less than the same days last week", state.delta?.label)
+            assertEquals("▼ ฿100", state.delta?.badge)
         }
     }
 
@@ -66,8 +64,7 @@ class ReportsViewModelTest : ViewModelTest() {
         viewModel.uiState.test {
             val delta = awaitSuccess().delta
             assertEquals(null, delta?.badge)
-            assertEquals("No change", delta?.figure)
-            assertEquals(null, delta?.note)
+            assertEquals("as much as the same days last week", delta?.text)
         }
     }
 
@@ -294,7 +291,7 @@ class ReportsViewModelTest : ViewModelTest() {
         viewModel.uiState.test {
             val state = awaitSuccess()
             assertEquals(Satang(50_000), state.total)
-            assertEquals("50% less than last month", state.delta?.text)
+            assertEquals("฿500 less than the same days last month", state.delta?.text)
         }
     }
 

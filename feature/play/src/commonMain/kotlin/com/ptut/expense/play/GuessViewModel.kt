@@ -53,7 +53,6 @@ sealed interface GuessUiState {
         val from: String,
         val to: String,
         /** "Your guess · ฿4,800" under the odometer, and PaiSeN's line with its disc (p01). */
-        val yourGuess: String = "",
         val paisenToo: String = "",
         val disc: String = "",
     ) : GuessUiState
@@ -170,7 +169,6 @@ class GuessViewModel(
             guess = text.guess,
             skip = text.skip,
             sliderLabel = text.sliderLabel,
-            yourGuess = "${text.sliderLabel} · ${guess.format()}",
             paisenToo = text.paisenToo,
             disc = AppText.copy.play.coach.disc,
             local = AppText.copy.play.local,

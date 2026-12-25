@@ -3,8 +3,6 @@ package com.ptut.expense.review
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,15 +57,16 @@ import com.ptut.expense.ui.sky.SkyStatusPill
 import com.ptut.expense.ui.sky.SkyStatusPillTone
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.largeText
 import com.ptut.expense.ui.sky.skyItem
 
 /**
- * The review queue in Sky, "To check" (p12): a headline count, the line that says none of it is
- * counted yet, and one card per slip with Check slip and an outlined discard.
+ * The review queue in Sky, "To check" (p12): a headline count, one line that says none of it is
+ * counted yet and how long it stays (K11), and one card per slip with Check slip and a discard.
  *
- * Kept beyond the artboard (#146): the retention note with its days left (K11), the filled AMOUNT UNCLEAR
- * pill (K12), the date, time and reference line, and "Nothing needs you" when it is empty. An
- * unread amount says "not counted", never a guessed digit (#147, R1).
+ * Kept beyond the artboard (#146): the filled AMOUNT UNCLEAR pill (K12), the date, time and
+ * reference line, and "Nothing needs you" when it is empty. An unread amount says "not counted",
+ * never a guessed digit (#147, R1).
  */
 @Composable
 fun ReviewView(
@@ -132,17 +131,11 @@ fun ReviewView(
                         }
                     }
                     Text(
-                        text = text.reviewNotCounted,
+                        // NFR-4, with the days the oldest has left (K11).
+                        text = "${text.reviewNotCounted} ${state.retentionNote}",
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(top = Spacing.xxs),
-                    )
-                    // NFR-4, with the days the oldest has left (K11).
-                    Text(
-                        text = state.retentionNote,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(top = Spacing.xs),
                     )
                     // Two or more: one slip is quicker checked on its own screen.
                     if (state.knownCount >= 2) {
@@ -165,7 +158,6 @@ fun ReviewView(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun QueuedSlipCard(
     slip: QueuedSlipUi,
@@ -188,42 +180,33 @@ private fun QueuedSlipCard(
                 modifier = Modifier.width(Sizes.slipThumbWidth).height(Sizes.slipThumb),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Top) {
-                    FlowRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
-                    ) {
-                        SkyStatusPill(text.notCountedPill)
-                        // Filled so it gets noticed before the button under it is pressed (K12).
-                        if (slip.reason == ReviewReason.AmountUnclear) {
-                            SkyStatusPill(text.amountUnclearPill, tone = SkyStatusPillTone.Loud)
-                        }
+                // Filled so it gets noticed before the button under it is pressed (K12).
+                val unclear = slip.reason == ReviewReason.AmountUnclear
+                if (largeText) {
+                    // Under each other, or the name is cut to a letter or two.
+                    if (unclear) Box(Modifier.padding(bottom = Spacing.xs)) { SkyStatusPill(text.amountUnclearPill, tone = SkyStatusPillTone.Loud) }
+                    SkyName(slip.merchant, maxLines = 2)
+                    SlipAmount(slip)
+                } else if (unclear) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { SkyStatusPill(text.amountUnclearPill, tone = SkyStatusPillTone.Loud) }
+                        SlipAmount(slip, Modifier.padding(start = Spacing.xs))
                     }
-                    (slip.amount as? DisplayAmount.Exact)?.let { exact ->
-                        SkyAmount(slip.foreignAmount ?: exact.amount.format(), modifier = Modifier.padding(start = Spacing.xs))
+                    SkyName(slip.merchant, maxLines = 2, modifier = Modifier.padding(top = Spacing.xs))
+                } else {
+                    Row {
+                        SkyName(slip.merchant, maxLines = 2, modifier = Modifier.weight(1f))
+                        SlipAmount(slip, Modifier.padding(start = Spacing.xs))
                     }
                 }
-                SkyName(slip.merchant, maxLines = 2, modifier = Modifier.padding(top = Spacing.xs))
-                Text(
-                    text = slip.reason.line(text),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                slip.reason.line(text)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(
                     text = slip.meta,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (slip.amount == DisplayAmount.NotCounted) {
-                    // Where the amount would be: an unread one is never a zero (FR-7).
-                    Text(
-                        text = text.notCounted,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = Spacing.xxs),
-                    )
-                }
             }
         }
         Row(
@@ -251,10 +234,19 @@ private fun QueuedSlipCard(
     }
 }
 
-/** p12's reason line, from fields the slip has: there is no bank field, so none is named. */
-private fun ReviewReason.line(text: SlipsCopy): String = when (this) {
+/** The amount read, or "not counted" in its place: an unread one is never a zero (FR-7). */
+@Composable
+private fun SlipAmount(slip: QueuedSlipUi, modifier: Modifier = Modifier) {
+    when (val amount = slip.amount) {
+        is DisplayAmount.Exact -> SkyAmount(slip.foreignAmount ?: amount.amount.format(), modifier = modifier)
+        DisplayAmount.NotCounted -> Text(LocalCopy.current.slips.notCounted, style = MaterialTheme.ptutType.meta, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
+    }
+}
+
+/** p12's reason line, from fields the slip has: there is no bank field, so none is named. The unclear amount's pill has said it. */
+private fun ReviewReason.line(text: SlipsCopy): String? = when (this) {
     ReviewReason.NewMerchant -> text.reasonNewShop
-    ReviewReason.AmountUnclear -> text.reasonAmountHard
+    ReviewReason.AmountUnclear -> null
     ReviewReason.Unreadable -> text.reasonUnreadable
     ReviewReason.RateNeeded -> currencyCopy().reasonRate
 }

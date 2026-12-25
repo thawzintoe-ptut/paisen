@@ -242,6 +242,7 @@ private fun Loaded(
                             refreshing = refreshing,
                             onRetrySync = onRefresh,
                             onAddAgain = onAddAgain,
+                            showChip = play.allSquare == null,
                         )
                     }
                 }
@@ -264,7 +265,7 @@ private fun Loaded(
                         onInvite = startInvite,
                     )
 
-                    GroupTab.Balances -> balancesTab(state, tabs.balances, onSimplify = tabs.onSimplify, onSettle = onSettleUp)
+                    GroupTab.Balances -> balancesTab(state, tabs.balances, onSimplify = tabs.onSimplify, onSettle = onSettleUp, onSettleMine = tabs.onSettleMine)
 
                     GroupTab.Activity -> activityTab(tabs.activity, onOpenExpense = onOpenExpense, onOpenPayment = { openPayment = it })
                 }
@@ -818,7 +819,8 @@ private fun PaymentSheet(
         Text(row.title, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xxs))
         SkyAmount(row.amount, cents = MaterialTheme.ptut.cents, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(top = Spacing.xs))
         Text(row.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
-        Text(row.occurred, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // A payment dated as it was recorded has one time, and the line under this says it.
+        if (row.occurred !in row.recorded) Text(row.occurred, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(row.recorded, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
         reactions?.let { ReactionRow(it, onReact, Modifier.padding(top = Spacing.md)) }
         SkyButton(text.remove, onClick = { sheet.close(onRemove) }, kind = SkyButtonKind.DangerSecond, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
@@ -873,7 +875,7 @@ internal fun PaymentRow(row: GroupFeedRow.Payment, onClick: () -> Unit) {
     }
 }
 
-/** p27: a floating add button that keeps the group as context, white like the bar's Add. */
+/** p27: a floating add button that keeps the group as context, yellow like the bar's Add. */
 @Composable
 private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val label = LocalCopy.current.shared.detail.addAnExpense
@@ -881,10 +883,10 @@ private fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(SkySizes.navAdd)
-            .tappable(CircleShape, Role.Button, ground = Modifier.raised(), onClick = onClick)
+            .tappable(CircleShape, Role.Button, ground = Modifier.raised(fill = MaterialTheme.ptut.attention), onClick = onClick)
             .semantics { contentDescription = label },
     ) {
-        Icon(PtutIcon.Add.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.navAddGlyph))
+        Icon(PtutIcon.Add.image, contentDescription = null, tint = MaterialTheme.ptut.onAttention, modifier = Modifier.size(SkySizes.navAddGlyph))
     }
 }
 

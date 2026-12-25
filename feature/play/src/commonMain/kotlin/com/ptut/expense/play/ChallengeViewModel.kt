@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class ChallengeOptionUiModel(val categoryId: String, val level: ChallengeLevel, val levelLabel: String, val line: String, val limit: String, val picked: Boolean)
+data class ChallengeOptionUiModel(val categoryId: String, val level: ChallengeLevel, val levelLabel: String, val limit: String, val picked: Boolean)
 
 data class ChallengeGroupUiModel(val name: String, val icon: String, val options: List<ChallengeOptionUiModel>)
 
@@ -88,7 +88,6 @@ private fun ChallengeChoices.asUiState(categories: List<Category>): ChallengeUiS
                         categoryId = categoryId,
                         level = level,
                         levelLabel = text.challengeLevels[level.name].orEmpty(),
-                        line = text.challengeOption(name, limit.format()),
                         limit = limit.format(),
                         picked = picked?.let { it.categoryId == categoryId && it.level == level } == true,
                     )

@@ -117,7 +117,7 @@ class ReviewViewModelTest : ViewModelTest() {
             val state = awaitItem().takeIf { it.slips.isNotEmpty() } ?: awaitItem()
 
             assertTrue(
-                "The oldest here has 2 days left." in state.retentionNote,
+                "The oldest is removed in 2 days." in state.retentionNote,
                 "the note quoted the wrong slip: ${state.retentionNote}",
             )
         }
@@ -131,7 +131,7 @@ class ReviewViewModelTest : ViewModelTest() {
             val state = awaitItem().takeIf { it.slips.isNotEmpty() } ?: awaitItem()
 
             assertTrue(
-                "loses its image today" in state.retentionNote,
+                "removed today" in state.retentionNote,
                 "the note counted to zero instead: ${state.retentionNote}",
             )
         }
@@ -145,7 +145,7 @@ class ReviewViewModelTest : ViewModelTest() {
             val state = awaitItem()
 
             assertEquals(emptyList(), state.slips)
-            assertTrue("days left" !in state.retentionNote)
+            assertTrue("days" !in state.retentionNote)
             assertTrue("today" !in state.retentionNote)
         }
     }

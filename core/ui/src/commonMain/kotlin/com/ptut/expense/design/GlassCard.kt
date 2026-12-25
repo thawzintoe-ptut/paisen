@@ -69,7 +69,7 @@ fun Modifier.glassCard(shape: Shape = PtutRadii.card, fill: CardFill = CardFill.
             // Outside the edge only: under a see-through fill a shadow would show as dirt.
             clipPath(edge, ClipOp.Difference) { with(shadow) { draw(size) } }
             drawOutline(outline, brush)
-            // Light catches frosted glass; the solid charcoal card has none.
+            // Light catches frosted glass; the solid navy card has none.
             if (fill != CardFill.Waiting) translate(rim / 2, rim / 2) { drawOutline(inside, colors.cardRim, style = Stroke(rim)) }
         }
     }

@@ -58,7 +58,8 @@ class SharedViewModelTest : ViewModelTest() {
         assertEquals(listOf(null, null), ready.overall.map { it.oweLine })
         // Owed only: the line under the net would say the same figure again.
         assertEquals(listOf(false, false), ready.overall.map { it.showHalves })
-        assertEquals("Aye", ready.peopleLine)
+        assertEquals(listOf("Aye", "Aye"), ready.people.map { it.name })
+        assertNull(ready.otherPeople)
         assertNull(ready.payNext)
     }
 
@@ -87,11 +88,12 @@ class SharedViewModelTest : ViewModelTest() {
         val ready = assertIs<SharedUiState.Ready>(viewModel.uiState.value)
         val pay = assertNotNull(ready.payNext)
         assertEquals("Pay Aye ฿300.00", pay.title)
-        assertEquals("The only payment you owe", pay.line)
+        assertNull(pay.line)
         assertEquals(Triple("g1", "me", "aye"), Triple(pay.groupId, pay.fromMemberId, pay.toMemberId))
         assertEquals("you owe ฿300.00", ready.overall.single().oweLine)
         // People keep the domain's order: who owes you first, then who you owe.
-        assertEquals("Mali, Aye", ready.peopleLine)
+        assertEquals(listOf("Mali", "Aye"), ready.people.map { it.name })
+        assertNull(ready.otherPeople)
     }
 
     /** You owe Aye 300 and Mali 50: the largest comes first, the rest is a count. */
@@ -135,7 +137,7 @@ class SharedViewModelTest : ViewModelTest() {
         runCurrent()
 
         val pay = assertNotNull(assertIs<SharedUiState.Ready>(viewModel.uiState.value).payNext)
-        assertEquals("The only payment you owe", pay.line)
+        assertNull(pay.line)
     }
 
     @Test

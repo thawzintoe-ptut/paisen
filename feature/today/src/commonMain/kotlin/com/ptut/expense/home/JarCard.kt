@@ -70,7 +70,7 @@ internal fun JarCard(
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
                     SkyRollingNumber(
                         text = "${jar.saved.symbol}${jar.saved.whole}${jar.saved.fraction}",
-                        style = MaterialTheme.typography.titleLarge.copy(fontFamily = MaterialTheme.ptutType.rowAmount.fontFamily, fontWeight = FontWeight.Normal),
+                        style = MaterialTheme.typography.titleLarge,
                         color = on.ink,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = "${jar.saved.symbol}${jar.saved.whole}${jar.saved.fraction} ${jar.ofTarget}" },
                     )
@@ -83,19 +83,16 @@ internal fun JarCard(
         jar.plan?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = on.quiet) }
         jar.thisWeek?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = on.quiet) }
         jar.nudge?.let { nudge ->
-            Row(
+            Text(
+                text = nudge.boldening(jar.nudgeAmount),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics(mergeDescendants = true) {}
                     .clip(PtutRadii.r16)
                     .background(MaterialTheme.ptut.raised)
                     .padding(horizontal = Spacing.s14, vertical = Spacing.s12),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s10),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(PtutIcon.AutoAwesome.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(Sizes.settingsTrailing))
-                Text(nudge.boldening(jar.nudgeAmount), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
-            }
+            )
         }
         jar.putIn?.let { SkyButton(label = it, onClick = { onPutIn(jar.goalId) }, modifier = Modifier.fillMaxWidth(), kind = if (waiting) SkyButtonKind.Second else SkyButtonKind.Ink) }
         jar.notToday?.let { SkyTextAction(label = it, onClick = { onNotToday(jar.goalId) }, enabled = true, modifier = Modifier.align(Alignment.CenterHorizontally), ink = on.ink) }

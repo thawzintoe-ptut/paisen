@@ -9,12 +9,9 @@ import androidx.compose.ui.text.font.FontListFontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import com.ptut.expense.locale.AppText
-import com.ptut.expense.locale.Language
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
-import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -61,7 +58,7 @@ class BundledTypeTest {
         assertEquals(64.sp, type!!.report.fontSize)
         assertEquals(88.sp, type!!.day.fontSize)
         listOf(type!!.hero, type!!.report, type!!.day, type!!.heroFraction).forEach {
-            assertEquals(listOf(400), assertIs<FontListFontFamily>(it.fontFamily).fonts.map { font -> font.weight.weight })
+            assertEquals(GEIST_WEIGHTS, assertIs<FontListFontFamily>(it.fontFamily).fonts.map { font -> font.weight.weight })
         }
         assertEquals("tnum", type!!.hero.fontFeatureSettings)
     }
@@ -98,26 +95,8 @@ class BundledTypeTest {
         assertEquals(26.sp, type!!.heroSymbol.fontSize)
         assertEquals(FontWeight.Normal, type!!.heroSymbol.fontWeight)
         assertEquals(30.sp, type!!.heroFraction.fontSize)
-        assertEquals(FontWeight.Normal, type!!.heroFraction.fontWeight)
+        assertEquals(FontWeight.Medium, type!!.heroFraction.fontWeight)
         assertEquals("tnum", type!!.heroFraction.fontFeatureSettings)
-    }
-
-    /** Fraunces has no Thai or Burmese letters, and its digits beside the phone's letters look like a mistake. */
-    @Test
-    fun aTitleInThaiKeepsThePlainFontAndItsAmountsDoNot() = runComposeUiTest {
-        var type: PtutType? = null
-        val before = AppText.language.value
-        AppText.use(Language.Thai)
-        try {
-            setContent { PtutTheme { type = MaterialTheme.ptutType } }
-            waitForIdle()
-        } finally {
-            AppText.use(before)
-        }
-
-        val plain = type!!.heroSymbol.fontFamily
-        listOf(type!!.screenTitle, type!!.display, type!!.sectionTitle, type!!.sheetTitle, type!!.pageTitle).forEach { assertEquals(plain, it.fontFamily) }
-        listOf(type!!.hero, type!!.tile, type!!.rowName, type!!.rowAmount).forEach { assertNotEquals(plain, it.fontFamily) }
     }
 
     /** The numpad keys and the sheets read `titleLarge`, so a card's title is a role of its own. */
@@ -133,7 +112,7 @@ class BundledTypeTest {
         }
 
         assertEquals(17.sp, type!!.sectionTitle.fontSize)
-        assertEquals(FontWeight.Normal, type!!.sectionTitle.fontWeight)
+        assertEquals(FontWeight.Medium, type!!.sectionTitle.fontWeight)
         assertEquals(20.sp, typography!!.titleLarge.fontSize)
     }
 
@@ -164,23 +143,20 @@ class BundledTypeTest {
         assertTrue(body.lineHeight.value / body.fontSize.value >= 1.45f, "body is set at ${body.lineHeight}")
     }
 
-    /** #150. Five cuts from 300 to 700 is Geist, and one cut is Fraunces, so a missing one shows. */
+    /** #150. Five cuts from 300 to 700 is Geist, so a missing one shows. */
     @Test
-    fun theTitleSlotsWearFrauncesAndTheRestGeist() = runComposeUiTest {
+    fun everySlotWearsGeist() = runComposeUiTest {
         var typography: Typography? = null
         setContent { PtutTheme { typography = MaterialTheme.typography } }
 
         typography!!.namedSlots().forEach { (name, style) ->
             val family = assertIs<FontListFontFamily>(style.fontFamily, "$name fell back to the system face")
-            val cuts = if (name in TITLE_SLOTS) listOf(400) else GEIST_WEIGHTS
-            assertEquals(cuts, family.fonts.map { it.weight.weight }, "$name is set in the other font")
+            assertEquals(GEIST_WEIGHTS, family.fonts.map { it.weight.weight }, "$name is set in the other font")
         }
     }
 }
 
 private val GEIST_WEIGHTS = listOf(300, 400, 500, 600, 700)
-
-private val TITLE_SLOTS = setOf("displayLarge", "displayMedium", "displaySmall", "headlineLarge", "headlineMedium", "headlineSmall", "titleLarge")
 
 private fun Typography.namedSlots(): List<Pair<String, TextStyle>> = listOf(
     "displayLarge" to displayLarge,

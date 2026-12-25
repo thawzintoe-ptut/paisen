@@ -69,8 +69,13 @@ fun DailyQuestionView(
                         modifier = Modifier.padding(horizontal = Spacing.md).semantics { liveRegion = LiveRegionMode.Polite },
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
-                        Text(uiState.verdict, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text(uiState.line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                        // The two cards show the figures; a screen reader gets them again in a sentence.
+                        Text(
+                            uiState.verdict,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { contentDescription = "${uiState.verdict} ${uiState.line}" },
+                        )
                         Text(uiState.freezeLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -139,7 +144,7 @@ private fun PickCard(card: QuestionCardUiModel, enabled: Boolean, onClick: () ->
         card.amount?.let {
             Text(
                 text = it,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Light),
+                style = MaterialTheme.typography.headlineSmall,
                 color = ink,
                 maxLines = 1,
                 // A long amount gets smaller; a clipped one would read as another amount.

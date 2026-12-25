@@ -433,7 +433,7 @@ class SettingsViewModel(
             id = SettingsAction.Assistant,
             name = text.assistant,
             value = model.statusLine(),
-            icon = "auto_awesome",
+            icon = "smartphone",
         ).takeIf { showAssistant || model != ModelState.NotOffered },
     )
 

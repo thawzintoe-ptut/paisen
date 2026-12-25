@@ -129,7 +129,7 @@ private fun PeopleRow(row: PeopleRowUiModel, onClick: (() -> Unit)?, modifier: M
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // #201: only the initial fades; the words ("Archived · …") keep full contrast.
+        // #201: only the initial fades; the words keep full contrast.
         MemberAvatar(label = row.initial, isMe = false, modifier = if (row.archived) Modifier.alpha(ARCHIVED_ALPHA) else Modifier)
         Column(Modifier.weight(1f)) {
             SkyName(row.name)
@@ -138,7 +138,7 @@ private fun PeopleRow(row: PeopleRowUiModel, onClick: (() -> Unit)?, modifier: M
         Column(horizontalAlignment = Alignment.End) {
             Text(row.word, style = MaterialTheme.typography.bodySmall, color = row.tone.ink())
             // The amount keeps its whole width; the name gives way with "…".
-            SkyAmount(row.amount, color = row.tone.ink())
+            if (row.tone != BalanceTone.Settled) SkyAmount(row.amount, color = row.tone.ink())
         }
     }
 }

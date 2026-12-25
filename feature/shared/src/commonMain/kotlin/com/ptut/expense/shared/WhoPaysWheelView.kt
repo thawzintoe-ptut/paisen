@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -146,6 +148,7 @@ private fun FairRow(state: WheelUiState.Loaded, onFair: (Boolean) -> Unit) {
 private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSpinning: (Boolean) -> Unit) {
     val motion = MaterialTheme.ptutMotion
     val spinMillis = motion.wheelSpin.orStill()
+    val haptics = LocalHapticFeedback.current
     val rotation = remember { Animatable(0f) }
     // The turn shown last, so coming back to the screen does not spin it again.
     var settled by rememberSaveable { mutableIntStateOf(0) }
@@ -163,6 +166,7 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSp
         try {
             if (spinMillis == 0) rotation.snapTo(target) else rotation.animateTo(target, tween(durationMillis = spinMillis, easing = motion.emphasized))
             settled = result.turn
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
         } finally {
             onSpinning(false)
         }
@@ -221,6 +225,6 @@ private fun SpinningWheel(state: WheelUiState.Loaded, palette: List<Color>, onSp
 private fun List<Color>.sliceColor(index: Int, count: Int): Color =
     if (index == count - 1 && count > 1 && index % size == 0) this[1] else this[index % size]
 
-/** Charcoal, grey and the pale card, in turn, so no two neighbours match. */
+/** Navy, indigo and the pale card, in turn, so no two neighbours match. */
 @Composable
 private fun wheelColors(): List<Color> = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.ptut.chartRest, MaterialTheme.ptut.heroInner)

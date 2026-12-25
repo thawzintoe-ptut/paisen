@@ -5,6 +5,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -115,20 +116,20 @@ class EditCategoryViewTest {
     }
 
     /**
-     * FR-13 and FR-18. Both destructive actions state their consequence before they are taken,
-     * and the words are on screen beside the control rather than in the dialog that follows it.
+     * FR-13 and FR-18. Both destructive actions state their consequence before they are taken:
+     * a sub-category's beside it, the category's in the sheet that asks where its rows should go.
      */
     @Test
-    fun bothDestructiveActionsStateWhatTheyDoBeforeTheyAreTapped() = runComposeUiTest {
+    fun bothDestructiveActionsStateWhatTheyDoBeforeTheyAreTaken() = runComposeUiTest {
         setContent { EditCategoryView(uiState = loaded) }
 
         onNodeWithText(
             "Removing a sub-category keeps its spending in Food & drink. Nothing is deleted, " +
                 "it just stops being counted separately.",
         ).assertIsDisplayed()
-        onNode(hasScrollToNodeAction()).performScrollToNode(hasText(loaded.deleteConsequence))
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("Delete category"))
+        onNodeWithContentDescription("Delete category").performClick()
         onNodeWithText(loaded.deleteConsequence).assertIsDisplayed()
-        onNodeWithContentDescription("Delete category").assertIsDisplayed()
     }
 
     /** FR-18: the question has no "just delete" answer, so a destination is the only way through. */

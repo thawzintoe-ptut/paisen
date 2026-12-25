@@ -35,6 +35,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +49,7 @@ import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.skyGround
+import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.SubCategory
@@ -110,6 +112,8 @@ fun ConfirmSlipView(
     onNotThisDebt: () -> Unit = {},
     onPlanned: (Boolean) -> Unit = {},
     onRate: (String) -> Unit = {},
+    /** Saves the slip as Confirm does, then asks who to split it with. */
+    onSplit: () -> Unit = {},
 ) {
     val text = LocalCopy.current.slips
     val common = LocalCopy.current.common
@@ -134,7 +138,8 @@ fun ConfirmSlipView(
             title = text.checkSlip,
             onBack = onClose,
             backLabel = text.closeWithoutSaving,
-            trailing = if (uiState.phase == ConfirmSlipPhase.Missing) {
+            // Not while the picture stands on the page: a tap on it opens it.
+            trailing = if (uiState.phase == ConfirmSlipPhase.Missing || (uiState.showsPicture && uiState.phase != ConfirmSlipPhase.Loading)) {
                 null
             } else {
                 { SkyBarIconAction(icon = PtutIcon.PhotoLibrary, label = LocalCopy.current.shell.openSlipPicture, onClick = { viewing = true }) }
@@ -190,7 +195,7 @@ fun ConfirmSlipView(
             uiState.debtPaidNote?.let { SkyNoticeCard(text = it, icon = PtutIcon.CheckCircle.image) }
             SlipAmount(uiState, onType)
             // Something to check against: the slip itself, without a tap.
-            if (uiState.amountUnread || uiState.lowConfidence.isNotEmpty()) {
+            if (uiState.showsPicture) {
                 SlipPicture(
                     id = uiState.slipId,
                     shape = PtutRadii.r20,
@@ -264,6 +269,8 @@ fun ConfirmSlipView(
                 SkySwitchRow(label = words.planned, hint = words.plannedHint, checked = uiState.planned, onCheckedChange = onPlanned)
             }
 
+            if (uiState.offersSplit) SplitSlipRow(enabled = uiState.canSave, onClick = onSplit)
+
             // FR-13, before the rule exists: a rule found out about afterwards was never agreed to.
             SkyNoticeCard(
                 text = uiState.ruleNote,
@@ -308,7 +315,8 @@ private fun SlipAmount(uiState: ConfirmSlipUiState, onType: (AmountEntry) -> Uni
             symbol = uiState.currencySymbol,
             centred = true,
         )
-        SkyPill(uiState.confidence, icon = if (sure) PtutIcon.Check.image else PtutIcon.Info.image)
+        // "The amount was not read" stands above the field, so a pill would say it twice.
+        if (!uiState.amountUnread) SkyPill(uiState.confidence, icon = if (sure) PtutIcon.Check.image else PtutIcon.Info.image)
     }
 }
 
@@ -352,6 +360,29 @@ private fun UnreadRow(label: String) {
 }
 
 private const val UNREAD_VALUE_WIDTH = 0.5f
+
+@Composable
+private fun SplitSlipRow(enabled: Boolean, onClick: () -> Unit) {
+    val copy = LocalCopy.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, enabled = enabled, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = SkySizes.transactionRow)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(PtutIcon.Group.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
+        Column(Modifier.weight(1f)) {
+            Text(copy.add.splitThisBill, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(copy.slips.splitHint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
+    }
+}
 
 @Composable
 private fun ConfirmButtons(uiState: ConfirmSlipUiState, onSave: () -> Unit, onNotMine: () -> Unit) {

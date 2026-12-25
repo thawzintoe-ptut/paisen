@@ -85,7 +85,7 @@ class TripRecapViewModel(
             bars = recap.byDay.map { (day, amount) -> RecapBarUiModel(amount.ratioTo(busiest), text.dayBar(day.weekdayAndDay(), amount.format(money)), day.columnName()) },
             nextTripTitle = text.nextTripTitle,
             nextTripAmount = next.estimate.format(money),
-            nextTrip = text.nextTrip(next.estimate.format(money), next.perWeek.format(money), next.weeks),
+            nextTrip = text.nextTrip(next.perWeek.format(money), next.weeks),
             startJar = text.startJar.takeIf { group.currency == Home.money.code },
             jarName = group.name,
             jarTarget = group.money.typedText(next.estimate.toMinorUnits()),

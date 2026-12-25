@@ -7,6 +7,7 @@ import com.ptut.expense.domain.settings.ReviewMomentsUseCase
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.shared.AccountViewModel
 import com.ptut.expense.shared.AddExpenseViewModel
+import com.ptut.expense.shared.ExpensePrefill
 import com.ptut.expense.shared.GroupAwardsViewModel
 import com.ptut.expense.shared.GroupDetailViewModel
 import com.ptut.expense.shared.GroupPlayViewModel
@@ -18,6 +19,7 @@ import com.ptut.expense.shared.RepeatExpenseViewModel
 import com.ptut.expense.shared.SharedActivityViewModel
 import com.ptut.expense.shared.SharedViewModel
 import com.ptut.expense.shared.SignInViewModel
+import com.ptut.expense.shared.SplitWithViewModel
 import com.ptut.expense.shared.TripRecapViewModel
 import com.ptut.expense.shared.WhoPaysWheelViewModel
 import com.ptut.expense.shared.WhoPaysWhomViewModel
@@ -40,6 +42,9 @@ val sharedModule: Module = module {
             toasts = get(),
             usage = getOrNull() ?: UsageLog.None,
         )
+    }
+    viewModel {
+        SplitWithViewModel(observeSnapshot = get(), createGroup = get(), createPersonGroup = get(), toasts = get(), usage = getOrNull() ?: UsageLog.None)
     }
     viewModel { PeopleViewModel(observeSnapshot = get(), getPeopleBalances = get(), setPersonArchived = get(), createPersonGroup = get(), toasts = get()) }
     // Koin's parameters do not carry a null, so a new repeat travels as "".
@@ -96,8 +101,7 @@ val sharedModule: Module = module {
             haptics = get(),
         )
     }
-    viewModel { params ->
-        val (groupId: String, expenseId: String, transactionId: String, amount: String, description: String) = params
+    viewModel { (groupId: String, expenseId: String, transactionId: String, prefill: ExpensePrefill) ->
         AddExpenseViewModel(
             groupId = groupId,
             expenseId = expenseId.ifEmpty { null },
@@ -111,10 +115,7 @@ val sharedModule: Module = module {
             transactionId = transactionId.ifEmpty { null },
             toasts = get(),
             haptics = get(),
-            prefillAmount = amount.ifEmpty { null },
-            prefillDescription = description.ifEmpty { null },
-            // #94: the sixth parameter, past what Koin's destructuring reaches.
-            prefillPayer = (params.values.getOrNull(PAYER_PARAMETER) as? String)?.ifEmpty { null },
+            prefill = prefill,
             savedState = get(),
         )
     }
@@ -170,6 +171,3 @@ val sharedModule: Module = module {
         SharedActivityViewModel(groupId = groupId.ifEmpty { null }, observeSnapshot = get(), getActivity = get())
     }
 }
-
-/** Where Add expense's payer sits among its route parameters. */
-private const val PAYER_PARAMETER = 5

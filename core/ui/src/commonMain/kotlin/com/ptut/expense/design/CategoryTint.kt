@@ -9,12 +9,11 @@ import androidx.compose.ui.graphics.Color
 /**
  * The colours a category may wear.
  *
- * Neither red nor bright green is on offer, and that absence is the design. [Palette] reserves red for
- * delete and stale data and green for good news, so a category wearing either would spend a signal
- * the rest of the app depends on.
+ * Neither red nor bright green is among the colours to pick: [Palette] keeps red for delete and stale data,
+ * and green for good news.
  *
- * [Default] is a white circle with an ink glyph. Picking a colour is opt-in, so a reader who never
- * opens the picker sees the app the design drew.
+ * [Default] is the pale colour of the category's icon: food is orange, transport blue, and only
+ * groceries a pale green. A colour the reader picks wins over it.
  */
 enum class CategoryTint(val storedName: String, val spoken: String) {
     Default("default", "Theme colour"),
@@ -77,17 +76,54 @@ val SkyCategoryTints = CategoryTints(
     slate = CategoryTintColors(Color(0xFF394352), Color(0xFFFFFFFF)),
 )
 
-/** What a tile of [tint] is filled and inked with. */
+private val PaleOrange = CategoryTintColors(Color(0xFFFFE3D0), Color(0xFFA84A0E))
+private val PaleGreen = CategoryTintColors(Color(0xFFD8F3DC), Color(0xFF1B7A3D))
+private val PaleBlue = CategoryTintColors(Color(0xFFD9E8FF), Color(0xFF1F5FBF))
+private val PaleViolet = CategoryTintColors(Color(0xFFEBDDFF), Color(0xFF6B3FC0))
+private val PaleTeal = CategoryTintColors(Color(0xFFD2F0F0), Color(0xFF0E6A70))
+private val PalePink = CategoryTintColors(Color(0xFFFFE0EC), Color(0xFFA82C5E))
+
+/** What an icon wears until the reader picks a colour. One missing here stays white. */
+private val IconTints: Map<PtutIcon, CategoryTintColors> = mapOf(
+    PtutIcon.Restaurant to PaleOrange,
+    PtutIcon.LocalGroceryStore to PaleGreen,
+    PtutIcon.DirectionsBus to PaleBlue,
+    PtutIcon.Place to PaleBlue,
+    PtutIcon.Public to PaleBlue,
+    PtutIcon.ShoppingBag to PaleViolet,
+    PtutIcon.Store to PaleViolet,
+    PtutIcon.CardGiftcard to PaleViolet,
+    PtutIcon.AutoAwesome to PaleViolet,
+    PtutIcon.Home to PaleTeal,
+    PtutIcon.Apartment to PaleTeal,
+    PtutIcon.Key to PaleTeal,
+    PtutIcon.ReceiptLong to PaleTeal,
+    PtutIcon.Bolt to PaleTeal,
+    PtutIcon.Lightbulb to PaleTeal,
+    PtutIcon.LocalFireDepartment to PaleTeal,
+    PtutIcon.Wifi to PaleTeal,
+    PtutIcon.Smartphone to PaleTeal,
+    PtutIcon.Handyman to PaleTeal,
+    PtutIcon.MonitorHeart to PalePink,
+    PtutIcon.LocalActivity to PalePink,
+    PtutIcon.EmojiEvents to PalePink,
+    PtutIcon.Extension to PalePink,
+    PtutIcon.MusicNote to PalePink,
+    PtutIcon.Movie to PalePink,
+    PtutIcon.Brush to PalePink,
+)
+
+/** What a tile of [tint] with [icon] on it is filled and inked with. */
 @Composable
 @ReadOnlyComposable
-fun categoryTint(tint: CategoryTint): CategoryTintColors =
-    MaterialTheme.ptut.categoryTints.of(tint) ?: CategoryTintColors(
+fun categoryTint(tint: CategoryTint, icon: PtutIcon?): CategoryTintColors =
+    MaterialTheme.ptut.categoryTints.of(tint) ?: IconTints[icon] ?: CategoryTintColors(
         fill = MaterialTheme.ptut.raised,
         on = MaterialTheme.colorScheme.onSurface,
     )
 
-/** The same, from the name a category stores. */
+/** The same, from the names a category stores. */
 @Composable
 @ReadOnlyComposable
-fun categoryTint(storedName: String): CategoryTintColors =
-    categoryTint(CategoryTint.named(storedName))
+fun categoryTint(storedName: String, icon: String): CategoryTintColors =
+    categoryTint(CategoryTint.named(storedName), PtutIcon.find(icon))

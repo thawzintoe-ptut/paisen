@@ -27,12 +27,11 @@ internal fun tileColumns(fontScale: Float, columnWidth: Float, figureWidths: Lis
 @Composable
 fun SkyTileGrid(figures: List<String>, tiles: List<@Composable (Modifier) -> Unit>, modifier: Modifier = Modifier) {
     val figure = MaterialTheme.ptutType.tile
-    val sign = plainFont
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         val inside = with(density) { (maxWidth - SkySizes.cardGap).toPx() / 2 - (Spacing.sm * 2).toPx() }
-        val columns = tileColumns(density.fontScale, inside, figures.map { measurer.measure(amountText(it, sign, Color.Unspecified), figure).size.width * 1f })
+        val columns = tileColumns(density.fontScale, inside, figures.map { measurer.measure(amountText(it, Color.Unspecified), figure).size.width * 1f })
         Column(verticalArrangement = Arrangement.spacedBy(SkySizes.cardGap)) {
             tiles.chunked(columns).forEach { row ->
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(SkySizes.cardGap)) {

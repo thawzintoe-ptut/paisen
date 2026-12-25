@@ -54,7 +54,7 @@ class GuessViewModelTest : ViewModelTest() {
 
         assertEquals(Satang(100_000), book.weeks.value.single().paisenGuess)
         assertEquals("1,000", state.digits)
-        assertEquals("Your first guess. PaiSeN has guessed already.", state.record)
+        assertEquals("Your first guess.", state.record)
     }
 
     @Test

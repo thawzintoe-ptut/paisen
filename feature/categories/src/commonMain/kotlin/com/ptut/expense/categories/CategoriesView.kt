@@ -76,7 +76,6 @@ fun CategoriesView(
             SkyTopBar(
                 title = text.title,
                 onBack = onBack,
-                trailing = { SkyBarIconAction(icon = PtutIcon.Add, label = text.newCategory, onClick = onNew) },
             )
         }
         item {
@@ -128,7 +127,7 @@ private fun CategoryRow(
     onClick: () -> Unit,
     onMove: (Int) -> Unit,
 ) {
-    val tint = categoryTint(row.color)
+    val tint = categoryTint(row.color, row.icon)
     val type = MaterialTheme.ptutType
     val text = LocalCopy.current.categories
     Column(modifier = Modifier.padding(horizontal = Spacing.md)) {

@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -156,7 +155,7 @@ fun EditCategoryView(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val tint = categoryTint(uiState.color)
+                val tint = categoryTint(uiState.color, uiState.icon)
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
@@ -181,7 +180,7 @@ fun EditCategoryView(
 
         item {
             Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md)) {
-                ColourRow(selected = uiState.color, onOpen = { colouring = true })
+                ColourRow(selected = uiState.color, icon = uiState.icon, onOpen = { colouring = true })
                 // Not on the artboard: a category the reader made has to say which way the money goes.
                 // A saving category keeps its kind, so a goal jar never loses what fills it.
                 if (uiState.direction != Direction.Saving) {
@@ -237,12 +236,14 @@ fun EditCategoryView(
             }
         }
 
-        item {
-            SkyNoticeCard(
-                text = text.removingKeepsSpending(uiState.name),
-                icon = PtutIcon.Info.image,
-                modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
-            )
+        if (uiState.subCategories.isNotEmpty() || uiState.removesSubCategory) {
+            item {
+                SkyNoticeCard(
+                    text = text.removingKeepsSpending(uiState.name),
+                    icon = PtutIcon.Info.image,
+                    modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
+                )
+            }
         }
 
         if (uiState.canDelete) {
@@ -252,15 +253,6 @@ fun EditCategoryView(
                     onClick = { asking = true },
                     kind = SkyButtonKind.DangerSecond,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(top = Spacing.lg),
-                )
-            }
-            item {
-                Text(
-                    text = uiState.deleteConsequence,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(top = Spacing.s12),
                 )
             }
         }
@@ -281,6 +273,7 @@ fun EditCategoryView(
     if (colouring) {
         ChooseColourSheet(
             selected = uiState.color,
+            icon = uiState.icon,
             onDismiss = { colouring = false },
             onChoose = { chosen ->
                 colouring = false
@@ -332,9 +325,7 @@ private fun NameField(stored: String, onRename: (String) -> Unit) {
             },
             singleLine = true,
             textStyle = MaterialTheme.typography.headlineMedium.copy(
-                fontFamily = MaterialTheme.typography.bodyLarge.fontFamily,
                 color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.Light,
                 textAlign = TextAlign.Center,
             ),
             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
@@ -388,7 +379,7 @@ private fun IconTileChoice(icon: PtutIcon, label: String, chosen: Boolean, onCli
 
 /** The colour, a row of its own: the circle above cannot carry two edit affordances (K18). */
 @Composable
-private fun ColourRow(selected: String, onOpen: () -> Unit) {
+private fun ColourRow(selected: String, icon: String, onOpen: () -> Unit) {
     val text = LocalCopy.current.categories
     val named = CategoryTint.named(selected)
     Column {
@@ -403,7 +394,7 @@ private fun ColourRow(selected: String, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(text.colour, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            ColourDot(selected)
+            ColourDot(selected, icon)
             Text(text.colourNames[named.storedName] ?: named.spoken, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
             Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.settingsTrailing))
         }
@@ -411,10 +402,10 @@ private fun ColourRow(selected: String, onOpen: () -> Unit) {
     }
 }
 
-/** The colour as a dot beside its name. The white default needs an edge to be seen. */
+/** The colour as a dot beside its name. The pale default needs an edge to be seen. */
 @Composable
-private fun ColourDot(selected: String) {
-    val fill = categoryTint(selected).fill
+private fun ColourDot(selected: String, icon: String) {
+    val fill = categoryTint(selected, icon).fill
     val edge = if (CategoryTint.named(selected) == CategoryTint.Default) MaterialTheme.ptut.controlEdge else fill
     Box(Modifier.size(Spacing.md).clip(CircleShape).background(fill).border(SkySizes.hairline, edge, CircleShape))
 }
@@ -592,7 +583,7 @@ private fun ChoiceSheet(
  * wheel would put both back within two drags.
  */
 @Composable
-private fun ChooseColourSheet(selected: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
+private fun ChooseColourSheet(selected: String, icon: String, onDismiss: () -> Unit, onChoose: (String) -> Unit) {
     val chosen = CategoryTint.named(selected)
     val text = LocalCopy.current.categories
 
@@ -605,7 +596,7 @@ private fun ChooseColourSheet(selected: String, onDismiss: () -> Unit, onChoose:
             CategoryTint.entries.forEach { tint ->
                 ColourChoice(
                     tint = tint,
-                    colors = categoryTint(tint),
+                    colors = categoryTint(tint, PtutIcon.find(icon)),
                     chosen = tint == chosen,
                     onClick = { sheet.close { onChoose(tint.storedName) } },
                 )
@@ -741,7 +732,7 @@ private fun WhereDoTheyGoSheet(
 /** A place for the rows to go, drawn as the category it is: its tint circle and its name. */
 @Composable
 private fun DestinationRow(destination: CategoryChoiceUiModel, onClick: () -> Unit) {
-    val tint = categoryTint(destination.color)
+    val tint = categoryTint(destination.color, destination.icon)
     Column {
         Row(
             modifier = Modifier

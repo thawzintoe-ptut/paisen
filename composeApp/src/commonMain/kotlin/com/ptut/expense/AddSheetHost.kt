@@ -28,6 +28,7 @@ internal fun AddSheetHost(
     onClose: () -> Unit,
     manage: CategoryManage? = null,
     onGroup: (RecentGroup) -> Unit = {},
+    onSplit: () -> Unit = {},
 ) {
     val addState by addViewModel.uiState.collectAsStateWithLifecycle()
 
@@ -66,6 +67,7 @@ internal fun AddSheetHost(
                         manageCategories = manage,
                         onRecent = addViewModel::useRecent,
                         onGroup = onGroup,
+                        onSplit = onSplit,
                     )
                 },
                 voiceActions = remember(addViewModel) {

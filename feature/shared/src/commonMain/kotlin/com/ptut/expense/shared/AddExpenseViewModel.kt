@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.SUBSCRIPTION_STOP_MILLIS
 import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.runSuspendCatching
@@ -24,6 +25,7 @@ import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.SharedTextLimits
 import com.ptut.expense.domain.shared.SplitMember
 import com.ptut.expense.domain.shared.SplitMode
+import com.ptut.expense.domain.shared.formatMinorCompact
 import com.ptut.expense.domain.shared.money
 import com.ptut.expense.domain.shared.splitMembersFor
 import com.ptut.expense.locale.AppText
@@ -60,11 +62,8 @@ class AddExpenseViewModel(
     /** #197: the same word and haptic a v1 save gives. Null in a screen test's graph. */
     private val toasts: ToastMessages? = null,
     private val haptics: Haptics? = null,
-    /** #206: an amount ("600.00") and a description from Siri or Quick add, for a new expense only. */
-    private val prefillAmount: String? = null,
-    private val prefillDescription: String? = null,
-    /** #94: the wheel's pick pays; a member no longer in the group falls back to you. */
-    private val prefillPayer: String? = null,
+    /** #206: what a new expense opens with. */
+    private val prefill: ExpensePrefill = ExpensePrefill(),
     /** The half-typed expense, kept through Android killing the process. */
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
@@ -96,7 +95,8 @@ class AddExpenseViewModel(
     init {
         viewModelScope.launch {
             load()
-            opened.value = form.value.content
+            // A bill carried over was typed by hand, so all of it counts as something to lose.
+            opened.value = if (prefill.carriedOver) ExpenseForm() else form.value.content
             restoreDraft()
             combine(form, saved) { form, done -> form.content.takeUnless { done || it == opened.value } }.collect(::keepDraft)
         }
@@ -151,27 +151,20 @@ class AddExpenseViewModel(
 
     val uiState: StateFlow<AddExpenseUiState> = combine(snapshot, form, opened) { snapshot, form, opened ->
         val group = snapshot.group(groupId) ?: return@combine AddExpenseUiState.Missing
-        mapper.ready(group, form, membersOf(snapshot, group, form.splitMode)).copy(changed = opened != null && form.content != opened)
+        mapper.ready(group, form, membersOf(snapshot, group, form.splitMode), everyoneIn(snapshot, group)).copy(changed = opened != null && form.content != opened)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), AddExpenseUiState.Missing)
 
     /** An edit starts from the latest version; a new expense from You paying, split equally (#183). */
     private suspend fun load() {
         when (val start = loadDraft(groupId, expenseId, transactionId) ?: return) {
             is ExpenseStart.FromTransaction -> {
-                form.value = ExpenseForm.fromSeed(start.seed, start.group, categories)
+                form.value = ExpenseForm.fromSeed(start.seed, start.group, categories).let {
+                    it.copy(description = prefill.description ?: it.description, note = prefill.note ?: it.note)
+                }
                 if (form.value.currency.code != start.group.currency) prefillRate(form.value.currency, start.group)
             }
 
-            is ExpenseStart.New -> form.update {
-                it.copy(
-                    currency = start.group.money,
-                    payerMemberId = prefillPayer?.takeIf { id -> start.group.activeMembers.any { it.id == id } } ?: start.group.meMemberId,
-                    categoryId = categories.firstOrNull()?.id,
-                    amountText = prefillAmount ?: it.amountText,
-                    description = prefillDescription ?: it.description,
-                    loaded = true,
-                )
-            }
+            is ExpenseStart.New -> openNew(start.group)
 
             is ExpenseStart.Existing -> {
                 // Removed on another phone before this opened: the form shows what it was, and a save brings it back.
@@ -182,6 +175,47 @@ class AddExpenseViewModel(
             }
         }
     }
+
+    private fun openNew(group: SharedGroup) {
+        val currency = prefill.currency?.let(Currencies::of) ?: group.money
+        val category = categories.firstOrNull { it.id == prefill.categoryId }
+        val foreign = currency.code != group.currency
+        form.update {
+            it.copy(
+                currency = currency,
+                payerMemberId = prefill.payerMemberId?.takeIf { id -> group.activeMembers.any { it.id == id } } ?: group.meMemberId,
+                categoryId = (category ?: categories.firstOrNull())?.id,
+                subCategoryId = prefill.subCategoryId.takeIf { category != null },
+                amountText = prefill.amount ?: it.amountText,
+                rateText = prefill.rate.takeIf { foreign && group.currency == Home.money.code }.orEmpty(),
+                description = prefill.description?.take(SharedTextLimits.DESCRIPTION) ?: it.description,
+                note = prefill.note?.take(SharedTextLimits.NOTE) ?: it.note,
+                occurredAtEpochMillis = prefill.occurredAtEpochMillis,
+                loaded = true,
+            )
+        }
+        if (foreign) prefillRate(currency, group)
+    }
+
+    /** The form as another group's Split a bill opens with it. Who paid and the split stay behind: the people differ. */
+    fun carried(): ExpensePrefill {
+        val current = form.value
+        val rateIntoHome = snapshot.value.group(groupId)?.currency == Home.money.code
+        return ExpensePrefill(
+            amount = current.amountText.ifEmpty { null },
+            description = current.description.trim().ifEmpty { null },
+            // A purchase from History loses nothing by closing, so it does not ask.
+            currency = current.currency.code.takeUnless { current.locked },
+            occurredAtEpochMillis = current.occurredAtEpochMillis,
+            categoryId = current.categoryId,
+            subCategoryId = current.subCategoryId,
+            note = current.note.trim().ifEmpty { null },
+            rate = current.rateText.takeIf { rateIntoHome && it.isNotEmpty() },
+        )
+    }
+
+    /** "฿1,180", or null while no amount is typed. */
+    fun amountShown(): String? = form.value.let { form -> form.amountMinor()?.takeIf { it > 0 }?.let { formatMinorCompact(it, form.currency) } }
 
     fun setAmount(text: String) = unlocked { it.copy(amountText = cleanAmount(text, it.currency)) }
 
@@ -234,7 +268,19 @@ class AddExpenseViewModel(
         val group = current.group(groupId) ?: return
         val members = membersOf(current, group, form.value.splitMode)
         unlocked {
-            if (it.quickIn(group, members) == QuickSplit.OwedInFull) it.withQuick(payerId, QuickSplit.OwedInFull, members) else it.copy(payerMemberId = payerId)
+            // With three or more the ticks say who is in, and a new payer leaves them as they are.
+            if (members.size == 2 && it.quickIn(group, members) == QuickSplit.OwedInFull) it.withQuick(payerId, QuickSplit.OwedInFull, members) else it.copy(payerMemberId = payerId)
+        }
+    }
+
+    /** A tick in the sheet: the bill is split equally between those left in, and the last one stays. */
+    fun setIncluded(memberId: String, included: Boolean) {
+        val current = snapshot.value
+        val group = current.group(groupId) ?: return
+        val everyone = membersOf(current, group, SplitMode.Equally).mapTo(mutableSetOf()) { it.id }
+        form.update {
+            val among = it.equalAmong(group, membersOf(current, group, it.splitMode)) ?: return@update it
+            it.withEqualSplit(if (included) among + memberId else among - memberId, everyone)
         }
     }
 
@@ -316,16 +362,18 @@ class AddExpenseViewModel(
                 is SaveExpenseResult.Saved -> {
                     haptics?.saved()
                     val removeExpense = removeExpense
+                    // A purchase shared from History was there before this save, so Undo leaves it.
+                    val wroteOwnRow = transactionId == null
                     // "Added Dinner · you are owed ฿320": the result line's meaning, said once more.
                     toasts?.show(
                         ToastMessage(
                             text = if (expenseId != null) {
                                 text.updated
                             } else {
-                                listOfNotNull(text.added(result.title), state.meaning).joinToString(Separators.DOT)
+                                listOfNotNull(text.added(result.title), group.name, state.meaning).joinToString(Separators.DOT)
                             },
                             // #66: Undo takes back only a new expense; an edit has no version to step back to here.
-                            action = if (expenseId == null) toasts.undo { removeExpense(result.expenseId) } else null,
+                            action = if (expenseId == null) toasts.undo { removeExpense.undoNew(result.expenseId, wroteOwnRow) } else null,
                         ),
                     )
                     saved.value = true
@@ -364,6 +412,9 @@ class AddExpenseViewModel(
     }
 
     private fun membersOf(snapshot: SharedSnapshot, group: SharedGroup, mode: SplitMode): List<SplitMember> = snapshot.splitMembersFor(group, mode, expenseId)
+
+    /** Who could be in the split: Shares covers everyone still in the group, and anyone with a part already. */
+    private fun everyoneIn(snapshot: SharedSnapshot, group: SharedGroup): List<SplitMember> = membersOf(snapshot, group, SplitMode.Shares)
 
     private companion object {
         const val DESCRIPTION = "description"

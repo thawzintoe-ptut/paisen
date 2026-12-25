@@ -236,54 +236,14 @@ class TransactionDetailViewModelTest : ViewModelTest() {
         }
     }
 
-    /**
-     * NFR-4 deletes the picture once the row is durable, so the reader has to be told before they
-     * tap — nothing can be re-read afterwards.
-     */
+    /** NFR-4 deletes the picture once the row is durable, so the sheet has to say it before the tap. */
     @Test
-    fun `the warning names the slip image and only the totals that really move`() = runTest {
+    fun `the sheet names the slip image that is gone`() = runTest {
         loaded(filedSlip) { state ->
-            assertEquals(
-                "The slip image for this transaction was already deleted. " +
-                    "Deleting it here takes ฿642.50 off this month.",
-                state.consequence,
-            )
+            assertEquals("The slip image for this transaction was already deleted.", state.imageNote)
         }
     }
 
-    /** The row's own Bangkok day decides this, so a row filed today moves all three. */
-    @Test
-    fun `a row from today names all three totals`() = runTest {
-        loaded(filedSlip.on(2026, 8, 19)) { state ->
-            assertTrue(
-                state.consequence.endsWith("takes ฿642.50 off today, this week and this month."),
-                state.consequence,
-            )
-        }
-    }
-
-    /**
-     * A row old enough to sit outside all three still leaves the ledger. Printing the periods
-     * regardless would tell the reader a total is about to move when it is not.
-     */
-    @Test
-    fun `a row from last month says the three totals do not change`() = runTest {
-        loaded(filedSlip.on(2026, 7, 30)) { state ->
-            assertTrue(
-                state.consequence.endsWith(
-                    "takes ฿642.50 off your history. " +
-                        "Today, this week and this month do not change.",
-                ),
-                state.consequence,
-            )
-        }
-    }
-
-    /**
-     * The delete sheet writes its own sentence, and it is not the screen's. The note behind warns
-     * about the slip image; the sheet names the money and the totals. Showing the note's words in
-     * the sheet printed the same paragraph twice, one on top of the other.
-     */
     @Test
     fun `the sheet names the money and the totals it moves`() = runTest {
         loaded(filedSlip) { state ->
@@ -305,15 +265,6 @@ class TransactionDetailViewModelTest : ViewModelTest() {
                 "฿642.50 comes off your history. Today, this week and this month do not change.",
                 state.deleteMoves,
             )
-        }
-    }
-
-    /** The screen's note is the one that carries NFR-4's warning, and it keeps carrying it. */
-    @Test
-    fun `the note behind the dialog is not the dialog's sentence`() = runTest {
-        loaded(filedSlip) { state ->
-            assertTrue(state.consequence.startsWith("The slip image"), state.consequence)
-            assertFalse(state.deleteMoves in state.consequence, "the sheet repeats the note")
         }
     }
 
@@ -344,10 +295,8 @@ class TransactionDetailViewModelTest : ViewModelTest() {
             assertEquals("Groceries", state.merchant)
             assertEquals("Added by hand", state.rows.single { it.field == MetaField.Source }.value)
             assertEquals("—", state.rows.single { it.field == MetaField.Reference }.value)
-            assertEquals(
-                "Deleting it here takes ฿642.50 off this month.",
-                state.consequence,
-            )
+            assertNull(state.imageNote)
+            assertEquals("฿642.50 comes off this month.", state.deleteMoves)
             assertEquals(
                 "Only this row goes. Nothing added by hand teaches a shop rule.",
                 state.ruleFooter,

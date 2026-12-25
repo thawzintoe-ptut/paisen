@@ -99,8 +99,8 @@ import com.ptut.expense.ui.sky.skyArrive
 import com.ptut.expense.ui.sky.skyItem
 
 /**
- * Today on the sky: the day and the last import, the amount with its usual-day badge and pill, the
- * category totals as one line into Reports, one next step, the small cards, then the rows.
+ * Today on the sky: the day and the last import, the amount with its usual-day pill, the category
+ * totals as one line into Reports, one next step, the day's purchases, then the small cards.
  *
  * It keeps what #146 keeps: the freshness line, the quiet stale state and "No slips imported yet",
  * Income and Net, Saved today, and one spoken label for the amount and the span it covers.
@@ -231,27 +231,6 @@ private fun LoadedHome(
             ) {
                 DayHeader(state, Modifier.padding(horizontal = Spacing.s20).padding(top = Spacing.sm))
                 ImportStatus(state = state, onFixImport = onFixImport, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.s12))
-                state.weeklyCard?.let { card ->
-                    SkyMoodCard(
-                        lead = card.lead,
-                        line = card.line,
-                        icon = ptutIcon(card.glyph),
-                        // #86 (D4): while last week's guess waits, the card opens it first.
-                        onClick = { card.guessMonday?.let(onOpenGuess) ?: onOpenWeek(card) },
-                        modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm),
-                    )
-                    if (card.showsNotRight) NotRightLink(card, onOpenWeek, onHideNoteWeek)
-                }
-                // Below the freshness line, so a stale banner stays the louder of the two (#121).
-                state.moodCard?.let { card ->
-                    SkyMoodCard(
-                        lead = card.lead,
-                        line = card.line,
-                        icon = ptutIcon(card.glyph),
-                        onClick = { onOpenReceipt(card.receiptDate) },
-                        modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.sm),
-                    )
-                }
                 DayAmount(
                     state = state,
                     empty = empty,
@@ -266,54 +245,44 @@ private fun LoadedHome(
 
         // One next step. An import problem is already the banner above, so it adds no card.
         when (val step = state.nextStep) {
-            // The slips are the grid's first card, and the stamps are the last card of all.
-            null, is NextStepUiModel.Slips, is NextStepUiModel.Play -> Unit
+            // The stamps are the last card of all.
+            null, is NextStepUiModel.Play -> Unit
+
+            is NextStepUiModel.Slips -> item {
+                SlipsRow(step.review, onOpenReview = onOpenReview, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.s12))
+            }
 
             is NextStepUiModel.Jar -> item {
                 JarCard(step.jar, onOpen = onOpenShelf, onPutIn = onPutIn, onNotToday = onSkipJarDay, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.s12).testTag(WAITING_CARD), fill = CardFill.Waiting)
             }
         }
 
-        item {
-            // More air under the amount than between two cards.
-            val gridTop = if (state.nextStep is NextStepUiModel.Jar) SkySizes.cardGap else Spacing.s12
-            Column(Modifier.fillMaxWidth()) {
-                if (state.tiles.isNotEmpty()) {
-                    TodayGrid(state, onOpenReview = onOpenReview, onOpenReports = onOpenReports, onOpenShelf = onOpenShelf, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = gridTop))
-                }
-                state.coach?.let { coach ->
-                    CoachRow(coach, onOpen = { onOpenCoach(coach) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap))
-                }
-                // #143: on an empty day the reason nothing was read takes the quiet day's place.
-                if (empty && state.slipsInThai) {
-                    ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, onShown = { onCardShown(UsageCard.ThaiSlips) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap))
-                } else if (empty) {
-                    SkyEmptyState(
-                        headline = text.quietDay,
-                        body = text.emptyBody,
-                        status = state.watchLine,
-                        statusIcon = PtutIcon.Sync.image,
-                        illustration = { QuietDayArt() },
-                        waiting = state.isScanning,
-                        cta = text.addCash,
-                        onCta = onAddByHand,
-                        // The amount above already shows ฿0.00, so the quiet day is said small, not twice.
-                        compact = true,
-                        modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
-                    )
-                    // The Purchases header is History's door, and an empty period draws none (#217).
-                    SkyTextAction(
-                        label = text.searchHistory,
-                        onClick = onOpenLedger,
-                        enabled = true,
-                        modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.xs),
-                    )
-                }
-            }
-        }
-
-        if (state.slipsInThai && !empty) {
+        // #143: on an empty day the reason nothing was read takes the quiet day's place.
+        if (state.slipsInThai) {
             item { ThaiSlipsCard(onNotNow = onThaiSlipsNotNow, onShown = { onCardShown(UsageCard.ThaiSlips) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
+        } else if (empty) {
+            item {
+                SkyEmptyState(
+                    headline = text.quietDay,
+                    body = text.emptyBody,
+                    status = state.watchLine,
+                    statusIcon = PtutIcon.Sync.image,
+                    illustration = { QuietDayArt() },
+                    waiting = state.isScanning,
+                    cta = text.addCash,
+                    onCta = onAddByHand,
+                    // The amount above already shows ฿0.00, so the quiet day is said small, not twice.
+                    compact = true,
+                    modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
+                )
+                // The Purchases header is History's door, and an empty period draws none (#217).
+                SkyTextAction(
+                    label = text.searchHistory,
+                    onClick = onOpenLedger,
+                    enabled = true,
+                    modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = Spacing.xs),
+                )
+            }
         }
 
         state.firstFind?.let { find ->
@@ -351,7 +320,7 @@ private fun LoadedHome(
             items(state.transactions, key = { it.id }) { row ->
                 SheetRow(caught = row.caught, last = state.savedToday.isEmpty() && row == state.transactions.last(), modifier = skyItem()) {
                     SwipeRow(row, onDeleteRow) {
-                        // M01: the row just caught says so where the others say "auto".
+                        // M01: the row just caught says so where a typed one says "added by hand".
                         if (row.caught) SkyRow(row, onOpenTransaction, meta = row.parts.categoryAnd(text.justNow)) else SkyRow(row, onOpenTransaction)
                     }
                     if (row.caught) CaughtTick(pressed = state.playMotion, modifier = Modifier.align(Alignment.CenterStart))
@@ -389,6 +358,37 @@ private fun LoadedHome(
             }
         }
 
+        if (state.tiles.isNotEmpty()) {
+            item { TodayGrid(state, onOpenReports = onOpenReports, onOpenShelf = onOpenShelf, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
+        }
+        state.coach?.let { coach ->
+            item { CoachRow(coach, onOpen = { onOpenCoach(coach) }, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
+        }
+        state.weeklyCard?.let { card ->
+            // Keyed, or a purchase arriving above it closes the open "Not right?" sheet.
+            item(key = "weekly") {
+                SkyMoodCard(
+                    lead = card.lead,
+                    line = card.line,
+                    icon = ptutIcon(card.glyph),
+                    // #86 (D4): while last week's guess waits, the card opens it first.
+                    onClick = { card.guessMonday?.let(onOpenGuess) ?: onOpenWeek(card) },
+                    modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap),
+                )
+                if (card.showsNotRight) NotRightLink(card, onOpenWeek, onHideNoteWeek)
+            }
+        }
+        state.moodCard?.let { card ->
+            item(key = "mood") {
+                SkyMoodCard(
+                    lead = card.lead,
+                    line = card.line,
+                    icon = ptutIcon(card.glyph),
+                    onClick = { onOpenReceipt(card.receiptDate) },
+                    modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap),
+                )
+            }
+        }
         // #87, #91: the rest of play waits under the day's list, so the purchases come first.
         state.question?.let { card ->
             questionTip?.let { slot -> item { slot() } }
@@ -690,7 +690,7 @@ private fun DayAmount(state: HomeUiState.Success, empty: Boolean, onOpenReports:
     }
 }
 
-/** Income and Net for the day, only once the ledger holds any income (#146, K1). */
+/** Income and Net, only on a day with income (#146, K1). */
 @Composable
 private fun IncomeLine(line: IncomeLineUiModel) {
     val copy = LocalCopy.current

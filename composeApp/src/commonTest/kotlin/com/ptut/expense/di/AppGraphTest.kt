@@ -42,6 +42,7 @@ import com.ptut.expense.onboarding.FakePhotoAccessRequest
 import com.ptut.expense.onboarding.OnboardingFlag
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
+import com.ptut.expense.shared.ExpensePrefill
 import com.ptut.expense.ui.ScreenReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -173,6 +174,8 @@ private val PARAMETER_SHAPES: List<Array<Any>> = listOf(
     // The goal jar: its id, a trip's name and amount, and whether it opens on Put money in.
     arrayOf(ANY_ID, ANY_ID, ANY_ID, false),
     arrayOf(ANY_ID, ANY_ID, ANY_ID, ANY_ID, ANY_ID),
+    // Split a bill: its group, expense and purchase, and what it opens with.
+    arrayOf(ANY_ID, ANY_ID, ANY_ID, ExpensePrefill()),
     // A tip screen takes which tip it shows.
     arrayOf(PlayTip.entries.first()),
 )

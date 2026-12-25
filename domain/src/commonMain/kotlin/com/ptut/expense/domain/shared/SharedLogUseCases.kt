@@ -7,6 +7,10 @@ import kotlin.time.Clock
 /** D8: a removal adds a log entry; the expense's own transaction, if any, stays in History. */
 class RemoveSharedExpenseUseCase(private val repository: SharedRepository) {
     suspend operator fun invoke(expenseId: String) = repository.removeExpense(expenseId)
+
+    /** Undo of a new expense. [wroteOwnRow] when its save also put the bill in History, which then goes with it. */
+    suspend fun undoNew(expenseId: String, wroteOwnRow: Boolean) =
+        if (wroteOwnRow) repository.undoNewExpense(expenseId) else repository.removeExpense(expenseId)
 }
 
 /** Undo of a removal or a new expense's save: the expense comes back as it was. */

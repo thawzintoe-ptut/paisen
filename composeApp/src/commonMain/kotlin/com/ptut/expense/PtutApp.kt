@@ -19,6 +19,7 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.ptut.expense.add.AddViewModel
+import com.ptut.expense.add.TypedBill
 import com.ptut.expense.agent.AgentInbox
 import com.ptut.expense.agent.ProposedAction
 import com.ptut.expense.design.LocalMoneyCrew
@@ -218,6 +219,8 @@ private fun LedgerShell() {
     // The add flow is a sheet over whatever is on screen, not a place you can navigate
     // back to, so it stays local state rather than becoming a route.
     var addOpen by rememberSaveable { mutableStateOf(false) }
+    // A bill on its way to a group, from Quick add, a purchase, a slip or Shared, until someone is picked.
+    var splitDraft by rememberSaveable(stateSaver = SplitDraftSaver) { mutableStateOf<SplitDraft?>(null) }
     // Resolved here rather than inside the sheet: the write outlives the sheet that started
     // it, so closing on save cannot cancel the row half-written.
     val addViewModel = koinViewModel<AddViewModel>()
@@ -366,10 +369,10 @@ private fun LedgerShell() {
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             todayRoutes(navController, openAddSheet)
-            sharedRoutes(navController)
+            sharedRoutes(navController, onSplit = { splitDraft = it })
             settingsRoutes(navController)
             playRoutes(navController)
-            recordRoutes(navController)
+            recordRoutes(navController, onSplit = { splitDraft = it })
         }
     }
 
@@ -379,11 +382,36 @@ private fun LedgerShell() {
         onClose = { addOpen = false },
         manage = manageCategories,
         onGroup = { group ->
-            val amount = addViewModel.groupAmount()
+            val typed = addViewModel.bill()
             addOpen = false
-            navController.navigate(PtutRoute.AddSharedExpense(group.id, amount = amount)) { launchSingleTop = true }
+            navController.pushSingle(typed.route(group.id))
+        },
+        onSplit = {
+            val typed = addViewModel.bill()
+            addOpen = false
+            splitDraft = SplitDraft(typed.route(groupId = ""), amount = typed.amountShown, fromAdd = true)
         },
     )
+
+    splitDraft?.let { draft ->
+        SplitWithHost(
+            draft = draft,
+            onOpen = { bill ->
+                splitDraft = null
+                // Picking the group it is already in changes nothing.
+                if (bill.groupId != draft.bill.groupId) navController.pushSingle(bill)
+            },
+            onJoinCode = { code ->
+                splitDraft = null
+                navController.pushSingle(PtutRoute.Join(code))
+            },
+            onDismiss = {
+                splitDraft = null
+                // What was typed is still in its view model.
+                if (draft.fromAdd) addOpen = true
+            },
+        )
+    }
 
     // One phone at a time: a newer sign-in on another phone signed this one out at the last sync.
     val signedOutElsewhere by remember(sharedSync) { sharedSync?.signedOutElsewhere ?: MutableStateFlow(false) }.collectAsStateWithLifecycle()
@@ -391,6 +419,18 @@ private fun LedgerShell() {
         SignedOutElsewhereSheet(onDismiss = { sharedSync?.acknowledgeSignedOutElsewhere() })
     }
 }
+
+/** What Quick add holds, as Split a bill opens with it. */
+private fun TypedBill.route(groupId: String) = PtutRoute.AddSharedExpense(
+    groupId = groupId,
+    amount = amount,
+    description = description,
+    currency = currency,
+    occurredAt = occurredAtEpochMillis?.toString(),
+    categoryId = categoryId,
+    subCategoryId = subCategoryId,
+    rate = rate,
+)
 
 /** The id a category made from the Add sheet takes; nothing is stored under it until Save. */
 @OptIn(ExperimentalUuidApi::class)

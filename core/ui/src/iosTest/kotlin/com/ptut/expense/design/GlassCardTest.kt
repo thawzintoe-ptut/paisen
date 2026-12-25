@@ -30,8 +30,8 @@ class GlassCardTest {
     }
 
     @Test
-    fun aWaitingCardIsCharcoal() = runComposeUiTest {
-        assertNear(Color(0xFF414140), middleOf(CardFill.Waiting), "a waiting card")
+    fun aWaitingCardIsNavy() = runComposeUiTest {
+        assertNear(Color(0xFF1E1E5D), middleOf(CardFill.Waiting), "a waiting card")
     }
 
     @Test

@@ -21,3 +21,18 @@ fun quickSplitOf(mode: SplitMode, payerId: String, members: List<SplitMember>, w
 
     SplitMode.Exact, SplitMode.Percent -> null
 }
+
+/**
+ * Who an equal split is between: everyone, or some of them, saved as one share each. Null when it
+ * was set by hand in Split options.
+ */
+fun equalSplitAmong(mode: SplitMode, members: List<SplitMember>, weights: Map<String, Long>): Set<String>? = when (mode) {
+    SplitMode.Equally -> members.mapTo(mutableSetOf()) { it.id }
+
+    SplitMode.Shares -> {
+        val counted = members.mapNotNull { member -> weights[member.id]?.takeIf { it > 0 }?.let { member.id to it } }
+        counted.mapTo(mutableSetOf()) { it.first }.takeIf { it.isNotEmpty() && counted.all { (_, shares) -> shares == 1L } }
+    }
+
+    SplitMode.Exact, SplitMode.Percent -> null
+}

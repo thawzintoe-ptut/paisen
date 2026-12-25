@@ -51,7 +51,7 @@ import com.ptut.expense.design.raised
 import com.ptut.expense.locale.LocalCopy
 
 /**
- * A category chip (p10, p13): white, and charcoal with white words when chosen, with [icon] before the
+ * A category chip (p10, p13): white, and navy with white words when chosen, with [icon] before the
  * name when given. The pill is painted at [height] inside a 48 tap area, so a wrapped row needs no gap of its own.
  */
 @Composable
@@ -82,7 +82,7 @@ fun SkyChip(
     }
 }
 
-/** A chip's ground: raised and white, and charcoal once it is chosen. */
+/** A chip's ground: raised and white, and navy once it is chosen. */
 @Composable
 private fun Modifier.chipGround(selected: Boolean): Modifier {
     val fill = MaterialTheme.colorScheme.primary
@@ -129,7 +129,7 @@ fun SkyTab(
 }
 
 /**
- * A sub-category chip in the box under the categories (p18): white, charcoal when chosen. The chosen
+ * A sub-category chip in the box under the categories (p18): white, navy when chosen. The chosen
  * chip also draws a tick, so it does not rest on colour alone.
  */
 @Composable
@@ -138,6 +138,8 @@ fun SkySubChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The tap takes the chip away, so a cross after the name stands in for the tick. */
+    removes: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val fill by animateColorAsState(
@@ -157,7 +159,7 @@ fun SkySubChip(
                 .background(fill)
                 .padding(horizontal = Spacing.s13),
         ) {
-            if (selected) {
+            if (selected && !removes) {
                 Icon(
                     imageVector = PtutIcon.Check.image,
                     contentDescription = null,
@@ -166,6 +168,7 @@ fun SkySubChip(
                 )
             }
             Text(text = label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1)
+            if (removes) Icon(PtutIcon.Close.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.subChipTick))
         }
     }
 }

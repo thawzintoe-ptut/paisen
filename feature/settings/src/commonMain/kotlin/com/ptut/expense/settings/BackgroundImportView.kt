@@ -110,13 +110,15 @@ fun BackgroundImportView(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.sm),
             )
         }
-        item {
-            Text(
-                text = text.turningOffNote,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.md),
-            )
+        if (uiState.adjustable) {
+            item {
+                Text(
+                    text = text.turningOffNote,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.md),
+                )
+            }
         }
     }
 }

@@ -75,7 +75,7 @@ private fun SkyKey(key: String, onKey: (String) -> Unit, modifier: Modifier = Mo
                 modifier = Modifier.size(SkySizes.barGlyph),
             )
         } else {
-            Text(text = key, style = MaterialTheme.typography.titleLarge.copy(fontFamily = plainFont, fontWeight = FontWeight.Medium), color = MaterialTheme.colorScheme.onSurface)
+            Text(text = key, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

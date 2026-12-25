@@ -6,7 +6,6 @@ package com.ptut.expense.locale
  */
 data class PlayGroupCopy(
     // #93, p14
-    val planHeadline: (Int) -> String = { n -> if (n == 1) "1 payment settles everyone" else "$n payments settle everyone" },
     val planSaves: (Int) -> String = { n -> "Instead of $n back-and-forth payments" },
     val planFewest: String = "Already the fewest payments",
     val yourPart: String = "Your part",
@@ -32,7 +31,7 @@ data class PlayGroupCopy(
     val wheelNoOne: String = "Add at least two people to spin the wheel.",
     // #95, p10
     val allSquare: String = "All square",
-    val allSquareLine: String = "Everyone is settled. A stamp is in your book.",
+    val allSquareLine: String = "A stamp is in your book.",
     val react: String = "React",
     val reactions: Map<String, String> = mapOf("Thanks" to "Thanks", "WellPlayed" to "Well played", "Cheers" to "Cheers", "GotIt" to "Got it", "QuickAsEver" to "Quick as ever"),
     val reactedBy: (kind: String, name: String) -> String = { kind, name -> "$kind from $name" },
@@ -60,9 +59,7 @@ data class PlayGroupCopy(
         "${if (days == 1) "1 day" else "$days days"}, ${if (people == 1) "1 person" else "$people people"}"
     },
     val recapTotal: (amount: String) -> String = { amount -> "Total $amount" },
-    val nextTrip: (estimate: String, perWeek: String, weeks: Int) -> String = { estimate, perWeek, weeks ->
-        "A trip like this is about $estimate. Put $perWeek aside a week for $weeks weeks."
-    },
+    val nextTrip: (perWeek: String, weeks: Int) -> String = { perWeek, weeks -> "Put $perWeek aside a week for $weeks weeks." },
     val startJar: String = "Start a jar",
     val nextTripTitle: String = "Next trip like this",
     val recapNone: String = "Nothing was spent on this trip.",
@@ -93,7 +90,6 @@ data class PlayGroupCopy(
 )
 
 val BurmesePlayGroup = PlayGroupCopy(
-    planHeadline = { n -> "ပေးချေမှု ${n.inMyanmarDigits()} ခုနဲ့ အားလုံး ကျေမယ်" },
     planSaves = { n -> "အပြန်အလှန် ${n.inMyanmarDigits()} ခါ ပေးမယ့်အစား" },
     planFewest = "အနည်းဆုံး ပေးချေမှု ဖြစ်ပြီးသား",
     yourPart = "သင့်အပိုင်း",
@@ -111,7 +107,7 @@ val BurmesePlayGroup = PlayGroupCopy(
     wheelOpen = "ဒီတစ်ခါ ဘယ်သူ ပေးမလဲ",
     wheelNoOne = "ဘီးလှည့်ဖို့ လူ ၂ ယောက် အနည်းဆုံး ထည့်ပါ။",
     allSquare = "အကြွေး ကျေပြီ",
-    allSquareLine = "အားလုံး ကျေပြီ။ တံဆိပ်တစ်ခု စာအုပ်ထဲ ရောက်ပြီ။",
+    allSquareLine = "တံဆိပ်တစ်ခု စာအုပ်ထဲ ရောက်ပြီ။",
     react = "တုံ့ပြန်မယ်",
     reactions = mapOf("Thanks" to "ကျေးဇူး", "WellPlayed" to "တော်တယ်", "Cheers" to "ချီးယားစ်", "GotIt" to "ရပြီ", "QuickAsEver" to "မြန်တုန်းပဲ"),
     reactedBy = { kind, name -> "$name ဆီက $kind" },
@@ -131,7 +127,7 @@ val BurmesePlayGroup = PlayGroupCopy(
     perPersonPerDay = "တစ်ယောက် တစ်ရက်",
     recapLine = { days, people -> "${days.inMyanmarDigits()} ရက်၊ ${people.inMyanmarDigits()} ယောက်" },
     recapTotal = { amount -> "စုစုပေါင်း $amount" },
-    nextTrip = { estimate, perWeek, weeks -> "ဒီလို ခရီးတစ်ခု $estimate လောက် ကုန်မယ်။ ${weeks.inMyanmarDigits()} ပတ် တစ်ပတ်ကို $perWeek စုထားပါ။" },
+    nextTrip = { perWeek, weeks -> "${weeks.inMyanmarDigits()} ပတ် တစ်ပတ်ကို $perWeek စုထားပါ။" },
     startJar = "ပန်းတိုင်ဘူး စမယ်",
     nextTripTitle = "ဒီလို နောက်ခရီး",
     recapNone = "ဒီခရီးမှာ ဘာမှ မသုံးခဲ့ဘူး။",

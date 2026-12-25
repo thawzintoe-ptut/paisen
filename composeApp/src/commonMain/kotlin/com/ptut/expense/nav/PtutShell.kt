@@ -302,26 +302,28 @@ private fun NavTab(
 /** The glyph that lights grows from 0.8 with a short bounce, so the tap is felt to land. Not on the first frame. */
 @Composable
 private fun rememberPop(selected: Boolean, still: Boolean): Animatable<Float, AnimationVector1D> {
+    val motion = MaterialTheme.ptutMotion
     val pop = remember { Animatable(1f) }
     val settled = remember { mutableStateOf(false) }
     LaunchedEffect(selected) {
         if (selected && settled.value && !still) {
             pop.snapTo(POP_FROM)
-            pop.animateTo(1f, spring(dampingRatio = POP_DAMPING, stiffness = POP_STIFFNESS))
+            pop.animateTo(1f, spring(dampingRatio = motion.tabPopBounce, stiffness = motion.tabPopStiffness))
         }
         settled.value = true
     }
     return pop
 }
 
-/** A white circle beside the capsule. It gives under the finger, and the plus turns a quarter. */
+/** A yellow circle beside the capsule. It gives under the finger, and the plus turns a quarter. */
 @Composable
 private fun AddButton(onAdd: () -> Unit, still: Boolean) {
     val addLabel = LocalCopy.current.shell.addByHand
+    val motion = MaterialTheme.ptutMotion
     var turns by remember { mutableIntStateOf(0) }
     val turn by animateFloatAsState(
         targetValue = turns * QUARTER_TURN,
-        animationSpec = if (still) snap() else spring(dampingRatio = TURN_DAMPING, stiffness = TURN_STIFFNESS),
+        animationSpec = if (still) snap() else spring(dampingRatio = motion.addTurnBounce, stiffness = motion.addTurnStiffness),
         label = "add turn",
     )
     Box(
@@ -333,13 +335,13 @@ private fun AddButton(onAdd: () -> Unit, still: Boolean) {
                 if (!still) turns++
                 onAdd()
             }
-            .background(MaterialTheme.ptut.raised)
+            .background(MaterialTheme.ptut.attention)
             .semantics { contentDescription = addLabel },
     ) {
         Icon(
             imageVector = NavGlyph.Add,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = MaterialTheme.ptut.onAttention,
             modifier = Modifier
                 .size(SkySizes.navAddGlyph)
                 .graphicsLayer { rotationZ = turn },
@@ -361,16 +363,12 @@ private const val FROST_TINT = 0.8f
 
 /** A lit glyph grows from this and settles with a short bounce (08b: 0.8 to 1). */
 private const val POP_FROM = 0.8f
-private const val POP_DAMPING = 0.5f
-private const val POP_STIFFNESS = 500f
 
 /** N01: a tab gives to 0.94 under the finger, Add to 0.92. */
 private const val TAB_PRESS_SCALE = 0.94f
 private const val ADD_PRESS_SCALE = 0.92f
 
 private const val QUARTER_TURN = 90f
-private const val TURN_DAMPING = 0.6f
-private const val TURN_STIFFNESS = 400f
 
 /** Whether the tabs leave while a list scrolls down; a test that needs them up provides false. */
 val LocalBarHidesOnScroll = staticCompositionLocalOf { true }

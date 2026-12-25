@@ -110,9 +110,9 @@ class SharedActivityViewModel(
                     icon = if (expense.cause == ExpenseCause.REPEAT) "sync" else "add",
                     // #182: a repeat adds itself, so nobody is named as having added it.
                     title = if (expense.cause == ExpenseCause.REPEAT) {
-                        text.addedAutomatically(expense.description, group.name)
+                        if (groupId == null) text.addedAutomatically(expense.description, group.name) else text.addedAutomaticallyHere(expense.description)
                     } else {
-                        text.added(author, expense.description, group.name)
+                        if (groupId == null) text.added(author, expense.description, group.name) else text.addedHere(author, expense.description)
                     },
                     before = null,
                     after = null,

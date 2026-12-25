@@ -1,6 +1,7 @@
 package com.ptut.expense.confirm
 
 import com.ptut.expense.domain.Category
+import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.categories.CategoryChips
@@ -19,6 +20,9 @@ enum class ConfirmSlipPhase { Loading, Ready, Saving, Saved, Dismissed, Missing 
 
 /** A slip for exactly what I owe in a shared group: the question, and which debt is picked when several fit. */
 data class DebtMatchUiModel(val question: String, val choices: List<String>, val chosen: Int)
+
+/** The row a slip just became, when the reader asked to split it. [amount] is as shown, "฿1,180". */
+data class SlipToSplit(val transactionId: String, val amount: String)
 
 /**
  * What the confirm screen draws.
@@ -63,8 +67,8 @@ data class ConfirmSlipUiState(
     val shopName: String = "",
     /** The queued slip's id, which is also its picture's id (#118). */
     val slipId: String = "",
-    /** p13's line under the picture: the folder and the day, "K PLUS · 14 Aug". */
-    val pictureCaption: String = "",
+    /** p13's line under the picture: the folder, "K PLUS". Null for a slip shared into the app. */
+    val pictureCaption: String? = null,
     val phase: ConfirmSlipPhase = ConfirmSlipPhase.Ready,
     /** Confirm was pressed with no category. Cleared by picking one (#216). */
     val askForCategory: Boolean = false,
@@ -85,10 +89,18 @@ data class ConfirmSlipUiState(
     val askForRate: Boolean = false,
     /** The slip Confirm goes on to, or null when this is the last one in To check. */
     val nextSlipId: String? = null,
+    /** Set with [ConfirmSlipPhase.Saved] when Split this bill saved it: the shell then asks who with. */
+    val toSplit: SlipToSplit? = null,
     /** Slips in To check, this one included. */
     val left: Int = 0,
 ) {
     val saving: Boolean get() = phase == ConfirmSlipPhase.Saving
+
+    /** Money in and money put aside are never split. */
+    val offersSplit: Boolean get() = !moneyIn && category?.direction != Direction.Income && category?.direction != Direction.Saving
+
+    /** Something on the slip needs checking, so its picture stands on the page. */
+    val showsPicture: Boolean get() = amountUnread || lowConfidence.isNotEmpty()
 
     /** The suggested or chosen category first, then the most used, with the rest behind More. */
     val chips: CategoryChips get() = categories.chips(category, categoryUsage)

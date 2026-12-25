@@ -1,0 +1,127 @@
+package com.ptut.expense.shared
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.SUBSCRIPTION_STOP_MILLIS
+import com.ptut.expense.domain.runSuspendCatching
+import com.ptut.expense.domain.shared.CreateGroupUseCase
+import com.ptut.expense.domain.shared.CreatePersonGroupUseCase
+import com.ptut.expense.domain.shared.GroupType
+import com.ptut.expense.domain.shared.Member
+import com.ptut.expense.domain.shared.NewMember
+import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
+import com.ptut.expense.domain.shared.Person
+import com.ptut.expense.domain.shared.SharedGroup
+import com.ptut.expense.domain.shared.SharedSnapshot
+import com.ptut.expense.domain.shared.newestRowAt
+import com.ptut.expense.domain.usage.UsageEvent
+import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.locale.AppText
+import com.ptut.expense.ui.ToastMessage
+import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class SplitGroupUiModel(val id: String, val name: String, val icon: String, val detail: String)
+
+/** Someone to split with alone. [groupId] is the group of two you already share; null until their first bill makes one. */
+data class SplitPersonUiModel(val name: String, val personId: String?, val groupId: String?)
+
+data class SplitWithUiState(
+    val loading: Boolean = true,
+    val groups: List<SplitGroupUiModel> = emptyList(),
+    val people: List<SplitPersonUiModel> = emptyList(),
+    /** The names a new group can take without typing them again. */
+    val known: List<Person> = emptyList(),
+    /** A group is being made, so a second tap waits. */
+    val busy: Boolean = false,
+) {
+    /** Nobody to pick yet, so the sheet opens on typing a name. */
+    val nobodyYet: Boolean get() = !loading && groups.isEmpty() && people.isEmpty()
+}
+
+/** Who a bill is split with: a group, a person, or names that become a group here. */
+class SplitWithViewModel(
+    observeSnapshot: ObserveSharedSnapshotUseCase,
+    private val createGroup: CreateGroupUseCase,
+    private val createPersonGroup: CreatePersonGroupUseCase,
+    private val toasts: ToastMessages? = null,
+    /** #115: a count per group made here. */
+    private val usage: UsageLog = UsageLog.None,
+) : ViewModel() {
+
+    private val snapshot = observeSnapshot()
+
+    private val busy = MutableStateFlow(false)
+
+    val uiState: StateFlow<SplitWithUiState> = combine(snapshot, busy) { snapshot, busy ->
+        if (snapshot.read) snapshot.choices().copy(busy = busy) else SplitWithUiState()
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SplitWithUiState())
+
+    /** The group of two is made on the first bill, so picking a name never leaves an empty group behind by itself. */
+    fun splitWith(person: SplitPersonUiModel, onReady: (groupId: String) -> Unit) {
+        person.groupId?.let(onReady) ?: make(onReady) { createPersonGroup(person.name, person.personId, GroupType.Other.defaultIcon()) }
+    }
+
+    /** One name is a group of two named after them; more are a group called [name]. */
+    fun splitWithNew(members: List<NewMember>, name: String, onReady: (groupId: String) -> Unit) {
+        val only = members.singleOrNull()
+        val shared = only?.personId?.let { id -> uiState.value.people.firstOrNull { it.personId == id }?.groupId }
+        when {
+            members.isEmpty() -> Unit
+            shared != null -> onReady(shared)
+            only != null -> make(onReady) { createPersonGroup(only.name, only.personId, GroupType.Other.defaultIcon()) }
+            else -> make(onReady) { createGroup(name, GroupType.Other, GroupType.Other.defaultIcon(), members, Home.money.code) }
+        }
+    }
+
+    private fun make(onReady: (String) -> Unit, create: suspend () -> String) {
+        if (busy.value) return
+        busy.value = true
+        viewModelScope.launch {
+            try {
+                runSuspendCatching {
+                    // The bill's screen says "This group is gone" for one it cannot see yet.
+                    create().also { id -> snapshot.first { it.group(id) != null } }
+                }
+                    .onSuccess { usage.log(UsageEvent.GroupCreated) }
+                    .onSuccess(onReady)
+                    .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
+            } finally {
+                busy.value = false
+            }
+        }
+    }
+
+    private fun SharedSnapshot.choices(): SplitWithUiState {
+        val text = AppText.copy.shared.home
+        // Trips that ended stay reachable, under the ones still running.
+        val recent = groups.sortedWith(compareBy<SharedGroup> { it.endedOn != null }.thenByDescending { maxOf(newestRowAt(it.id) ?: 0L, it.createdAtEpochMillis) })
+        val pairs = recent.mapNotNull { group -> group.onlyOther()?.let { group to it } }
+        val known = people.filterNot { it.archived }
+        val archived = people.filter { it.archived }.mapTo(mutableSetOf()) { it.id }
+        val inPairs = pairs.filterNot { (_, other) -> other.personId in archived }
+            .distinctBy { (group, other) -> other.personId ?: group.id }
+            .map { (group, other) -> SplitPersonUiModel(other.name, other.personId, group.id) }
+        val met = inPairs.mapNotNullTo(mutableSetOf()) { it.personId }
+        return SplitWithUiState(
+            loading = false,
+            groups = (recent - pairs.mapTo(mutableSetOf()) { it.first }).map { group ->
+                SplitGroupUiModel(group.id, group.name, group.icon, detail = text.peopleCount(group.activeMembers.size))
+            },
+            people = inPairs + known.filterNot { it.id in met }.map { SplitPersonUiModel(it.name, it.id, groupId = null) },
+            known = known,
+        )
+    }
+
+    /** The other person of a group of two made for bills with them alone, which carries their name. */
+    private fun SharedGroup.onlyOther(): Member? =
+        activeMembers.filterNot { isMe(it.id) }.singleOrNull()?.takeIf { type == GroupType.Other && activeMembers.size == 2 && it.name == name }
+}

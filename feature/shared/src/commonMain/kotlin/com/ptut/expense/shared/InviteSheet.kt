@@ -142,13 +142,6 @@ fun InviteSheet(
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 )
-                Text(
-                    invite.link,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
-                )
                 SkyButton(words.shareLink, onClick = { share(words.message(groupName, invite.link)) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
                 Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), horizontalArrangement = Arrangement.SpaceBetween) {
                     SkyTextAction(

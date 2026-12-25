@@ -51,7 +51,6 @@ import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.locale.noteCopy
 import com.ptut.expense.ui.MetaField
-import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
@@ -71,8 +70,8 @@ import com.ptut.expense.ui.sky.skyShared
  * The record in Sky (p16): the category in its circle, the shop and the signed amount, four rows,
  * the "Why" card, then DELETE beside EDIT. Delete asks on a sheet (p17, #147 R9), on both platforms.
  *
- * Kept beyond the artboard (#146): the notices that say the slip image is gone, which totals move and that
- * the shop rule stays (K16), the shop-rule screen behind the Why card (K15), the undo toast and the
+ * Kept beyond the artboard (#146): the sheet's lines that say the slip image is gone, which totals move and
+ * that the shop rule stays (K16), the shop-rule screen behind the Why card (K15), the undo toast and the
  * pop after a delete, the Missing state and one spoken amount.
  */
 @Composable
@@ -85,8 +84,8 @@ fun TransactionDetailView(
     onConfirmDelete: () -> Unit,
     onOpenShopRule: ((String) -> Unit)?,
     modifier: Modifier = Modifier,
-    /** #186: share into the picked group, open the group it is shared in, and the delete box. */
-    onShare: (groupId: String) -> Unit = {},
+    /** #186: ask who to split it with, open the group it is shared in, and the delete box. */
+    onSplit: () -> Unit = {},
     onOpenSharedGroup: (groupId: String) -> Unit = {},
     onSetAlsoRemove: (Boolean) -> Unit = {},
     onSetPlanned: (Boolean) -> Unit = {},
@@ -114,20 +113,9 @@ fun TransactionDetailView(
             }
 
             is TransactionDetailUiState.Loaded -> {
-                var picking by rememberSaveable { mutableStateOf(false) }
-                Record(uiState, scroll, onBack, onEdit, onAskToDelete, onOpenShopRule, onShare = { picking = true }, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
+                Record(uiState, scroll, onBack, onEdit, onAskToDelete, onOpenShopRule, onSplit = onSplit, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
                 if (uiState.confirmingDelete) {
                     DeleteSheet(state = uiState, onKeepIt = onKeepIt, onConfirmDelete = onConfirmDelete, onSetAlsoRemove = onSetAlsoRemove)
-                }
-                if (picking) {
-                    ShareGroupSheet(
-                        groups = uiState.shareGroups,
-                        onPick = {
-                            picking = false
-                            onShare(it)
-                        },
-                        onDismiss = { picking = false },
-                    )
                 }
             }
         }
@@ -144,7 +132,7 @@ private fun Record(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onOpenShopRule: ((String) -> Unit)?,
-    onShare: () -> Unit,
+    onSplit: () -> Unit,
     onOpenSharedGroup: (String) -> Unit,
     onSetPlanned: (Boolean) -> Unit = {},
     sharedId: String? = null,
@@ -155,7 +143,6 @@ private fun Record(
         SkyTopBar(
             title = if (state.isIncome) copy.common.income else text.purchase,
             onBack = onBack,
-            trailing = { SkyBarIconAction(icon = PtutIcon.Edit, label = copy.common.edit, onClick = onEdit) },
         )
         Column(
             modifier = Modifier
@@ -164,7 +151,7 @@ private fun Record(
                 .padding(horizontal = Spacing.sm),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            val tint = categoryTint(state.categoryColor)
+            val tint = categoryTint(state.categoryColor, state.categoryIcon)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -197,7 +184,7 @@ private fun Record(
             val sharedIn = state.sharedGroupId
             when {
                 sharedIn != null -> ShareRow(label = text.sharedIn(state.sharedGroupName.orEmpty()), onClick = { onOpenSharedGroup(sharedIn) })
-                state.canShare -> ShareRow(label = text.shareThisCost, onClick = onShare)
+                state.canShare -> ShareRow(label = text.splitThisCost, onClick = onSplit)
             }
 
             // The Why card (p16), and the only way to the shop-rule screen (#146, K15). Text alone without it (#116).
@@ -205,30 +192,17 @@ private fun Record(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = Spacing.md)
+                        .padding(vertical = Spacing.md)
                         .clip(PtutRadii.r16)
                         .then(onOpenShopRule?.let { open -> Modifier.tappable(PtutRadii.r16, Role.Button) { open(rule.shop) } } ?: Modifier),
                 ) {
                     SkyNoticeCard(
                         title = text.whyFiled(rule.filesUnder),
                         text = rule.why,
-                        icon = PtutIcon.AutoAwesome.image,
+                        icon = PtutIcon.Info.image,
                     )
                 }
             }
-
-            // What a delete does, said before the button rather than after (K16).
-            SkyNoticeCard(
-                text = state.consequence,
-                icon = PtutIcon.Info.image,
-                modifier = Modifier.padding(top = Spacing.s12),
-            )
-            // Beside the other notice, on the pale card (K16): a delete never undoes the shop's sorting.
-            SkyNoticeCard(
-                text = state.ruleFooter,
-                icon = PtutIcon.AutoAwesome.image,
-                modifier = Modifier.padding(top = Spacing.s12, bottom = Spacing.md),
-            )
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(Spacing.md),
@@ -270,45 +244,55 @@ private fun DeleteSheet(
     val copy = LocalCopy.current
     val text = copy.record
     SkyBottomSheet(onDismissRequest = onKeepIt) { sheet ->
-        Box(
-            Modifier
-                .padding(top = Spacing.md)
-                .fillMaxWidth()
-                .aspectRatio(SkySizes.deleteIllustrationRatio)
-                .clip(PtutRadii.r22)
-                .background(MaterialTheme.ptut.infoBg),
-        ) { SlipDropArt() }
-        Text(
-            text = if (state.isIncome) text.deleteIncome else text.deletePurchase,
-            style = MaterialTheme.ptutType.sheetTitle,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(top = Spacing.md),
-        )
-        Text(
-            text = "${state.deleteMoves} ${text.undoUntilNext}",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = Spacing.xs),
-        )
-        // #186 (D9): ticked, the group's copy goes too; unticked, the group keeps it.
-        state.sharedGroupName?.let { group ->
-            // The whole row is the target, as in Photo folders, so the label is read once.
-            Row(
-                modifier = Modifier
+        // Large text makes the notes taller than the phone, so they scroll and the buttons stay.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier
+                    .padding(top = Spacing.md)
                     .fillMaxWidth()
-                    .padding(top = Spacing.sm)
-                    .semantics(mergeDescendants = true) {}
-                    .semantics { toggleableState = ToggleableState(state.alsoRemoveFromGroup) }
-                    .tappable(PtutRadii.r12, Role.Checkbox, onClick = { onSetAlsoRemove(!state.alsoRemoveFromGroup) }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SkyCheckbox(checked = state.alsoRemoveFromGroup, onCheckedChange = null)
-                Text(
-                    text.alsoRemoveFrom(group),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = Spacing.xs),
-                )
+                    .aspectRatio(SkySizes.deleteIllustrationRatio)
+                    .clip(PtutRadii.r22)
+                    .background(MaterialTheme.ptut.infoBg),
+            ) { SlipDropArt() }
+            Text(
+                text = if (state.isIncome) text.deleteIncome else text.deletePurchase,
+                style = MaterialTheme.ptutType.sheetTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = Spacing.md),
+            )
+            Text(
+                text = "${state.deleteMoves} ${text.undoUntilNext}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            // K16: the slip's picture is gone, and a delete never undoes the shop's sorting.
+            Text(
+                text = listOfNotNull(state.imageNote, state.ruleFooter).joinToString(" "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            // #186 (D9): ticked, the group's copy goes too; unticked, the group keeps it.
+            state.sharedGroupName?.let { group ->
+                // The whole row is the target, as in Photo folders, so the label is read once.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.sm)
+                        .semantics(mergeDescendants = true) {}
+                        .semantics { toggleableState = ToggleableState(state.alsoRemoveFromGroup) }
+                        .tappable(PtutRadii.r12, Role.Checkbox, onClick = { onSetAlsoRemove(!state.alsoRemoveFromGroup) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkyCheckbox(checked = state.alsoRemoveFromGroup, onCheckedChange = null)
+                    Text(
+                        text.alsoRemoveFrom(group),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = Spacing.xs),
+                    )
+                }
             }
         }
         Row(
@@ -339,37 +323,6 @@ private fun ShareRow(label: String, onClick: () -> Unit) {
         Icon(PtutIcon.Group.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
         Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
-    }
-}
-
-/** #186: which group the purchase goes to. Add expense then opens with it filled in and locked. */
-@Composable
-private fun ShareGroupSheet(groups: List<ShareGroupUiModel>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val text = LocalCopy.current.record
-    SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
-        Text(text.shareThisCost, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-        if (groups.isEmpty()) {
-            Text(
-                text.shareNoGroups,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.xs),
-            )
-        }
-        groups.forEach { group ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Spacing.xs)
-                    .tappable(PtutRadii.r12, Role.Button) { sheet.close { onPick(group.id) } }
-                    .semantics(mergeDescendants = true) {}
-                    .heightIn(min = SkySizes.transactionRow),
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                Text(group.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
     }
 }
 

@@ -124,7 +124,11 @@ internal class GroupDetailMapper(private val categories: List<Category>) {
     /** #63: settle with the other side of the largest debt that involves you. */
     private fun GroupDetail.settleUpRow(): SettleUpUiModel? = settleUp?.let { transfer ->
         val other = if (transfer.fromMemberId == group.meMemberId) transfer.toMemberId else transfer.fromMemberId
-        val line = AppText.copy.shared.detail.settleWith(group.displayName(other), transfer.amount.formatCompact(group.moneyFormat()))
+        val text = AppText.copy.shared.detail
+        val name = group.displayName(other)
+        // One debt is the whole balance, which already stands large above this line. The other way round it is not.
+        val paidToMe = transfer.toMemberId == group.meMemberId
+        val line = if (transfer.amount == net.magnitude() && paidToMe == (net > Satang.Zero)) text.settleWithOnly(name) else text.settleWith(name, transfer.amount.formatCompact(group.moneyFormat()))
         SettleUpUiModel(transfer.fromMemberId, transfer.toMemberId, line)
     }
 

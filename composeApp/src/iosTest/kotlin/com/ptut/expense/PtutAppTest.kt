@@ -16,11 +16,11 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasAnyDescendant
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -276,7 +276,8 @@ class PtutAppTest {
         onNodeWithText("Purchase").assertIsDisplayed()
         onNodeWithText("Big C Extra").assertIsDisplayed()
         // FR-12, the line the spec calls required. This graph binds no rules, so no shop is sorted (#117).
-        onNodeWithText("Only this one purchase is removed.").assertIsDisplayed()
+        onNodeWithContentDescription("Delete").performClick()
+        onNodeWithText("Only this one purchase is removed.", substring = true).assertIsDisplayed()
     }
 
     /**
@@ -294,7 +295,7 @@ class PtutAppTest {
         onNodeWithContentDescription("Add an expense by hand").performClick()
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performTextInput("485")
         // The chip, not Home's category tile behind the sheet, which carries the same name.
-        onNode(hasText("Food & drink") and hasClickAction()).performClick()
+        onNode(hasText("Food & drink") and isSelectable()).performClick()
         // Named with the amount once it can save, so the key says what it writes.
         onNodeWithContentDescription("Save ฿485").performClick()
 
@@ -324,7 +325,7 @@ class PtutAppTest {
 
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performTextInput("12.5")
         onNodeWithText("฿417.50 · ฿33.4 per $").assertIsDisplayed()
-        onNode(hasText("Food & drink") and hasClickAction()).performClick()
+        onNode(hasText("Food & drink") and isSelectable()).performClick()
         onNodeWithContentDescription("Save ฿417.50").performClick()
 
         onNodeWithContentDescription("Save ฿417.50").assertDoesNotExist()
@@ -338,8 +339,8 @@ class PtutAppTest {
         onNodeWithContentDescription("Add an expense by hand").performClick()
         onNode(hasSetTextAction() and hasContentDescription("Amount")).performTextInput("485")
         // The sheet opens on the most used category; two taps on a chip leave none chosen.
-        onNode(hasText("Food & drink") and hasClickAction()).performClick()
-        onNode(hasText("Food & drink") and hasClickAction()).performClick()
+        onNode(hasText("Food & drink") and isSelectable()).performClick()
+        onNode(hasText("Food & drink") and isSelectable()).performClick()
         onNodeWithText("Pick a category to save this").assertIsDisplayed()
 
         onNodeWithContentDescription("Save").performClick()

@@ -9,25 +9,22 @@ data class SlipsCopy(
     val reviewEmptyBody: String = "Every slip read so far was filed with confidence. Anything unclear will wait here instead of being guessed.",
     val reviewEmptyStatus: (Int) -> String = { filed -> "Last $filed slips filed automatically" },
     val reviewHeadline: (Int) -> String = { count -> "$count ${if (count == 1) "slip" else "slips"} to check" },
-    val reviewNotCounted: String = "Not counted in any total until you confirm them.",
-    val retentionNote: (Long, Int?) -> String = { keptDays, oldestDaysLeft ->
+    val reviewNotCounted: String = "Not counted until you confirm them.",
+    /** #219: only PaiSeN's own copy goes. Neither platform lets the app remove a gallery photo. */
+    val retentionNote: (Int?) -> String = { oldestDaysLeft ->
         val deadline = when (oldestDaysLeft) {
             null -> ""
-            0 -> " The oldest here loses its image today."
-            1 -> " The oldest here has 1 day left."
-            else -> " The oldest here has $oldestDaysLeft days left."
+            0 -> "The oldest is removed today. "
+            1 -> "The oldest is removed in 1 day. "
+            else -> "The oldest is removed in $oldestDaysLeft days. "
         }
-        // #219: only PaiSeN's own copy goes. Neither platform lets the app remove a gallery photo.
-        "Slips we could not read are kept $keptDays ${if (keptDays == 1L) "day" else "days"}, then removed from PaiSeN. " +
-            "Slips that filed cleanly are removed straight away.$deadline Your gallery photo stays."
+        "${deadline}Your gallery photo stays."
     },
-    val notCountedPill: String = "Not counted",
     val amountUnclearPill: String = "Amount unclear",
     val notCounted: String = "not counted",
     val checkSlip: String = "Check slip",
     val discardSlip: String = "Discard this slip",
     val reasonNewShop: String = "New shop",
-    val reasonAmountHard: String = "Amount hard to read",
     val reasonUnreadable: String = "Could not read this slip",
     val unknownShop: String = "Unknown shop",
     val closeWithoutSaving: String = "Close without saving",
@@ -52,6 +49,7 @@ data class SlipsCopy(
     },
     val debtKeepNote: (name: String) -> String = { name -> "Recorded as paid to $name. File it below to keep it in your spending." },
     val confirm: String = "Confirm",
+    val splitHint: String = "Saves the slip, then asks who with",
     val pickCategory: String = "Pick a category to save this slip",
     val slipRemoved: String = "Removed from PaiSeN. Your gallery photo stays.",
     val slipGoneHeadline: String = "This slip is no longer here",
@@ -164,23 +162,20 @@ val BurmeseSlips = SlipsCopy(
     reviewEmptyBody = "အခုထိ ဖတ်ထားတဲ့ စလစ်တွေ အကုန် သေချာ ခွဲပြီးပြီ။ မရှင်းတာ ရှိရင် ခန့်မှန်းမထည့်ဘဲ ဒီမှာ စောင့်ထားမယ်။",
     reviewEmptyStatus = { filed -> "နောက်ဆုံး စလစ် ${filed.inMyanmarDigits()} ခု အလိုလို ခွဲပြီး" },
     reviewHeadline = { count -> "စစ်ဖို့ စလစ် ${count.inMyanmarDigits()} ခု" },
-    reviewNotCounted = "အတည်မပြုမချင်း ဘယ်စုစုပေါင်းထဲမှ မထည့်သေးဘူး။",
-    retentionNote = { keptDays, oldestDaysLeft ->
+    reviewNotCounted = "အတည်မပြုမချင်း စုစုပေါင်းထဲ မထည့်သေးဘူး။",
+    retentionNote = { oldestDaysLeft ->
         val deadline = when (oldestDaysLeft) {
             null -> ""
-            0 -> " အဟောင်းဆုံး စလစ်ရဲ့ ပုံကို ဒီနေ့ ဖယ်မယ်။"
-            else -> " အဟောင်းဆုံး စလစ်မှာ ${oldestDaysLeft.inMyanmarDigits()} ရက် ကျန်တယ်။"
+            0 -> "အဟောင်းဆုံး စလစ်ကို ဒီနေ့ ဖယ်မယ်။ "
+            else -> "အဟောင်းဆုံး စလစ်ကို နောက် ${oldestDaysLeft.inMyanmarDigits()} ရက်မှာ ဖယ်မယ်။ "
         }
-        "ဖတ်လို့မရတဲ့ စလစ်တွေကို ${keptDays.inMyanmarDigits()} ရက် သိမ်းထားပြီးမှ PaiSeN ထဲက ဖယ်မယ်။ " +
-            "ရှင်းရှင်း ခွဲပြီးသား စလစ်တွေကို ချက်ချင်း ဖယ်တယ်။$deadline ဂယ်လာရီထဲက ပုံကတော့ ဒီအတိုင်း ရှိမယ်။"
+        "${deadline}ဂယ်လာရီထဲက ပုံကတော့ ဒီအတိုင်း ရှိမယ်။"
     },
-    notCountedPill = "မထည့်ရသေး",
     amountUnclearPill = "ပမာဏ မရှင်း",
     notCounted = "မထည့်ရသေး",
     checkSlip = "စလစ်စစ်မယ်",
     discardSlip = "ဒီစလစ်ကို ဖျက်မယ်",
     reasonNewShop = "လက်ခံသူအသစ်",
-    reasonAmountHard = "ပမာဏ ဖတ်ရခက်တယ်",
     reasonUnreadable = "ဒီစလစ်ကို ဖတ်လို့ မရဘူး",
     unknownShop = "မသိတဲ့ဆိုင်",
     closeWithoutSaving = "မသိမ်းဘဲ ပိတ်မယ်",
@@ -199,6 +194,7 @@ val BurmeseSlips = SlipsCopy(
     debtRecorded = { amount, name, group -> "$group ထဲက $name ကို $amount ပေးပြီးလို့ မှတ်ထားပြီ" },
     debtKeepNote = { name -> "$name ကို ပေးပြီးလို့ မှတ်ထားပြီ။ ကိုယ့်အသုံးထဲ ထားဖို့ အောက်မှာ ဆက်သိမ်းပါ။" },
     confirm = "အတည်ပြုမယ်",
+    splitHint = "စလစ်ကို သိမ်းပြီး ဘယ်သူနဲ့ ခွဲမလဲ မေးမယ်",
     pickCategory = "ဒီစလစ်ကို သိမ်းဖို့ အမျိုးအစား ရွေးပါ",
     slipRemoved = "PaiSeN ထဲက ဖယ်လိုက်ပြီ။ ဂယ်လာရီထဲက ပုံကတော့ ဒီအတိုင်း ရှိမယ်။",
     slipGoneHeadline = "ဒီစလစ် မရှိတော့ဘူး",
@@ -299,23 +295,20 @@ val ThaiSlips = SlipsCopy(
     reviewEmptyBody = "สลิปทุกใบที่อ่านมาบันทึกได้อย่างมั่นใจ ถ้ามีอะไรไม่ชัด จะรอไว้ที่นี่แทนการเดา",
     reviewEmptyStatus = { filed -> "บันทึกอัตโนมัติ $filed ใบล่าสุด" },
     reviewHeadline = { count -> "สลิปที่ต้องตรวจ $count ใบ" },
-    reviewNotCounted = "ยังไม่นับรวมในยอดใดจนกว่าคุณจะยืนยัน",
-    retentionNote = { keptDays, oldestDaysLeft ->
+    reviewNotCounted = "ยังไม่นับรวมจนกว่าคุณจะยืนยัน",
+    retentionNote = { oldestDaysLeft ->
         val deadline = when (oldestDaysLeft) {
             null -> ""
-            0 -> " สลิปที่เก่าที่สุดตรงนี้จะลบรูปวันนี้"
-            else -> " สลิปที่เก่าที่สุดตรงนี้เหลืออีก $oldestDaysLeft วัน"
+            0 -> "สลิปที่เก่าที่สุดจะถูกลบวันนี้ "
+            else -> "สลิปที่เก่าที่สุดจะถูกลบในอีก $oldestDaysLeft วัน "
         }
-        "สลิปที่อ่านไม่ได้จะเก็บไว้ $keptDays วัน แล้วลบออกจาก PaiSeN " +
-            "สลิปที่บันทึกเรียบร้อยแล้วจะลบออกทันที$deadline รูปในแกลเลอรีของคุณยังอยู่"
+        "${deadline}รูปในแกลเลอรีของคุณยังอยู่"
     },
-    notCountedPill = "ยังไม่นับ",
     amountUnclearPill = "ยอดเงินไม่ชัด",
     notCounted = "ยังไม่นับ",
     checkSlip = "ตรวจสลิป",
     discardSlip = "ทิ้งสลิปนี้",
     reasonNewShop = "ร้านใหม่",
-    reasonAmountHard = "อ่านยอดเงินยาก",
     reasonUnreadable = "อ่านสลิปนี้ไม่ได้",
     unknownShop = "ร้านที่ไม่รู้จัก",
     closeWithoutSaving = "ปิดโดยไม่บันทึก",
@@ -334,6 +327,7 @@ val ThaiSlips = SlipsCopy(
     debtRecorded = { amount, name, group -> "บันทึกการจ่าย $amount ให้ $name ในกลุ่ม $group แล้ว" },
     debtKeepNote = { name -> "บันทึกว่าจ่ายให้ $name แล้ว เลือกหมวดหมู่ด้านล่างเพื่อนับเป็นรายจ่ายของคุณด้วย" },
     confirm = "ยืนยัน",
+    splitHint = "บันทึกสลิป แล้วถามว่าหารกับใคร",
     pickCategory = "เลือกหมวดหมู่เพื่อบันทึกสลิปนี้",
     slipRemoved = "ลบออกจาก PaiSeN แล้ว รูปในแกลเลอรีของคุณยังอยู่",
     slipGoneHeadline = "สลิปนี้ไม่อยู่แล้ว",

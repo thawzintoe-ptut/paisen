@@ -44,11 +44,11 @@ internal fun style(
     fontFeatureSettings = TABULAR_FIGURES,
 )
 
-/** Material's slots, whose titles wear Fraunces in English only; [skyTypography] says what it keeps from the table below. */
+/** Material's slots; [skyTypography] says what it keeps from the table below. */
 @Composable
 fun ptutTypography(): Typography {
-    val geist = geistFamily()
-    return if (drawnInPhoneFont()) skyTypography(geist).inPhoneFont() else skyTypography(geist, frauncesFamily(WORD_WEIGHT))
+    val sky = skyTypography(geistFamily())
+    return if (drawnInPhoneFont()) sky.inPhoneFont() else sky
 }
 
 /** Read once per composition: `App` rebuilds everything below it when the language changes. */
@@ -82,21 +82,17 @@ private fun Typography.inPhoneFont() = copy(
     labelSmall = labelSmall.inPhoneFont(),
 )
 
-/**
- * The word roles only; amounts, names and the receipt keep theirs. The titles go back to [plain], so a
- * digit in one never sits in Fraunces beside the phone's letters.
- */
-private fun PtutType.inPhoneFont(plain: FontFamily) = copy(
-    // Smaller than the serif: at 52 the tall marks of one line ran into the line above.
-    display = display.copy(fontFamily = plain, fontSize = 40.sp, fontWeight = FontWeight.Light).inPhoneFont(),
-    screenTitle = screenTitle.copy(fontFamily = plain, fontWeight = FontWeight.Medium).inPhoneFont(),
-    // The size the bars' titles had: the step to 17 is Fraunces' own.
-    sectionTitle = sectionTitle.copy(fontFamily = plain, fontSize = 16.sp, fontWeight = FontWeight.Medium).inPhoneFont(),
+/** The word roles only; amounts, names and the receipt keep theirs. */
+private fun PtutType.inPhoneFont() = copy(
+    // Smaller than in English: at 52 the tall marks of one line ran into the line above.
+    display = display.copy(fontSize = 40.sp, fontWeight = FontWeight.Light).inPhoneFont(),
+    screenTitle = screenTitle.inPhoneFont(),
+    sectionTitle = sectionTitle.copy(fontSize = 16.sp).inPhoneFont(),
     listHeadline = listHeadline.inPhoneFont(),
     meta = meta.inPhoneFont(),
     eyebrow = eyebrow.inPhoneFont(),
-    sheetTitle = sheetTitle.copy(fontFamily = plain, fontWeight = FontWeight.Light).inPhoneFont(),
-    pageTitle = pageTitle.copy(fontFamily = plain, fontWeight = FontWeight.Light).inPhoneFont(),
+    sheetTitle = sheetTitle.copy(fontWeight = FontWeight.Light).inPhoneFont(),
+    pageTitle = pageTitle.copy(fontWeight = FontWeight.Light).inPhoneFont(),
 )
 
 /**
@@ -106,25 +102,25 @@ private fun PtutType.inPhoneFont(plain: FontFamily) = copy(
  * Display sizes carry negative tracking because large text set at zero reads loose; the design
  * puts that between −0.02 and −0.04em and the larger the size, the tighter it goes.
  */
-internal fun typographyOf(display: FontFamily, reading: FontFamily, titles: FontWeight = FontWeight.SemiBold): Typography = Typography(
-    displayLarge = style(display, 40f, titles, 46.sp, (-0.03).em),
-    displayMedium = style(display, 34f, titles, 40.sp, (-0.03).em),
-    displaySmall = style(display, 28f, titles, 34.sp, (-0.02).em),
-    headlineLarge = style(display, 26f, titles, 32.sp, (-0.02).em),
-    headlineMedium = style(display, 24f, titles, 30.sp, (-0.02).em),
-    headlineSmall = style(display, 22f, titles, 28.sp, (-0.02).em),
-    titleLarge = style(display, 20f, titles, 26.sp, (-0.02).em),
-    titleMedium = style(reading, 16f, FontWeight.Medium, 22.sp),
-    titleSmall = style(reading, 14.5f, FontWeight.Medium, 20.sp),
+internal fun typographyOf(family: FontFamily): Typography = Typography(
+    displayLarge = style(family, 40f, FontWeight.SemiBold, 46.sp, (-0.03).em),
+    displayMedium = style(family, 34f, FontWeight.SemiBold, 40.sp, (-0.03).em),
+    displaySmall = style(family, 28f, FontWeight.SemiBold, 34.sp, (-0.02).em),
+    headlineLarge = style(family, 26f, FontWeight.SemiBold, 32.sp, (-0.02).em),
+    headlineMedium = style(family, 24f, FontWeight.SemiBold, 30.sp, (-0.02).em),
+    headlineSmall = style(family, 22f, FontWeight.SemiBold, 28.sp, (-0.02).em),
+    titleLarge = style(family, 20f, FontWeight.SemiBold, 26.sp, (-0.02).em),
+    titleMedium = style(family, 16f, FontWeight.Medium, 22.sp),
+    titleSmall = style(family, 14.5f, FontWeight.Medium, 20.sp),
     // Reading text a step up from the handoff (UX pass, Nov 2026): main text 16 at 1.5, the rest
     // 14 and 13, so nothing a sentence is set in falls under 13 or reads cramped on a phone.
-    bodyLarge = style(reading, 16f, FontWeight.Normal, 24.sp),
-    bodyMedium = style(reading, 14f, FontWeight.Normal, 21.sp),
-    bodySmall = style(reading, 13f, FontWeight.Normal, 19.sp),
-    labelLarge = style(reading, 14f, FontWeight.Medium, 19.sp),
-    labelMedium = style(reading, 12.5f, FontWeight.Medium, 17.sp),
+    bodyLarge = style(family, 16f, FontWeight.Normal, 24.sp),
+    bodyMedium = style(family, 14f, FontWeight.Normal, 21.sp),
+    bodySmall = style(family, 13f, FontWeight.Normal, 19.sp),
+    labelLarge = style(family, 14f, FontWeight.Medium, 19.sp),
+    labelMedium = style(family, 12.5f, FontWeight.Medium, 17.sp),
     // 12 is the floor for any label (was 11.5).
-    labelSmall = style(reading, 12f, FontWeight.Medium, 16.sp),
+    labelSmall = style(family, 12f, FontWeight.Medium, 16.sp),
 )
 
 /**
@@ -175,9 +171,8 @@ data class PtutType(
  */
 @Composable
 internal fun rememberPtutType(): PtutType {
-    val geist = geistFamily()
-    val sky = skyTypeOf(geist, geistMonoFamily(), frauncesFamily(AMOUNT_WEIGHT), frauncesFamily(WORD_WEIGHT))
-    val written = if (drawnInPhoneFont()) sky.inPhoneFont(geist) else sky
+    val sky = skyTypeOf(geistFamily(), geistMonoFamily())
+    val written = if (drawnInPhoneFont()) sky.inPhoneFont() else sky
     return written.cappedFor(LocalDensity.current)
 }
 

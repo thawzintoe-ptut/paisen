@@ -103,10 +103,7 @@ private fun ChallengeOption(option: ChallengeOptionUiModel, onPick: (String, Cha
                 .size(PlaySizes.radio)
                 .border(if (option.picked) PlaySizes.radioPicked else PlaySizes.dayRing, if (option.picked) scheme.primary else scheme.onSurfaceVariant, CircleShape),
         )
-        Column(Modifier.weight(1f)) {
-            Text(option.levelLabel, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
-            Text(option.line, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-        }
+        Text(option.levelLabel, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface, modifier = Modifier.weight(1f))
         Text(option.limit, style = MaterialTheme.typography.titleMedium, color = scheme.onSurface)
     }
 }

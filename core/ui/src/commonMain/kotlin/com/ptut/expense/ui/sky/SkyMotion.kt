@@ -128,7 +128,7 @@ fun SkyTurningIcon(icon: ImageVector, turning: Boolean, tint: Color, modifier: M
         }
         if (turning) {
             while (true) {
-                angle.animateTo(angle.value + FULL_TURN, tween(TURN_MILLIS, easing = LinearEasing))
+                angle.animateTo(angle.value + FULL_TURN, tween(motion.iconTurn.inMillis, easing = LinearEasing))
             }
         } else {
             val upright = ceil(angle.value / FULL_TURN) * FULL_TURN
@@ -140,4 +140,3 @@ fun SkyTurningIcon(icon: ImageVector, turning: Boolean, tint: Color, modifier: M
 }
 
 private const val FULL_TURN = 360f
-private const val TURN_MILLIS = 900

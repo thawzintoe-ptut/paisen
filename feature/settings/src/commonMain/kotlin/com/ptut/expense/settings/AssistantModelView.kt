@@ -34,7 +34,7 @@ fun AssistantModelView(
             SkyNoticeCard(
                 title = uiState.status,
                 text = text.assistantPrivacy,
-                icon = PtutIcon.AutoAwesome.image,
+                icon = PtutIcon.Lock.image,
                 modifier = Modifier.padding(horizontal = Spacing.sm),
             )
         }

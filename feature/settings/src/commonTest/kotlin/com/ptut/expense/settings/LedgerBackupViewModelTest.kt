@@ -182,7 +182,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
             runCurrent()
 
             val toast = awaitItem()
-            assertEquals("Nothing new — your history already held all 7", toast.text)
+            assertEquals("Nothing new. Your history already held all 7.", toast.text)
             assertEquals(ToastTone.Success, toast.tone)
         }
     }

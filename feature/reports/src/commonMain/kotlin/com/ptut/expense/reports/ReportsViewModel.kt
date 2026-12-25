@@ -28,7 +28,6 @@ import com.ptut.expense.domain.weekdayShort
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.targetCopy
 import com.ptut.expense.ui.SpendWords
-import com.ptut.expense.ui.phrase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,19 +38,15 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
 
-/** The movement against the period before. Its [badge] and [note] say the direction in a sign and a word, never by colour alone. */
+/** The movement against the period before. Its [badge] says the direction in a sign and [label] in a word, never by colour alone. */
 data class DeltaUiModel(
-    /** The whole sentence, read aloud: "20% less than last week". */
+    /** The whole sentence, read aloud: "฿210 less than last week". */
     val text: String,
     val direction: TrendDirection,
-    /** Over the figure on the tile: "vs last week". */
+    /** After the badge: "less than last week". */
     val label: String,
-    /** On the total: "▼ 20%"; null when nothing changed. */
+    /** On the pill: "▼ ฿210"; null when nothing changed, and then no pill is drawn. */
     val badge: String?,
-    /** The tile's figure: the gap in money, "฿210", or "No change". */
-    val figure: String,
-    /** Under the gap: "less" or "more"; null when flat. */
-    val note: String?,
 )
 
 /** One bar of the chart (#164): a day, a week or a month, by period. */
@@ -287,26 +282,14 @@ private fun delta(chosen: ReportPeriod, trend: Trend, gap: Satang): DeltaUiModel
         ReportPeriod.SixMonths -> text.sixMonthsBefore
         ReportPeriod.Year -> text.yearBefore
     }
-    // Shared with Activity's weekly wrap, so the two never word a change differently (#127).
-    val phrase = trend.phrase(baseline) ?: return null
-    val percent = trend.percent ?: return null
-    return DeltaUiModel(
-        text = phrase,
-        direction = trend.direction,
-        label = text.versus(baseline),
-        // Under 1% the cards below still say the difference in money.
-        badge = when {
-            percent == 0 || trend.direction == TrendDirection.Flat -> null
-            trend.direction == TrendDirection.Up -> "▲ ${percent.inCalendarDigits()}%"
-            else -> "▼ ${(-percent).inCalendarDigits()}%"
-        },
-        figure = if (trend.direction == TrendDirection.Flat) text.noChange else gap.abs().formatCompact(),
-        note = when (trend.direction) {
-            TrendDirection.Flat -> null
-            TrendDirection.Up -> text.more
-            TrendDirection.Down -> text.less
-        },
-    )
+    // Nothing spent before is no baseline, so it says nothing rather than "more than ฿0".
+    if (trend.percent == null) return null
+    val amount = gap.abs().formatCompact()
+    return when (trend.direction) {
+        TrendDirection.Flat -> AppText.copy.phrases.sameAsBaseline(baseline).let { DeltaUiModel(text = it, direction = trend.direction, label = it, badge = null) }
+        TrendDirection.Up -> text.moreThan(baseline).let { DeltaUiModel(text = "$amount $it", direction = trend.direction, label = it, badge = "▲ $amount") }
+        TrendDirection.Down -> text.lessThan(baseline).let { DeltaUiModel(text = "$amount $it", direction = trend.direction, label = it, badge = "▼ $amount") }
+    }
 }
 
 /**

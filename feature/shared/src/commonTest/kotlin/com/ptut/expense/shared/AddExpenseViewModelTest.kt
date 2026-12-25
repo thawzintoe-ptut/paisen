@@ -140,7 +140,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
         assertEquals("MMK", ready.form.currency.code)
         assertNull(ready.rateUnitLabel)
         assertNull(ready.groupMoneyLine)
-        assertEquals("K4,500 each · you are owed K4,500", ready.resultLine)
+        assertEquals("you are owed K4,500", ready.resultLine)
     }
 
     @Test
@@ -154,8 +154,8 @@ class AddExpenseViewModelTest : ViewModelTest() {
 
         val ready = viewModel.ready()
         assertEquals("K per 1 USD", ready.rateUnitLabel)
-        assertEquals("≈ K35,000 at K3500 per $, saved with the expense", ready.groupMoneyLine)
-        assertEquals("$5.00 each · you are owed K17,500", ready.resultLine)
+        assertEquals("≈ K35,000", ready.groupMoneyLine)
+        assertEquals("$5 each · you are owed K17,500", ready.resultLine)
 
         viewModel.save {}
         repository.gate.complete(Unit)
@@ -176,7 +176,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
 
         val ready = viewModel.ready()
         assertEquals("K per 1 THB", ready.rateUnitLabel)
-        assertEquals("Type the MMK you got for 1 ฿", ready.groupMoneyLine)
+        assertNull(ready.groupMoneyLine)
         assertEquals("Type the MMK rate to save", ready.hint)
     }
 
@@ -311,7 +311,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertEquals("you are owed ฿120", meaning)
-        assertEquals("Added Groceries · you are owed ฿120", toasts.messages.first().text)
+        assertEquals("Added Groceries · Flat 12 · you are owed ฿120", toasts.messages.first().text)
         assertTrue(viewModel.isSaved.value)
     }
 
@@ -488,5 +488,5 @@ private fun addExpenseViewModel(groupId: String, expenseId: String?, repository:
         removeExpense = RemoveSharedExpenseUseCase(repository),
         restoreExpense = RestoreSharedExpenseUseCase(repository),
         toasts = toasts,
-        prefillPayer = payer,
+        prefill = ExpensePrefill(payerMemberId = payer),
     )

@@ -215,8 +215,6 @@ class ReviewViewModel(
      * The soonest to expire is the one worth naming: it is the deadline the reader actually has,
      * and quoting the newest slip's would promise time the oldest does not have.
      */
-    private fun List<QueuedSlip>.retentionNote(): String {
-        val soonest = soonestExpiry(this, retention)
-        return AppText.copy.slips.retentionNote(retention.inWholeDays, soonest)
-    }
+    private fun List<QueuedSlip>.retentionNote(): String =
+        AppText.copy.slips.retentionNote(soonestExpiry(this, retention))
 }

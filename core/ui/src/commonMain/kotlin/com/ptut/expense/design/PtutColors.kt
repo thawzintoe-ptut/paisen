@@ -16,10 +16,11 @@ import androidx.compose.ui.graphics.Color
  *   is the same warning as a foreground, dark enough to be read on its own tint.
  * - [ok] is income and success.
  * - [accent] marks progress and play, always beside its number in text. It is also `primaryContainer`.
- * - [signature] is ink: Add's plus and the chosen period's line. [signatureInk] carries it as text.
+ * - [signature] is ink: the chosen period's line. [signatureInk] carries it as text.
  * - [cents] is the decimals of an amount of 24sp or more, and never anything smaller.
- * - [onWait], [onWaitQuiet] and [waitInner] are what stands on the charcoal card that waits.
- * - [raised] is white, for what sits on a card: second and round buttons, badges, Add.
+ * - [onWait], [onWaitQuiet] and [waitInner] are what stands on the navy card that waits.
+ * - [attention] is yellow: Add and the slips waiting to be checked, and nothing else.
+ * - [raised] is white, for what sits on a card: second and round buttons, badges.
  * - [controlEdge] outlines a control that is off.
  * - [infoBg] is something to know before acting, never a warning.
  * - [live] is the importer running, apart from [ok].
@@ -65,6 +66,8 @@ data class PtutColors(
     val onWait: Color,
     val onWaitQuiet: Color,
     val waitInner: Color,
+    val attention: Color,
+    val onAttention: Color,
 )
 
 fun ptutColorsOf(palette: Palette): PtutColors = PtutColors(
@@ -107,6 +110,8 @@ fun ptutColorsOf(palette: Palette): PtutColors = PtutColors(
     onWait = palette.onWait,
     onWaitQuiet = palette.onWaitQuiet,
     waitInner = palette.waitInner,
+    attention = palette.attention,
+    onAttention = palette.onAttention,
 )
 
 val LocalPtutColors = staticCompositionLocalOf { ptutColorsOf(Sky) }

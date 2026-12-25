@@ -2,7 +2,7 @@ package com.ptut.expense.locale
 
 /** Add or edit a shared expense, and its Split options. */
 data class SharedExpenseCopy(
-    val addExpense: String = "Add expense",
+    val splitBill: String = "Split a bill",
     val editExpense: String = "Edit expense",
     val goneBody: String = "There is nothing to add an expense to.",
     val goneStatus: String = "Nothing here to save",
@@ -17,15 +17,14 @@ data class SharedExpenseCopy(
     val removeBody: String = "Balances drop it and Activity keeps a line saying you removed it. Your own transaction stays in History.",
     val remove: String = "Remove",
     val split: String = "Split",
-    val splitHelp: String = "Percent checks against 100%. Shares need no total: 2 / 1 / 1 / 1 works out the amounts.",
+    val percentHelp: String = "Percent must add up to 100%.",
+    val sharesHelp: String = "Shares need no total: 2 / 1 / 1 / 1 works out the amounts.",
     val weightLabel: (String, String) -> String = { name, mode -> "$name's ${mode.lowercase()}" },
     val updated: String = "Expense updated",
     val added: (String) -> String = { what -> "Added $what" },
     val removed: (String) -> String = { what -> "Removed ${what.ifEmpty { "the expense" }}" },
     val groupLine: (String, Int) -> String = { group, n -> "$group · $n ${if (n == 1) "person" else "people"}" },
     /** #48: [code] is the group's own money, the one the rate is typed in. */
-    val typeGroupMoney: (String, String, String) -> String = { code, unit, symbol -> "Type the $code you got for $unit $symbol" },
-    val bahtAtRate: (String, String, String, String) -> String = { amount, symbol, rate, per -> "≈ $amount at $symbol$rate per $per, saved with the expense" },
     val ratePer: (String, String, String) -> String = { symbol, unit, code -> "$symbol per $unit $code" },
     val splitLabel: (String, Int) -> String = { mode, n -> "$mode · $n ${if (n == 1) "person" else "people"}" },
     val locked: String = "From your History. Change the amount or date there.",
@@ -57,10 +56,16 @@ data class SharedExpenseCopy(
     val quickOtherFull: (String) -> String = { name -> "$name is owed the full amount" },
     val quickFull: String = "Owed the full amount",
     val moreOptions: String = "More options",
+    /** The sheet for a group of three or more: who paid, and a tick for everyone in it. */
+    val whoIsIn: String = "Who paid and who's in",
+    val splitBetween: String = "Split equally between",
+    val notInThisOne: String = "Not in this one",
+    /** Said before the save, because the group shows only your part. */
+    val alsoInHistory: (String) -> String = { amount -> "The full $amount also goes in your History" },
 )
 
 val BurmeseSharedExpense = SharedExpenseCopy(
-    addExpense = "စရိတ်ထည့်မယ်",
+    splitBill = "ဘေလ်ခွဲမယ်",
     editExpense = "စရိတ် ပြင်မယ်",
     goneBody = "စရိတ် ထည့်စရာ အဖွဲ့ မရှိဘူး။",
     goneStatus = "သိမ်းစရာ ဘာမှ မရှိဘူး",
@@ -75,14 +80,13 @@ val BurmeseSharedExpense = SharedExpenseCopy(
     removeBody = "ကျန်ငွေထဲကနေ ဖယ်လိုက်ပြီး လှုပ်ရှားမှုမှာ သင် ဖယ်ခဲ့တယ်လို့ တစ်ကြောင်း မှတ်ထားမယ်။ သင့်ကိုယ်ပိုင် စာရင်းက မှတ်တမ်းထဲမှာ ကျန်မယ်။",
     remove = "ဖယ်မယ်",
     split = "ခွဲပုံ",
-    splitHelp = "ရာခိုင်နှုန်းက ၁၀၀% နဲ့ ကိုက်ရမယ်။ အချိုးနဲ့ဆို စုစုပေါင်း မလိုဘူး၊ ၂ / ၁ / ၁ / ၁ ဆိုရင် ပမာဏကို တွက်ပေးမယ်။",
+    percentHelp = "ရာခိုင်နှုန်းက ၁၀၀% နဲ့ ကိုက်ရမယ်။",
+    sharesHelp = "အချိုးနဲ့ဆို စုစုပေါင်း မလိုဘူး၊ ၂ / ၁ / ၁ / ၁ ဆိုရင် ပမာဏကို တွက်ပေးမယ်။",
     weightLabel = { name, mode -> "$name ရဲ့ $mode" },
     updated = "စရိတ် ပြင်ပြီးပြီ",
     added = { what -> "$what ထည့်ပြီးပြီ" },
     removed = { what -> "${what.ifEmpty { "စရိတ်" }} ကို ဖယ်ပြီးပြီ" },
     groupLine = { group, n -> "$group · ${n.inMyanmarDigits()} ယောက်" },
-    typeGroupMoney = { code, unit, symbol -> "$unit $symbol အတွက် ရခဲ့တဲ့ $code ကို ရိုက်ပါ" },
-    bahtAtRate = { amount, symbol, rate, per -> "≈ $amount · $per ကို $symbol$rate နှုန်း၊ စရိတ်နဲ့အတူ သိမ်းထားမယ်" },
     ratePer = { symbol, unit, code -> "$unit $code ကို $symbol" },
     splitLabel = { mode, n -> "$mode · ${n.inMyanmarDigits()} ယောက်" },
     locked = "မှတ်တမ်းကနေ လာတာ။ ပမာဏ ဒါမှမဟုတ် ရက်စွဲကို အဲဒီမှာ ပြင်ပါ။",
@@ -114,6 +118,10 @@ val BurmeseSharedExpense = SharedExpenseCopy(
     quickOtherFull = { name -> "$name ပေးခဲ့၊ အကုန် ပြန်ရမယ်" },
     quickFull = "အကုန် ပြန်ရမယ်",
     moreOptions = "တခြား ခွဲပုံများ",
+    whoIsIn = "ဘယ်သူပေးပြီး ဘယ်သူတွေ ပါလဲ",
+    splitBetween = "တူတူခွဲမယ့်သူတွေ",
+    notInThisOne = "ဒါမှာ မပါဘူး",
+    alsoInHistory = { amount -> "$amount အပြည့်ကို သင့်မှတ်တမ်းမှာလည်း ထည့်မယ်" },
 )
 
 /** Repeat an expense: rent, a bill or a subscription that adds itself. */
@@ -134,11 +142,6 @@ data class SharedRepeatCopy(
     val paid: (String) -> String = { name -> "$name paid" },
     val splitHalf: (String) -> String = { name -> "split 50 / 50 with ${sharedEnYou(name)}" },
     val splitEqually: (Int) -> String = { n -> "split equally, $n ways" },
-    val save: (String) -> String = { often -> "Save · repeats $often" },
-    val weekly: String = "weekly",
-    val everyTwoWeeks: String = "every 2 weeks",
-    val monthly: String = "monthly",
-    val yearly: String = "yearly",
     val freqWeekly: String = "Weekly",
     val freqTwoWeeks: String = "2 weeks",
     val freqMonthly: String = "Monthly",
@@ -172,11 +175,6 @@ val BurmeseSharedRepeat = SharedRepeatCopy(
     paid = { name -> "$name ပေးခဲ့" },
     splitHalf = { name -> "${sharedMyWith(name)} ၅၀ / ၅၀ ခွဲ" },
     splitEqually = { n -> "${n.inMyanmarDigits()} ယောက် တူတူခွဲ" },
-    save = { often -> "သိမ်းမယ် · $often ထပ်မယ်" },
-    weekly = "အပတ်တိုင်း",
-    everyTwoWeeks = "၂ ပတ်တစ်ခါ",
-    monthly = "လတိုင်း",
-    yearly = "နှစ်တိုင်း",
     freqWeekly = "အပတ်စဉ်",
     freqTwoWeeks = "၂ ပတ်",
     freqMonthly = "လစဉ်",
@@ -194,7 +192,7 @@ val BurmeseSharedRepeat = SharedRepeatCopy(
 )
 
 val ThaiSharedExpense = SharedExpenseCopy(
-    addExpense = "เพิ่มค่าใช้จ่าย",
+    splitBill = "หารบิล",
     editExpense = "แก้ไขค่าใช้จ่าย",
     goneBody = "ไม่มีกลุ่มให้เพิ่มค่าใช้จ่าย",
     goneStatus = "ไม่มีอะไรให้บันทึก",
@@ -209,14 +207,13 @@ val ThaiSharedExpense = SharedExpenseCopy(
     removeBody = "ยอดคงค้างจะไม่นับรายการนี้ และกิจกรรมจะมีบรรทัดบอกว่าคุณนำออก รายการของคุณเองยังอยู่ในประวัติ",
     remove = "นำออก",
     split = "การหาร",
-    splitHelp = "เปอร์เซ็นต์ต้องรวมได้ 100% ตามสัดส่วนไม่ต้องมียอดรวม: 2 / 1 / 1 / 1 จะคำนวณจำนวนเงินให้",
+    percentHelp = "เปอร์เซ็นต์ต้องรวมได้ 100%",
+    sharesHelp = "ตามสัดส่วนไม่ต้องมียอดรวม: 2 / 1 / 1 / 1 จะคำนวณจำนวนเงินให้",
     weightLabel = { name, mode -> "$mode ของ $name" },
     updated = "อัปเดตค่าใช้จ่ายแล้ว",
     added = { what -> "เพิ่ม $what แล้ว" },
     removed = { what -> "นำ ${what.ifEmpty { "ค่าใช้จ่าย" }} ออกแล้ว" },
     groupLine = { group, n -> "$group · $n คน" },
-    typeGroupMoney = { code, unit, symbol -> "ใส่จำนวน $code ที่ได้สำหรับ $unit $symbol" },
-    bahtAtRate = { amount, symbol, rate, per -> "≈ $amount ที่อัตรา $symbol$rate ต่อ $per บันทึกพร้อมค่าใช้จ่าย" },
     ratePer = { symbol, unit, code -> "$symbol ต่อ $unit $code" },
     splitLabel = { mode, n -> "$mode · $n คน" },
     locked = "มาจากประวัติของคุณ แก้จำนวนเงินหรือวันที่ได้ที่นั่น",
@@ -248,6 +245,10 @@ val ThaiSharedExpense = SharedExpenseCopy(
     quickOtherFull = { name -> "$name จะได้รับเต็มจำนวน" },
     quickFull = "ได้รับเต็มจำนวน",
     moreOptions = "ตัวเลือกเพิ่มเติม",
+    whoIsIn = "ใครจ่ายและใครร่วมหาร",
+    splitBetween = "หารเท่ากันระหว่าง",
+    notInThisOne = "ไม่ร่วมรายการนี้",
+    alsoInHistory = { amount -> "ยอดเต็ม $amount จะอยู่ในประวัติของคุณด้วย" },
 )
 
 val ThaiSharedRepeat = SharedRepeatCopy(
@@ -267,11 +268,6 @@ val ThaiSharedRepeat = SharedRepeatCopy(
     paid = { name -> "$name จ่าย" },
     splitHalf = { name -> "หาร 50 / 50 กับ $name" },
     splitEqually = { n -> "หารเท่ากัน $n คน" },
-    save = { often -> "บันทึก · $often" },
-    weekly = "ทุกสัปดาห์",
-    everyTwoWeeks = "ทุก 2 สัปดาห์",
-    monthly = "ทุกเดือน",
-    yearly = "ทุกปี",
     freqWeekly = "รายสัปดาห์",
     freqTwoWeeks = "2 สัปดาห์",
     freqMonthly = "รายเดือน",

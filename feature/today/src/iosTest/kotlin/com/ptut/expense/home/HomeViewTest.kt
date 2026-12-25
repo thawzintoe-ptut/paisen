@@ -135,7 +135,7 @@ class HomeViewTest {
     }
 
     @Test
-    fun anEmptyDayStillShowsWhatWasSavedTodayAboveTheReviewCard() = runComposeUiTest {
+    fun anEmptyDayStillShowsTheReviewCardAndWhatWasSavedToday() = runComposeUiTest {
         setContent {
             Home(
                 success(
@@ -184,6 +184,7 @@ class HomeViewTest {
     fun aSingleLastCardFillsTheRow() = runComposeUiTest {
         setContent { Home(full().copy(review = null)) }
 
+        onNode(hasScrollToNodeAction()).performScrollToNode(hasContentDescription("A trip, 64% full"))
         val week = onNodeWithContentDescription("This week ฿1,690").getUnclippedBoundsInRoot()
         val goal = onNodeWithContentDescription("A trip, 64% full").getUnclippedBoundsInRoot()
         assertTrue(goal.right - goal.left > (week.right - week.left) * 1.9f)
@@ -266,7 +267,7 @@ class HomeViewTest {
 
     private fun full() = success(
         spent = Satang(65_500),
-        review = ReviewCardUiModel(title = "1 slip to check", detail = "One new shop", slipId = "q1", count = "1"),
+        review = ReviewCardUiModel(title = "1 slip to check", detail = "One new shop", slipId = "q1"),
     ).copy(
         week = MoneyTileUiModel("฿1,690", "฿210 less", "This week ฿1,690"),
         month = MoneyTileUiModel("฿1,230", null, "This month ฿1,230"),

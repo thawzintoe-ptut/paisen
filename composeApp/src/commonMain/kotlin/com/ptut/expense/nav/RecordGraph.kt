@@ -10,8 +10,10 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.ptut.expense.SplitDraft
 import com.ptut.expense.confirm.ConfirmSlipView
 import com.ptut.expense.confirm.ConfirmSlipViewModel
+import com.ptut.expense.detail.TransactionDetailUiState
 import com.ptut.expense.detail.TransactionDetailView
 import com.ptut.expense.detail.TransactionDetailViewModel
 import com.ptut.expense.di.ReleaseSwitches
@@ -26,7 +28,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /** The slip queue, one slip, one record, its shop rule and its edit. */
-internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
+internal fun NavGraphBuilder.recordRoutes(nav: NavHostController, onSplit: (SplitDraft) -> Unit) {
     composable<PtutRoute.Review> { entry ->
         val review = koinViewModel<ReviewViewModel>()
         val state by review.uiState.collectAsStateWithLifecycle()
@@ -62,6 +64,8 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
 
                 state.dismissed -> nav.popBackStack()
             }
+            // After the move, so the bill opens over the next slip or Today and closes back to it.
+            state.toSplit?.let { onSplit(SplitDraft(PtutRoute.AddSharedExpense(groupId = "", transactionId = it.transactionId), amount = it.amount)) }
         }
 
         ConfirmSlipView(
@@ -79,6 +83,7 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
             onNotThisDebt = confirm::notThisDebt,
             onPlanned = confirm::markPlanned,
             onRate = confirm::typeRate,
+            onSplit = dropUnlessResumed { confirm.save(thenSplit = true) },
         )
     }
 
@@ -112,7 +117,10 @@ internal fun NavGraphBuilder.recordRoutes(nav: NavHostController) {
             onConfirmDelete = detail::confirmDelete,
             // #116: the shop rule screen is v2, so the Why card is text alone without it.
             onOpenShopRule = { shop: String -> nav.navigate(PtutRoute.ShopRule(shop)) { launchSingleTop = true } }.takeIf { koinInject<ReleaseSwitches>().v2 },
-            onShare = { groupId -> nav.navigate(PtutRoute.AddSharedExpense(groupId, transactionId = id)) { launchSingleTop = true } },
+            onSplit = {
+                val amount = (state as? TransactionDetailUiState.Loaded)?.amount?.run { "$symbol$whole$fraction" }
+                onSplit(SplitDraft(PtutRoute.AddSharedExpense(groupId = "", transactionId = id), amount = amount))
+            },
             onOpenSharedGroup = { nav.navigate(PtutRoute.SharedGroup(it)) { launchSingleTop = true } },
             onSetAlsoRemove = detail::setAlsoRemove,
             onSetPlanned = detail::setPlanned,

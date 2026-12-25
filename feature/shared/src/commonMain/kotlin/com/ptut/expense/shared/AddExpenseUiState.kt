@@ -31,6 +31,16 @@ data class QuickRowUiModel(
     val selected: Boolean,
 )
 
+/** One person in a group of three or more: their part, or null while there is no amount or they are out of it. */
+data class QuickPersonUiModel(
+    val memberId: String,
+    val name: String,
+    val amount: String?,
+    val included: Boolean,
+    /** False for the last one in: a bill is always split with someone. */
+    val canChange: Boolean,
+)
+
 data class PayerChipUiModel(val memberId: String, val name: String, val selected: Boolean)
 
 data class QuickSplitUiModel(
@@ -42,6 +52,10 @@ data class QuickSplitUiModel(
     /** Under More options: the modes behind it, or the split set by hand. */
     val moreHint: String,
     val moreSelected: Boolean,
+    /** A tick each in a group of three or more, in place of [rows]; empty when the split was set by hand. */
+    val people: List<QuickPersonUiModel> = emptyList(),
+    /** "You, Ken, Nok": who is in it, for the card. */
+    val names: String? = null,
 )
 
 sealed interface AddExpenseUiState {
@@ -72,6 +86,8 @@ sealed interface AddExpenseUiState {
         val lockedLine: String? = null,
         /** #216: what is missing while Save is dark, or null. */
         val hint: String? = null,
+        /** "The full ฿1,180 also goes in your History", when saving writes a row there. */
+        val historyLine: String? = null,
         /** #214: something differs from how the screen opened, so leaving asks first. */
         val changed: Boolean = false,
     ) : AddExpenseUiState

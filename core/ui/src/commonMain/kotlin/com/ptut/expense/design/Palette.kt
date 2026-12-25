@@ -71,35 +71,40 @@ data class Palette(
     val onWait: Color,
     val onWaitQuiet: Color,
     val waitInner: Color,
+    /** Yellow: Add, and the icon that says slips need the reader. The ink on it. */
+    val attention: Color,
+    val onAttention: Color,
     /** The soft patches of the ground, which lie over [surface]. */
     val groundPatches: List<Color>,
 )
 
-private val Ink = Color(0xFF232322)
-private val Charcoal = Color(0xFF414140)
+private val Ink = Color(0xFF17171B)
+private val Navy = Color(0xFF1E1E5D)
 private val White = Color(0xFFFFFFFF)
-private val Page = Color(0xFFDFDFDC)
-private val Soft = Color(0xFFF0F0EE)
-private val Step = Color(0xFFCFCFCB)
-private val Rule = Color(0xFFC6C6C1)
-private val Mid = Color(0xFF5A5A58)
-private val Rest = Color(0xFF74746F)
-private val Money = Color(0xFF18651F)
+private val Page = Color(0xFFEEEEF2)
+private val Soft = Color(0xFFFAFAFC)
+private val Step = Color(0xFFE3E3EA)
+private val Lilac = Color(0xFFDDE1FF)
+private val Rule = Color(0xFFD5D5DC)
+private val Indigo = Color(0xFF4655E0)
+private val Bars = Color(0xFF5B6CFF)
+private val Money = Color(0xFF0A7540)
 
 /**
- * Pearl grey, frosted white and charcoal (ZIXO look, Dec 2026). Charcoal is the main button and the one card that
- * waits, green is good news and red a warning, an error or a delete. `PaletteContrastTest` wins over any value here.
+ * Ink on near-white, with navy for what is tapped (Dec 2026). Navy is the main button, a chosen chip and the one card
+ * that waits. Yellow is Add and the slips that need the reader, green is good news, and red a warning, an error or a
+ * delete. `PaletteContrastTest` wins over any value here.
  */
 val Sky = Palette(
     surface = Page,
     container = Soft,
     containerHigh = Step,
     onSurface = Ink,
-    onVar = Color(0xFF575753),
-    cents = Color(0xFF6B6B66),
-    primary = Charcoal,
+    onVar = Color(0xFF5C5C66),
+    cents = Color(0xFF6E6E78),
+    primary = Navy,
     onPrimary = White,
-    accent = Mid,
+    accent = Indigo,
     accentOn = White,
     signature = Ink,
     onSignature = White,
@@ -108,44 +113,46 @@ val Sky = Palette(
     heroOn = Ink,
     heroInner = Soft,
     navBg = Soft,
-    pillShadow = Color(0x29232322),
+    pillShadow = Color(0x2917171B),
     glassHighlight = White,
     outline = Rule,
-    barTrack = Step,
+    barTrack = Lilac,
     stripe = Rule,
     slipCap = Step,
-    chartRest = Rest,
+    chartRest = Bars,
     meterRest = Rule,
     warn = Color(0xFFB3261E),
     warnInk = Color(0xFFA8271F),
     warnOn = White,
     warnBg = Color(0xFFFBE7E5),
     ok = Money,
-    sheetBg = Color(0xFFF1F1EF),
-    toastBg = Charcoal,
+    sheetBg = Soft,
+    toastBg = Ink,
     toastOn = White,
     live = Money,
     toastCheck = White,
-    infoBg = Step,
+    infoBg = Lilac,
     infoInk = Ink,
     categoryTints = SkyCategoryTints,
     raised = White,
-    controlEdge = Rest,
+    controlEdge = Color(0xFF74747F),
     cardTop = Color(0xB3FFFFFF),
     cardBottom = Color(0x80FFFFFF),
     cardRim = Color(0xE6FFFFFF),
-    waitTop = Charcoal,
-    waitBottom = Charcoal,
+    waitTop = Navy,
+    waitBottom = Navy,
     onWait = White,
-    onWaitQuiet = Color(0xFFD8D8D4),
-    waitInner = Mid,
+    onWaitQuiet = Color(0xFFD6D7F0),
+    waitInner = Color(0xFF3C3C8C),
+    attention = Color(0xFFFFC93C),
+    onAttention = Ink,
     groundPatches = listOf(
-        Color(0xFFE8E8E6),
-        Color(0xFFD2D3D1),
-        Color(0xFFD4D3CF),
-        Color(0xFFE6E4DE),
-        Color(0xFFE8E8E6),
-        Color(0xFFD8D8D5),
+        Color(0xFFFAFAFC),
+        Color(0xFFE9E9EE),
+        Color(0xFFEAEAEF),
+        Color(0xFFF6F6F9),
+        Color(0xFFF8F8FB),
+        Color(0xFFEAEAF0),
     ),
 )
 

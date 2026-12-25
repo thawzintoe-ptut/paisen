@@ -6,7 +6,7 @@ import androidx.compose.material3.lightColorScheme
 /**
  * The Material 3 half of a [Palette].
  *
- * `primaryContainer` carries `accent`, the grey of progress: a single-use colour, pinned to a role that Material
+ * `primaryContainer` carries `accent`, the indigo of progress: a single-use colour, pinned to a role that Material
  * only uses on request so it does not spread.
  *
  * The four error roles resolve to the `warn` family, so stock Material red never reaches the

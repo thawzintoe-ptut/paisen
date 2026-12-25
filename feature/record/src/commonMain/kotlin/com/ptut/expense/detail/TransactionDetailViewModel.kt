@@ -177,7 +177,7 @@ class TransactionDetailViewModel(
             categoryIcon = iconName(categories),
             categoryColor = colorName(categories),
             rows = metaRows(),
-            consequence = consequence(),
+            imageNote = AppText.copy.record.slipImageGone.takeIf { source.isAutomatic },
             deleteMoves = moved?.let { text.comesOff(amount.format(), it) } ?: text.comesOffHistory(amount.format()),
             isIncome = direction == Direction.Income,
             isSaving = direction == Direction.Saving,
@@ -211,26 +211,6 @@ class TransactionDetailViewModel(
         }
         val since = if (filedByRule > 1) text.slipsSince(filedByRule) else text.firstSlip
         return "$picked $since"
-    }
-
-    /**
-     * NFR-4 deletes the picture once the row is durable, so nothing can be re-read and the reader
-     * has to be told before they tap. A row nobody imported never had one, and claiming it did
-     * would be a confident wrong answer about the reader's own data.
-     */
-    private fun Transaction.consequence(): String {
-        if (!source.isAutomatic) return totalsMoved()
-        return "${AppText.copy.record.slipImageGone} ${totalsMoved()}"
-    }
-
-    /**
-     * FR-21 wants the damage in baht and the totals that actually move. A row from last week
-     * moves the month and not the week, so the periods are computed rather than recited — a
-     * fixed sentence would tell the reader a total is changing when it is not.
-     */
-    private fun Transaction.totalsMoved(): String {
-        val text = AppText.copy.record
-        return totalsMovedPhrase()?.let { text.takesOff(amount.format(), it) } ?: text.takesOffHistory(amount.format())
     }
 
     /**
@@ -300,13 +280,12 @@ class TransactionDetailViewModel(
         TransactionSource.Manual -> AppText.copy.record.addedByHand
     }
 
-    /** #186: which group holds this purchase, or which groups it could go to. */
+    /** #186: which group holds this purchase, or that it can still go to one. */
     private fun TransactionDetailUiState.Loaded.withShared(options: ShareOptions?): TransactionDetailUiState.Loaded {
         if (options == null) return this
         val group = options.holding
         return copy(
             canShare = group == null && !isIncome && !isSaving,
-            shareGroups = options.groups.map { ShareGroupUiModel(it.id, it.name, AppText.copy.record.people(it.activeMembers.size)) },
             sharedGroupId = group?.id,
             sharedGroupName = group?.name,
         )

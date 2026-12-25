@@ -40,6 +40,8 @@ import com.ptut.expense.domain.record.validateTransactionDraft
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.Rate
+import com.ptut.expense.domain.shared.formatMinorCompact
+import com.ptut.expense.domain.shared.parseMinor
 import com.ptut.expense.domain.shared.rateUnitLabel
 import com.ptut.expense.domain.under
 import com.ptut.expense.domain.usage.UsageEvent
@@ -179,10 +181,8 @@ data class AddUiState(
             else -> AppText.copy.add.saveAmount(inHome.formatCompact())
         }
 
-    /** The group chip leaves for the group's form, which takes the amount and nothing else typed here. */
-    val offersGroup: Boolean
-        get() = recentGroup != null && kind == Direction.Expense && memo == null && occurredAtEpochMillis == null &&
-            (category == null || categorySuggested)
+    /** Only spending is split with someone; all of what was typed goes along. */
+    val offersSplit: Boolean get() = kind == Direction.Expense
 
     /** #214: something typed or picked that closing the sheet would lose, so closing asks first. */
     val changed: Boolean
@@ -244,6 +244,18 @@ sealed interface AddOverlay {
     data class OnlineAsk(val language: SpeechLanguage) : AddOverlay
 }
 
+/** The sheet's contents, on their way to a shared bill. [amount] is as typed ("1180.50") and [amountShown] as read ("฿1,180.50"). */
+data class TypedBill(
+    val amount: String?,
+    val amountShown: String?,
+    val currency: String,
+    val rate: String?,
+    val description: String?,
+    val occurredAtEpochMillis: Long?,
+    val categoryId: String?,
+    val subCategoryId: String?,
+)
+
 /** #216: one line under Quick add. [problem] is a sentence not read or a mic that heard nothing. */
 data class AskNote(val text: String, val problem: Boolean = false)
 
@@ -299,9 +311,19 @@ class AddViewModel(
     /** Read on each open, so a group last used over a week ago stops showing even when nothing synced since. */
     private fun freshGroup(): RecentGroup? = lastGroup?.takeIf { now() - it.addedAtEpochMillis <= RECENT_GROUP_MILLIS }
 
-    /** What the group's Add expense opens with: the typed figure, only when it is in the group's own money. */
-    fun groupAmount(): String? = state.value.let { current ->
-        current.entry.typed.takeIf { it.isNotEmpty() && current.recentGroup?.currency == current.currency.code }
+    /** What was typed, for Split a bill. The note names the row in History, so there it is what the bill was for. */
+    fun bill(): TypedBill = state.value.let { current ->
+        val minor = parseMinor(current.entry.typed, current.currency)?.takeIf { it > 0 }
+        TypedBill(
+            amount = current.entry.typed.takeIf { minor != null },
+            amountShown = minor?.let { formatMinorCompact(it, current.currency) },
+            currency = current.currency.code,
+            rate = current.rateText.takeIf { !current.currency.isHome && it.isNotEmpty() },
+            description = current.memo,
+            occurredAtEpochMillis = current.occurredAtEpochMillis,
+            categoryId = current.category?.id,
+            subCategoryId = current.subCategory?.id,
+        )
     }
 
     /** A spend whose category was since deleted is not offered: it could not be saved as it was. */

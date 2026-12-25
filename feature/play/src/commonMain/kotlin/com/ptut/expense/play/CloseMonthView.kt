@@ -68,7 +68,7 @@ fun CloseMonthView(uiState: CloseMonthUiState?, onNext: () -> Unit, onSeal: () -
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (uiState.sealed != null) {
-                    PlayStamp(face = uiState.stampFace, caption = uiState.stampCaption, tone = StampTone.Sky, contentDescription = uiState.sealed, pressed = true)
+                    PlayStamp(face = uiState.stampFace, caption = uiState.stampCaption, tone = StampTone.Sky, contentDescription = uiState.sealed, pressed = true, felt = false)
                     Text(uiState.sealed, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
                 } else {
                     SkyButton(uiState.seal, onClick = onSeal, enabled = uiState.canSeal, modifier = Modifier.weight(1f))

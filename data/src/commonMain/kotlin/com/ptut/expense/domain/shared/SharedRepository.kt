@@ -64,6 +64,9 @@ interface SharedRepository {
     /** D8: a removal is a version of its own. Your transaction, if any, stays in History. */
     suspend fun removeExpense(expenseId: String)
 
+    /** Undo right after a new expense's save: the removal above, and the History row that save wrote goes too. */
+    suspend fun undoNewExpense(expenseId: String) = removeExpense(expenseId)
+
     suspend fun recordPayment(draft: PaymentDraft): String
 
     /** #186: what a transaction in History brings to Add expense. Null when it is gone or is income. */

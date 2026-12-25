@@ -154,6 +154,25 @@ data class PtutMotion(
     val crewSleep: Duration = 3_600.milliseconds,
     val crewWorry: Duration = 2_400.milliseconds,
 
+    // ---- small idle loops ------------------------------------------------------------------
+    /** A sync or refresh glyph's full turn. */
+    val iconTurn: Duration = 900.milliseconds,
+    /** A loading row fading down; coming back up takes as long again. */
+    val placeholderBreath: Duration = 900.milliseconds,
+    /** One round of a group icon's own small motion. */
+    val groupIcon: Duration = 2_400.milliseconds,
+
+    // ---- the other springs, named like the dialog's ----------------------------------------
+    /** A milestone's toast and its mark landing. */
+    val milestoneBounce: Float = 0.6f,
+    val milestoneStiffness: Float = 500f,
+    /** A tab's glyph settling once it is picked (08b). */
+    val tabPopBounce: Float = 0.5f,
+    val tabPopStiffness: Float = 500f,
+    /** Add's plus turning with its menu. */
+    val addTurnBounce: Float = 0.6f,
+    val addTurnStiffness: Float = 400f,
+
     // ---- #84 · play (Design V3 play.css) ----------------------------------------------------
     /** A stamp pressed onto the page, 1.35× to 1×, after the card under it has turned. */
     val stampPress: Duration = 500.milliseconds,

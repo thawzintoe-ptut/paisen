@@ -5,8 +5,8 @@ import com.ptut.expense.domain.TrendDirection
 import com.ptut.expense.locale.AppText
 
 /**
- * "12% less than last week", "4% more than last week", "the same as last week". Null with no
- * baseline. One wording for Reports and Activity's weekly wrap, so the two never disagree (#127).
+ * Activity's weekly wrap (#127): "12% less than last week", "4% more than last week", "as much as
+ * last week". Null with no baseline. Reports says the difference in money instead.
  */
 fun Trend.phrase(baseline: String): String? {
     val percent = percent ?: return null

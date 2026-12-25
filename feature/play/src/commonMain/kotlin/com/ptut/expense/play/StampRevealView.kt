@@ -69,7 +69,7 @@ fun StampRevealView(
                             turned = uiState.turned,
                             onTurn = onTurn,
                             label = uiState.cardLabel,
-                            front = { CardFront(uiState.hint) },
+                            front = { CardFront() },
                             back = { CardBack(uiState) },
                         )
                     }
@@ -89,13 +89,10 @@ fun StampRevealView(
     }
 }
 
-/** p08's face-down side: a question mark and what to do. */
+/** p08's face-down side: a question mark. The line above the card says what to do. */
 @Composable
-private fun CardFront(hint: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        Icon(PtutIcon.Help.image, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(PlaySizes.aiDisc * 2))
-        Text(hint, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimary, textAlign = TextAlign.Center)
-    }
+private fun CardFront() {
+    Icon(PtutIcon.Help.image, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(PlaySizes.aiDisc * 2))
 }
 
 @Composable

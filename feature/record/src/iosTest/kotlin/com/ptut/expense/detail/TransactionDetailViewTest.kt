@@ -29,13 +29,13 @@ class TransactionDetailViewTest {
 
     /**
      * FR-12's promise, and the one line the spec calls required: without it people assume delete
-     * undoes the learning too. It has to be on screen before the button, not after the tap.
+     * undoes the learning too. The sheet says it before the button that deletes.
      */
     @Test
-    fun theFooterPromisesTheMerchantRuleBeforeTheDeleteButtonIsReachable() = runComposeUiTest {
+    fun theDeleteSheetPromisesTheMerchantRule() = runComposeUiTest {
         setContent {
             TransactionDetailView(
-                uiState = loaded,
+                uiState = loaded.copy(confirmingDelete = true),
                 onBack = {},
                 onEdit = {},
                 onAskToDelete = {},
@@ -45,7 +45,7 @@ class TransactionDetailViewTest {
             )
         }
 
-        onNodeWithText(loaded.ruleFooter).assertIsDisplayed()
+        onNodeWithText("${loaded.imageNote} ${loaded.ruleFooter}").assertIsDisplayed()
     }
 
     /**
@@ -73,7 +73,6 @@ class TransactionDetailViewTest {
         onNodeWithContentDescription(loaded.spoken).assertIsDisplayed()
         onNodeWithText("Category").assertIsDisplayed()
         onNodeWithText("Groceries").assertIsDisplayed()
-        onNodeWithText(loaded.consequence).assertIsDisplayed()
 
         onNodeWithContentDescription("Delete").performClick()
 
@@ -110,7 +109,7 @@ class TransactionDetailViewTest {
         categoryIcon = "local_grocery_store",
         categoryColor = DEFAULT_COLOR,
         rows = listOf(TransactionMetaRow(MetaField.Category, "Groceries", icon = "sell")),
-        consequence = "The slip image for this transaction was already deleted.",
+        imageNote = "The slip image for this transaction was already deleted.",
         deleteMoves = "฿642.50 comes off today, this week and this month.",
         ruleFooter = "The shop rule is kept. " +
             "Later slips from Foodland Rama IV will still file themselves.",

@@ -123,9 +123,14 @@ abstract class VerifySourceRules : DefaultTask() {
             // Motion vocabulary only. A Flow subscription timeout and a day in milliseconds are
             // also durations, and neither belongs in a design token.
             pattern = Regex(
-                """const val \w*(ENTER|EXIT|POP|RISE|FADE|HOLD|DWELL|UNDO|ANIM)\w*_?(MILLIS|MS)\b""",
+                """const val \w*(ENTER|EXIT|POP|RISE|FADE|HOLD|DWELL|UNDO|ANIM|TURN|BREATH|MOTION|LOOP|SPIN)\w*_?(MILLIS|MS)\b""",
             ),
             why = "motion duration given a private home — NFR-8: it belongs in PtutMotion",
+            allowedIn = listOf("/design/"),
+        ),
+        Rule(
+            pattern = Regex("""const val \w*(DAMPING|STIFFNESS|BOUNCE)\b|\b(dampingRatio|stiffness)\s*=\s*\d"""),
+            why = "hand-tuned spring — NFR-8: its bounce and stiffness belong in PtutMotion",
             allowedIn = listOf("/design/"),
         ),
     )

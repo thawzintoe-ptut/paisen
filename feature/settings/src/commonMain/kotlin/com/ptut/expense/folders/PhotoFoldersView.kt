@@ -94,7 +94,8 @@ fun PhotoFoldersView(
             if (!uiState.accessGranted) {
                 item {
                     SkyNoticeCard(
-                        text = text.accessOff,
+                        // The phone's own reason: with only some photos shared, access is not off.
+                        text = uiState.chooseMoreExplanation.takeIf { uiState.chooseMore != null } ?: text.accessOff,
                         icon = PtutIcon.Lock.image,
                         modifier = Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.sm),
                     )
@@ -110,12 +111,15 @@ fun PhotoFoldersView(
                     Column(modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md)) {
                         // iOS only: Android lists every folder already, so it has nothing to add (#125).
                         SkyDashedAddRow(label = label, onClick = onChooseAnother, modifier = Modifier.fillMaxWidth())
-                        Text(
-                            text = uiState.chooseMoreExplanation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = Spacing.xs),
-                        )
+                        // The card for missing photo access says the same line.
+                        if (uiState.accessGranted) {
+                            Text(
+                                text = uiState.chooseMoreExplanation,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = Spacing.xs),
+                            )
+                        }
                     }
                 }
             }

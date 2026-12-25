@@ -35,7 +35,6 @@ import androidx.compose.ui.util.lerp
 import com.ptut.expense.design.PtutMotion
 import com.ptut.expense.design.PtutType
 import com.ptut.expense.design.Spacing
-import com.ptut.expense.design.amountText
 import com.ptut.expense.design.fitScale
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.ptut
@@ -118,8 +117,8 @@ internal fun AmountSize.styles(type: PtutType) = when (this) {
 /**
  * [text] drawn one character per slot. A digit is a reel 0–9 that turns to its new place: up when
  * the value grows, down when it falls, and the lower places turn more, which reads as a counter.
- * A digit or comma that appears rolls in while its width opens; one that goes rolls out. Digits differ
- * in width, so a slot goes straight from the old one's to the new one's and the figure never shakes.
+ * A digit or comma that appears rolls in while its width opens; one that goes rolls out. Burmese
+ * digits differ in width, so a slot goes straight from the old one's to the new one's and the figure never shakes.
  *
  * [startFrom] rolls the first showing from another figure than 0, at the first showing's length, as
  * the guess reveal needs (#86). A figure already shown before leaving the screen ignores it.
@@ -127,15 +126,14 @@ internal fun AmountSize.styles(type: PtutType) = when (this) {
 @Composable
 fun SkyRollingNumber(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, startFrom: String? = null) {
     val measurer = rememberTextMeasurer()
-    val sign = plainFont
-    // The reels count in 0–9 and are only drawn in Burmese digits, which come from the plain font.
+    // The reels count in 0–9 and are only drawn in Burmese digits.
     val burmese = text.hasMyanmarDigits()
     val figure = text.inWesternDigits()
-    val drawn = remember(style, color, sign, burmese) { style.copy(color = color, fontFamily = if (burmese) sign else style.fontFamily) }
-    val glyphs = remember(drawn, sign, measurer, burmese) {
+    val drawn = remember(style, color) { style.copy(color = color) }
+    val glyphs = remember(drawn, measurer, burmese) {
         Glyphs { char ->
             val digit = char.toString()
-            measurer.measure(amountText(if (burmese) digit.inMyanmarDigits() else digit, sign, color), drawn)
+            measurer.measure(if (burmese) digit.inMyanmarDigits() else digit, drawn)
         }
     }
     val motion = MaterialTheme.ptutMotion

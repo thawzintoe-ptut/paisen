@@ -14,11 +14,13 @@ import androidx.compose.ui.platform.LocalContext
  * honour, and a reader who turned that off asked for exactly what page 02 draws to stop.
  */
 @Composable
-actual fun systemReduceMotion(): Boolean {
+internal actual fun reduceMotionReader(): () -> Boolean {
     val resolver = LocalContext.current.contentResolver
     return remember(resolver) {
-        val animator = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
-        val transition = Settings.Global.getFloat(resolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
-        animator == 0f || transition == 0f
+        {
+            val animator = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+            val transition = Settings.Global.getFloat(resolver, Settings.Global.TRANSITION_ANIMATION_SCALE, 1f)
+            animator == 0f || transition == 0f
+        }
     }
 }

@@ -33,7 +33,7 @@ import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 
 /**
- * Sky's switch (p21): an ink track with a light knob when on, painted 44 by 26 in a 48 square target.
+ * Sky's switch (p21): a navy track with a light knob when on, painted 44 by 26 in a 48 square target.
  * Off, its track is close to the card under it, so an edge draws the control.
  * A null [onCheckedChange] draws the state only, for a row that toggles as a whole.
  */
@@ -53,7 +53,7 @@ fun SkySwitch(
         label = "sky switch knob",
     )
     val track by animateColorAsState(
-        targetValue = if (checked) scheme.primary else scheme.surfaceContainerHigh,
+        targetValue = if (checked) scheme.primary else scheme.outlineVariant,
         animationSpec = tween(motion.chip.orStill(), easing = motion.standard),
         label = "sky switch track",
     )

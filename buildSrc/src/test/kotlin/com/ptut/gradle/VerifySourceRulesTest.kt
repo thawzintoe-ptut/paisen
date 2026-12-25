@@ -144,6 +144,28 @@ class VerifySourceRulesTest {
         ).verify()
     }
 
+    @Test
+    fun `a loop's length or a spring hidden in a private constant is refused`() {
+        listOf(
+            "private const val TURN_MILLIS = 900",
+            "private const val BREATH_MILLIS = 900",
+            "private const val GROUP_MOTION_MS = 2_400",
+            "private const val POP_DAMPING = 0.5f",
+            "private const val POP_STIFFNESS = 500f",
+            "private const val MILESTONE_BOUNCE = 0.6f",
+        ).forEach { line ->
+            val failure = assertFailsWith<GradleException>(line) { scan("ui/ToastHost.kt" to line).verify() }
+            assertContains(failure.message.orEmpty(), "PtutMotion")
+        }
+    }
+
+    @Test
+    fun `a spring with typed numbers is refused`() {
+        assertFailsWith<GradleException> { scan("ui/ToastHost.kt" to "spring(dampingRatio = 0.6f)").verify() }
+        assertFailsWith<GradleException> { scan("ui/ToastHost.kt" to "spring(stiffness = 500f)").verify() }
+        scan("ui/ToastHost.kt" to "spring(stiffness = Spring.StiffnessMedium)").verify()
+    }
+
     /** A named token read at the call site is the whole point, so it must not trip the scan. */
     @Test
     fun `an animation reading a token is left alone`() {

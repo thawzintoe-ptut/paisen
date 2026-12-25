@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -33,7 +34,7 @@ import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.tappable
 import com.ptut.expense.ui.play.PlayMeter
 
-/** #87: the whole card opens today's question. Frosted, so the one charcoal card stays the next step. */
+/** #87: the whole card opens today's question. Frosted, so the one navy card stays the next step. */
 @Composable
 internal fun PlayQuestionCard(card: PlayQuestionCardUiModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
@@ -59,20 +60,19 @@ internal fun PlayQuestionCard(card: PlayQuestionCardUiModel, onOpen: () -> Unit,
 /** #89: PaiSeN's one line, its disc and its number; the tap opens the rows behind it (FR-89.2). */
 @Composable
 internal fun CoachRow(coach: CoachLineUiModel, onOpen: () -> Unit, modifier: Modifier = Modifier) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Row(
+    Text(
+        text = coach.text,
+        style = MaterialTheme.ptutType.meta,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = modifier
             .fillMaxWidth()
             .glassCard()
             .tappable(PtutRadii.card, Role.Button, onClick = onOpen)
             .clearAndSetSemantics { contentDescription = coach.label }
-            .padding(horizontal = Spacing.sm, vertical = Spacing.s14),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-    ) {
-        Icon(PtutIcon.AutoAwesome.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
-        Text(coach.text, style = MaterialTheme.ptutType.meta, color = ink, modifier = Modifier.weight(1f))
-    }
+            .heightIn(min = Sizes.minTouchTarget)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s14)
+            .wrapContentHeight(),
+    )
 }
 
 /** #91: the week's challenge with its meter; the tap opens p05. */

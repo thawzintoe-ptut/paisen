@@ -126,6 +126,8 @@ fun SharedView(
     onPay: (groupId: String, fromMemberId: String, toMemberId: String, amount: String) -> Unit = { _, _, _, _ -> },
     /** #194: the reader has seen a change a group no longer here would not take. */
     onDismissLost: (String) -> Unit = {},
+    /** A bill whose group is picked, or made, on the way. */
+    onSplitBill: () -> Unit = {},
 ) {
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val people = when (uiState) {
@@ -146,6 +148,7 @@ fun SharedView(
 
                 is SharedUiState.Empty -> NothingShared(
                     scroll = scroll,
+                    onSplitBill = onSplitBill,
                     // One tap, one group: a trip by default, renamed later in Group settings if it is not one.
                     onStartGroup = { onCreateGroup(GroupType.Trip.label(), GroupType.Trip, GroupType.Trip.defaultIcon(), emptyList(), Home.money.code) },
                     onJoinCode = { sheet = SHEET_CODE },
@@ -179,6 +182,10 @@ fun SharedView(
 
     when (sheet) {
         SHEET_CHOICE -> AddChoiceSheet(
+            onSplitBill = {
+                sheet = null
+                onSplitBill()
+            },
             onNewGroup = { sheet = SHEET_GROUP },
             onNewPerson = { sheet = SHEET_PERSON },
             onJoinCode = { sheet = SHEET_CODE },
@@ -303,7 +310,7 @@ private fun Balances(
             }
         }
         if (onOpenPeople != null) {
-            item { PeopleCard(state.people, allNames = state.peopleLine, onClick = onOpenPeople, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
+            item { PeopleCard(state.people, others = state.otherPeople, onClick = onOpenPeople, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
         }
         item {
             Box(Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.s6)) {
@@ -356,7 +363,8 @@ private fun GroupRow(group: SharedGroupRowUiModel, onClick: () -> Unit, modifier
                 }
             },
             money = {
-                SkyAmount(group.amount, color = group.tone.ink())
+                // Settled is a word, not ฿0.00.
+                if (group.tone != BalanceTone.Settled) SkyAmount(group.amount, color = group.tone.ink())
                 Text(group.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
         )
@@ -379,7 +387,7 @@ internal fun RowScope.WordsAndMoney(words: @Composable ColumnScope.() -> Unit, m
 
 /** Who you split with and where you stand with each. The whole card opens People. */
 @Composable
-private fun PeopleCard(people: List<SharedPersonUiModel>, allNames: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PeopleCard(people: List<SharedPersonUiModel>, others: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier = modifier
@@ -395,9 +403,6 @@ private fun PeopleCard(people: List<SharedPersonUiModel>, allNames: String, onCl
             ink = scheme.onSurface,
             modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget),
         )
-        if (people.size > PEOPLE_SHOWN) {
-            Text(allNames, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
         people.take(PEOPLE_SHOWN).forEach { person ->
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.transactionRow),
@@ -410,14 +415,22 @@ private fun PeopleCard(people: List<SharedPersonUiModel>, allNames: String, onCl
                         SkyName(person.name)
                         Text(person.word, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
                     },
-                    money = { SkyAmount(person.amount, color = person.tone.ink()) },
+                    money = { if (person.tone != BalanceTone.Settled) SkyAmount(person.amount, color = person.tone.ink()) },
                 )
             }
         }
+        others?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.bodySmall,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(bottom = Spacing.xs),
+            )
+        }
     }
 }
-
-private const val PEOPLE_SHOWN = 3
 
 /** Activity's way in, drawn as a row people can see is tappable: a glyph on a circle, the name and a chevron. */
 @Composable
@@ -447,7 +460,7 @@ private fun LinkRow(icon: PtutIcon, label: String, onClick: () -> Unit) {
  * when groups started to sync (13 Oct), so the copy is #136's.
  */
 @Composable
-private fun NothingShared(scroll: ScrollState, onStartGroup: () -> Unit, onJoinCode: () -> Unit, modifier: Modifier = Modifier) {
+private fun NothingShared(scroll: ScrollState, onSplitBill: () -> Unit, onStartGroup: () -> Unit, onJoinCode: () -> Unit, modifier: Modifier = Modifier) {
     val text = LocalCopy.current.shared
     Column(
         modifier = modifier
@@ -481,7 +494,8 @@ private fun NothingShared(scroll: ScrollState, onStartGroup: () -> Unit, onJoinC
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = Spacing.xs),
         )
-        SkyButton(text.home.startGroup, onClick = onStartGroup, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.expense.splitBill, onClick = onSplitBill, modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg))
+        SkyButton(text.home.startGroup, onClick = onStartGroup, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         SkyTextAction(
             label = text.home.haveInviteCode,
             onClick = onJoinCode,
@@ -494,11 +508,12 @@ private fun NothingShared(scroll: ScrollState, onStartGroup: () -> Unit, onJoinC
 
 /** #57: the + on the Shared top bar asks which. */
 @Composable
-private fun AddChoiceSheet(onNewGroup: () -> Unit, onNewPerson: () -> Unit, onJoinCode: () -> Unit, onDismiss: () -> Unit) {
+private fun AddChoiceSheet(onSplitBill: () -> Unit, onNewGroup: () -> Unit, onNewPerson: () -> Unit, onJoinCode: () -> Unit, onDismiss: () -> Unit) {
     val text = LocalCopy.current.shared
     SkyBottomSheet(onDismissRequest = onDismiss) { sheet ->
         Text(text.home.add, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-        SkyButton(text.newGroup, onClick = { sheet.close(onNewGroup) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+        SkyButton(text.expense.splitBill, onClick = { sheet.close(onSplitBill) }, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+        SkyButton(text.newGroup, onClick = { sheet.close(onNewGroup) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         SkyButton(text.home.newPerson, onClick = { sheet.close(onNewPerson) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
         SkyButton(text.home.joinWithCode, onClick = { sheet.close(onJoinCode) }, kind = SkyButtonKind.Second, modifier = Modifier.fillMaxWidth().padding(top = Spacing.s12))
     }
@@ -506,7 +521,7 @@ private fun AddChoiceSheet(onNewGroup: () -> Unit, onNewPerson: () -> Unit, onJo
 
 /** #190: the nine characters from an invite, typed by hand. Spaces and dashes are fine. */
 @Composable
-private fun JoinCodeSheet(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun JoinCodeSheet(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
     val words = LocalCopy.current.shared.home
     var text by rememberSaveable { mutableStateOf("") }
     val code = InviteLinks.codeIn(text)
@@ -626,7 +641,7 @@ internal fun PeoplePicker(people: List<Person>, chosen: SnapshotStateList<NewMem
             )
         }
         chosen.filter { it.personId == null }.forEach { member ->
-            SkySubChip(label = member.name, selected = true, onClick = { chosen.remove(member) })
+            SkySubChip(label = member.name, selected = true, onClick = { chosen.remove(member) }, removes = true)
         }
     }
     Row(modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
@@ -645,7 +660,7 @@ internal fun PeoplePicker(people: List<Person>, chosen: SnapshotStateList<NewMem
 }
 
 /** [NewMember] as name and person id pairs, for [rememberSaveable]. */
-private val NewMembersSaver = listSaver<SnapshotStateList<NewMember>, String?>(
+internal val NewMembersSaver = listSaver<SnapshotStateList<NewMember>, String?>(
     save = { list -> list.flatMap { listOf(it.name, it.personId) } },
     restore = { saved -> saved.chunked(2).map { (name, person) -> NewMember(name.orEmpty(), person) }.toMutableStateList() },
 )
@@ -738,9 +753,9 @@ private fun SharedCrew() {
 private const val SEAT_LINE = 2
 private const val SEAT_DASH = 3f
 
-/** The one payment you owe, on the charcoal of what waits for you. The whole card opens it; the pill only says so. */
+/** The one payment you owe, on the navy of what waits for you. The whole card opens it; the pill only says so. */
 @Composable
-private fun PayNextCard(title: String, line: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PayNextCard(title: String, line: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val on = CardFill.Waiting.ink(MaterialTheme.ptut, MaterialTheme.colorScheme)
     Row(
         modifier = modifier
@@ -758,7 +773,7 @@ private fun PayNextCard(title: String, line: String, onClick: () -> Unit, modifi
             words = {
                 Column {
                     SkyName(title, color = on.ink, maxLines = Int.MAX_VALUE)
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = on.quiet)
+                    line?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = on.quiet) }
                 }
             },
             pill = {

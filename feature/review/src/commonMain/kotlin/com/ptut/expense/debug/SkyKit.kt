@@ -198,7 +198,7 @@ private fun SkyCards() {
     SkyNoticeCard(
         title = "Why Groceries?",
         text = "You picked it for Foodland on 2 Aug. 11 slips since went the same way.",
-        icon = PtutIcon.AutoAwesome.image,
+        icon = PtutIcon.Info.image,
     )
     // On the grey page, as Home draws them: white on white would hide the cards' edges.
     Column(

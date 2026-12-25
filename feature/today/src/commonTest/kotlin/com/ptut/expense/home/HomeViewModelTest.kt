@@ -1257,7 +1257,7 @@ class HomeViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun theGridShowsSlipsWeekMonthAndGoal() = runTest {
+    fun slipsAreTheNextStepAndTheGridShowsWeekMonthAndGoal() = runTest {
         val viewModel = viewModel(
             transactions = lightFriday,
             queued = listOf(slip("q1", "Cafe", ReviewReason.NewMerchant), slip("q2", "Shop", ReviewReason.NewMerchant)),
@@ -1266,8 +1266,8 @@ class HomeViewModelTest : ViewModelTest() {
 
         viewModel.uiState.test {
             val state = awaitSuccess()
-            assertEquals(listOf(HomeTile.Slips, HomeTile.Week, HomeTile.Month, HomeTile.Goal), state.tiles)
-            assertEquals("2", state.review?.count)
+            assertEquals("2 slips to check", assertIs<NextStepUiModel.Slips>(state.nextStep).review.title)
+            assertEquals(listOf(HomeTile.Week, HomeTile.Month, HomeTile.Goal), state.tiles)
         }
     }
 
@@ -1304,14 +1304,14 @@ class HomeViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun aStoppedImportShowsNoSlipsTile() = runTest {
+    fun aStoppedImportShowsNoSlipsRow() = runTest {
         val viewModel = viewModel(
             transactions = lightFriday,
             sinceLastImportMillis = 4L * 24 * 60 * 60 * 1000,
             queued = listOf(slip("q1", "Cafe", ReviewReason.NewMerchant)),
         )
 
-        viewModel.uiState.test { assertEquals(listOf(HomeTile.Week, HomeTile.Month), awaitSuccess().tiles) }
+        viewModel.uiState.test { assertNull(awaitSuccess().nextStep) }
     }
 
     /** ฿20 on this Friday, and ฿100 by last Friday. */
@@ -1658,25 +1658,25 @@ class HomeViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun aLedgerWithNoIncomeShowsNoIncomeOrNet() = runTest {
+    fun aDayWithNoIncomeShowsNoIncomeOrNet() = runTest {
         viewModel(transactions = listOf(transaction(Satang(12_875), Direction.Expense))).uiState.test {
             assertNull(awaitSuccess().incomeLine)
         }
     }
 
     @Test
-    fun incomeAnywhereInTheLedgerShowsTheNetWithItsSign() = runTest {
+    fun onlyAnIncomeTodayShowsTheNetWithItsSign() = runTest {
         viewModel(
             transactions = listOf(transaction(Satang(450_000), Direction.Income), transaction(Satang(12_875), Direction.Expense)),
         ).uiState.test {
             assertEquals(IncomeLineUiModel(income = "฿4,500.00", net = "+฿4,371.25", netBelowZero = false), awaitSuccess().incomeLine)
         }
-        // An older income still counts; today's net is then below zero, the one case drawn in ruby.
+        // An older income belongs to its own day, so today shows no "Income ฿0.00".
         viewModel(
             transactions = listOf(transaction(Satang(12_875), Direction.Expense)),
             saved = listOf(spent("salary", at(2026, 8, 1, 9, 0), Satang(900_000)).copy(direction = Direction.Income)),
         ).uiState.test {
-            assertEquals(IncomeLineUiModel(income = "฿0.00", net = "−฿128.75", netBelowZero = true), awaitSuccess().incomeLine)
+            assertNull(awaitSuccess().incomeLine)
         }
     }
 

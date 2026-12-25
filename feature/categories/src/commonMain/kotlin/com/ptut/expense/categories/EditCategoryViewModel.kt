@@ -285,6 +285,7 @@ class EditCategoryViewModel(
                     purchases = (stats.purchasesBySubCategory[it.id] ?: 0).purchases(),
                 )
             },
+            removesSubCategory = mine.any { it.id in edits.removed },
             dirty = stored == null || edited,
             edited = edited,
             deleteConsequence = consequence(counts.moved, counts.rules),

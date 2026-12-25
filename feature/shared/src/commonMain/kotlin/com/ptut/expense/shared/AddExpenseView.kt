@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -50,8 +51,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.PtutRadii
 import com.ptut.expense.design.Sizes
@@ -75,6 +79,7 @@ import com.ptut.expense.ui.sky.SkyBarIconAction
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
 import com.ptut.expense.ui.sky.SkyButtonKind
+import com.ptut.expense.ui.sky.SkyCheckbox
 import com.ptut.expense.ui.sky.SkyChip
 import com.ptut.expense.ui.sky.SkyChoiceRow
 import com.ptut.expense.ui.sky.SkyDateTimeRow
@@ -85,6 +90,7 @@ import com.ptut.expense.ui.sky.SkySegmentedToggle
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.SkyWarningBanner
 import com.ptut.expense.ui.sky.drawStripes
+import com.ptut.expense.ui.sky.largeText
 
 /** The actions Add expense and Split options send back to [AddExpenseViewModel]. */
 data class AddExpenseActions(
@@ -99,12 +105,15 @@ data class AddExpenseActions(
     val onPayer: (String) -> Unit,
     val onQuickSplit: (String, QuickSplit) -> Unit,
     val onQuickPayer: (String) -> Unit,
+    val onIncluded: (memberId: String, included: Boolean) -> Unit,
     val onOpenSplit: (Boolean) -> Unit,
     val onSplitMode: (SplitMode) -> Unit,
     val onWeight: (String, String) -> Unit,
     val onGiveLeft: () -> Unit,
     val onSave: () -> Unit,
     val onRemove: () -> Unit,
+    /** Asks who with again, keeping what was typed. Null on an edit: an expense stays in its group. */
+    val onChangeGroup: (() -> Unit)? = null,
 )
 
 /** #183 (p28), with #138's Split options (p29) over it while it is open. */
@@ -119,7 +128,7 @@ fun AddExpenseView(
     val text = LocalCopy.current
     when (uiState) {
         AddExpenseUiState.Missing -> Column(modifier.fillMaxSize().skyGround().imePadding()) {
-            SkyTopBar(title = text.shared.expense.addExpense, onBack = actions.onClose, backIcon = PtutIcon.Close, backLabel = text.common.close)
+            SkyTopBar(title = text.shared.expense.splitBill, onBack = actions.onClose, backIcon = PtutIcon.Close, backLabel = text.common.close)
             SkyEmptyState(
                 headline = text.shared.thisGroupIsGone,
                 body = text.shared.expense.goneBody,
@@ -150,7 +159,7 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(
-            title = if (state.isEdit) words.editExpense else words.addExpense,
+            title = if (state.isEdit) words.editExpense else words.splitBill,
             onBack = { if (asksFirst) sheet = SHEET_DISCARD else actions.onClose() },
             backIcon = PtutIcon.Close,
             backLabel = text.common.close,
@@ -164,7 +173,7 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Pill(text = state.groupLine, icon = PtutIcon.Work, onClick = null)
+            Pill(text = state.groupLine, icon = PtutIcon.Group, onClick = actions.onChangeGroup.takeUnless { state.isEdit })
             Pill(
                 text = "${form.currency.code} ${form.currency.symbol}",
                 icon = null,
@@ -224,6 +233,16 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             PaidAndSplit(state, onClick = { sheet = SHEET_QUICK }, modifier = Modifier.padding(top = Spacing.md))
             Spacer(Modifier.height(Spacing.lg))
         }
+        // Before the tap, so the full amount in History is no surprise next to your part here.
+        state.historyLine?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.xs),
+            )
+        }
         SkyButton(
             words.saveExpense,
             onClick = actions.onSave,
@@ -273,6 +292,8 @@ private fun Form(state: AddExpenseUiState.Ready, actions: AddExpenseActions, off
             QuickSplitSheet(
                 state = state,
                 onPayer = actions.onQuickPayer,
+                onIncluded = actions.onIncluded,
+                onDone = { skySheet.close { sheet = null } },
                 onChoice = { payerId, choice ->
                     skySheet.close {
                         sheet = null
@@ -331,43 +352,88 @@ private fun PaidAndSplit(state: AddExpenseUiState.Ready, onClick: () -> Unit, mo
             Text(state.quick.summary, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
             Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
         }
+        state.quick.names?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = Spacing.xxs))
+        }
         state.resultLine?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs))
         }
     }
 }
 
-/** The quick choices: a chip per payer in a group of three or more, the rows, then More options. */
+/** The quick choices: a chip per payer and a tick per person in a group of three or more, else the rows; then More options. */
 @Composable
-private fun QuickSplitSheet(
+private fun ColumnScope.QuickSplitSheet(
     state: AddExpenseUiState.Ready,
     onPayer: (String) -> Unit,
+    onIncluded: (String, Boolean) -> Unit,
     onChoice: (String, QuickSplit) -> Unit,
     onMore: (() -> Unit)?,
+    onDone: () -> Unit,
 ) {
     val text = LocalCopy.current.shared
     val quick = state.quick
-    Text(text.expense.paidAndSplit, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.sm))
-    state.lockedLine?.let {
-        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
-    }
-    if (quick.chips.isNotEmpty()) {
-        Text(text.paidBy, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-        ) {
-            quick.chips.forEach { chip -> SkyChip(label = chip.name, selected = chip.selected, onClick = { onPayer(chip.memberId) }) }
+    val ticks = quick.people.isNotEmpty()
+    Text(
+        if (ticks) text.expense.whoIsIn else text.expense.paidAndSplit,
+        style = MaterialTheme.typography.titleLarge,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.padding(top = Spacing.sm),
+    )
+    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+        state.lockedLine?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.xs))
+        }
+        if (quick.chips.isNotEmpty()) {
+            Text(text.paidBy, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                quick.chips.forEach { chip -> SkyChip(label = chip.name, selected = chip.selected, onClick = { onPayer(chip.memberId) }) }
+            }
+        }
+        if (ticks) {
+            Text(text.expense.splitBetween, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = Spacing.sm))
+            quick.people.forEach { person -> PersonTickRow(person, onChange = { onIncluded(person.memberId, it) }) }
+        }
+        quick.rows.forEach { row ->
+            TwoLineChoiceRow(title = row.label, detail = row.result, owe = row.owe, selected = row.selected, onClick = { onChoice(row.payerId, row.choice) })
+        }
+        if (onMore != null) {
+            SkyHairline()
+            TwoLineChoiceRow(title = text.expense.moreOptions, detail = quick.moreHint, owe = false, selected = quick.moreSelected, onClick = onMore, chevron = true)
         }
     }
-    quick.rows.forEach { row ->
-        TwoLineChoiceRow(title = row.label, detail = row.result, owe = row.owe, selected = row.selected, onClick = { onChoice(row.payerId, row.choice) })
-    }
-    if (onMore != null) {
-        SkyHairline()
-        TwoLineChoiceRow(title = text.expense.moreOptions, detail = quick.moreHint, owe = false, selected = quick.moreSelected, onClick = onMore, chevron = true)
+    // A row in a group of two closes the sheet itself; ticks can be several, so they need a way to say done.
+    if (ticks) SkyButton(LocalCopy.current.common.done, onClick = onDone, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+}
+
+/** One person and their part. The whole row is the tick. */
+@Composable
+private fun PersonTickRow(person: QuickPersonUiModel, onChange: (Boolean) -> Unit) {
+    val detail = if (person.included) person.amount else LocalCopy.current.shared.expense.notInThisOne
+    val stacked = largeText
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = SkySizes.transactionRow)
+            .semantics(mergeDescendants = true) { toggleableState = ToggleableState(person.included) }
+            .tappable(PtutRadii.r12, Role.Checkbox, enabled = person.canChange) { onChange(!person.included) },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(person.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+            if (stacked) detail?.let { PersonPart(it) }
+        }
+        if (!stacked) detail?.let { PersonPart(it) }
+        SkyCheckbox(checked = person.included, onCheckedChange = null)
     }
 }
+
+@Composable
+private fun PersonPart(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 private fun TwoLineChoiceRow(title: String, detail: String?, owe: Boolean, selected: Boolean, onClick: () -> Unit, chevron: Boolean = false) {
@@ -470,12 +536,19 @@ private fun SplitOptions(state: AddExpenseUiState.Ready, actions: AddExpenseActi
             if (split.mode == SplitMode.Exact || split.mode == SplitMode.Percent) {
                 Progress(split.progress, modifier = Modifier.padding(top = Spacing.md))
             }
-            Text(
-                text.shared.expense.splitHelp,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = Spacing.sm),
-            )
+            val help = when (split.mode) {
+                SplitMode.Percent -> text.shared.expense.percentHelp
+                SplitMode.Shares -> text.shared.expense.sharesHelp
+                else -> null
+            }
+            help?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = Spacing.sm),
+                )
+            }
         }
         SkyButton(
             text.common.done,
@@ -599,7 +672,7 @@ private fun WeightField(text: String, onText: (String) -> Unit, suffix: String, 
     }
 }
 
-/** A pill-shaped chip: the group line, the currency chip, or a value with a chevron. */
+/** A pill-shaped chip: the group line or the currency chip, with a chevron while it can change. */
 @Composable
 private fun Pill(
     text: String,
@@ -607,7 +680,6 @@ private fun Pill(
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     sky: Boolean = false,
-    chevron: Boolean = onClick != null && !sky,
 ) {
     val scheme = MaterialTheme.colorScheme
     val ink = if (sky) scheme.onPrimaryContainer else scheme.onSurface
@@ -622,9 +694,8 @@ private fun Pill(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         icon?.let { Icon(it.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph)) }
-        Text(text, style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1)
-        if (chevron) Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
-        if (sky && onClick != null) Icon(PtutIcon.ChevronDown.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
+        Text(text, style = MaterialTheme.typography.titleSmall, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        if (onClick != null) Icon(PtutIcon.ChevronDown.image, contentDescription = null, tint = ink, modifier = Modifier.size(SkySizes.cardGlyph))
     }
 }
 

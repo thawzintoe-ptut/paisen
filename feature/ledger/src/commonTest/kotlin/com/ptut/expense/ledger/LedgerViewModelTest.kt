@@ -83,7 +83,7 @@ class LedgerViewModelTest : ViewModelTest() {
             // 64,250 + 7,000 out and nothing in, so the day is negative.
             assertEquals("−฿712.50", state.days[0].total)
             // 3,200,000 in against 9,600 out leaves the day positive.
-            assertEquals("+฿31,904.00", state.days[1].total)
+            assertEquals("+฿31,904", state.days[1].total)
         }
     }
 
@@ -332,7 +332,7 @@ class LedgerViewModelTest : ViewModelTest() {
         AppText.use(Language.Burmese)
 
         loaded(threeMonths) { state ->
-            assertEquals("၈", state.months[0].label)
+            assertEquals("သြဂုတ်", state.months[0].label)
             assertEquals("၂၀၂၆", state.months[0].year)
             assertTrue(state.months[0].behind.startsWith("၃ လအတွင်း ၆ ခု · "), state.months[0].behind)
         }

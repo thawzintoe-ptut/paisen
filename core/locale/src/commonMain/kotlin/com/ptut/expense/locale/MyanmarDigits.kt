@@ -16,3 +16,6 @@ fun String.inWesternDigits(): String = map { if (it in MYANMAR_DIGITS) '0' + (it
 fun String.hasMyanmarDigits(): Boolean = any { it in MYANMAR_DIGITS }
 
 private val MYANMAR_DIGITS = '၀'..'၉'
+
+/** A count with its thousands marked, "1,182". */
+internal fun Int.grouped(): String = toString().reversed().chunked(3).joinToString(",").reversed()

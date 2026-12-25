@@ -15,14 +15,14 @@ import com.ptut.expense.domain.Transaction
 import com.ptut.expense.domain.colorName
 import com.ptut.expense.domain.dayLabel
 import com.ptut.expense.domain.formatCompact
-import com.ptut.expense.domain.formatNet
+import com.ptut.expense.domain.formatNetCompact
 import com.ptut.expense.domain.iconName
 import com.ptut.expense.domain.label
 import com.ptut.expense.domain.ledger.DeleteFromListUseCase
 import com.ptut.expense.domain.ledger.ListDelete
 import com.ptut.expense.domain.ledger.UndoDeleteTransactionUseCase
 import com.ptut.expense.domain.longName
-import com.ptut.expense.domain.monthRail
+import com.ptut.expense.domain.monthShort
 import com.ptut.expense.domain.rules.ShopNames
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.summarise
@@ -78,7 +78,7 @@ data class LedgerDayUiModel(
 )
 
 /**
- * One month on History's edge index (#70), newest first. [dayKey] is the key of the month's first
+ * One month of the row over History's list (#70), newest first. [dayKey] is the key of the month's first
  * day header, so the list jumps by key; [keys] are every day and row key in the month, so the list
  * can tell which month is under the top line, which [behind] then describes.
  */
@@ -160,7 +160,7 @@ class LedgerViewModel(
     private val work: CoroutineDispatcher = Dispatchers.Default,
     /** #98: the months closed and sealed, ISO `yyyy-MM`; none where play is off. */
     sealedMonths: Flow<Set<String>> = flowOf(emptySet()),
-    /** #116: the month index on the edge (10b) is v2; without it the list has no months to jump between. */
+    /** #116: the row of months (10b) is v2; without it the list has no months to jump between. */
     private val offersMonthIndex: Boolean = true,
     /** A swipe on a row: a row of its own goes with Undo; a shared row opens its record instead. */
     private val deleteFromList: DeleteFromListUseCase? = null,
@@ -232,7 +232,7 @@ class LedgerViewModel(
                 LedgerDayUiModel(
                     key = bucket.date.dayKey(),
                     date = if (bucket.date == today) "${AppText.copy.common.today}${Separators.DOT}${bucket.date.weekdayAndDay()}" else bucket.date.dayLabel(),
-                    total = bucket.summary.net.formatNet(),
+                    total = bucket.summary.net.formatNetCompact(),
                     rows = bucket.transactions.map { it.toRow(categories, subCategories) },
                 )
             },
@@ -266,7 +266,7 @@ private fun List<DayBucket>.monthIndex(): List<LedgerMonthUiModel> {
     return months.mapIndexed { index, days ->
         val date = days.first().date
         val month = LedgerMonthUiModel(
-            label = date.monthRail(),
+            label = date.monthShort(),
             year = date.yearLabel().takeIf { index == 0 || months[index - 1].first().date.year != date.year },
             spoken = text.goToMonth("${date.month.longName()} ${date.yearLabel()}"),
             dayKey = date.dayKey(),

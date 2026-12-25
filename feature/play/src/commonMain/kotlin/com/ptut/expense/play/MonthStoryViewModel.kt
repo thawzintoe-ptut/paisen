@@ -103,7 +103,7 @@ private fun StoryCard.asUiModel(categories: List<Category>): StoryCardUiModel {
         is StoryCard.BiggestShift -> StoryCardUiModel(
             title = text.storyShift(categories.named(categoryId).first),
             figure = difference.abs().format(),
-            line = if (difference > Satang.Zero) text.storyShiftMore(difference.format()) else text.storyShiftLess((-difference).format()),
+            line = if (difference > Satang.Zero) text.storyShiftMore else text.storyShiftLess,
         )
 
         is StoryCard.NewShop -> StoryCardUiModel(text.storyNewShop(name), amount.format(), line = null, hiddenTitle = text.storyNewShopHidden)

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -48,8 +47,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -88,9 +89,9 @@ import com.ptut.expense.domain.inCalendarDigits
 import com.ptut.expense.domain.spoken
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.ReportsCopy
-import com.ptut.expense.ui.play.PlayMeter
 import com.ptut.expense.ui.sky.AmountSize
 import com.ptut.expense.ui.sky.SkyAmount
+import com.ptut.expense.ui.sky.SkyFigures
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkyNumberHead
@@ -100,14 +101,12 @@ import com.ptut.expense.ui.sky.SkyPlaceholderBlock
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import com.ptut.expense.ui.sky.SkySectionHeader
 import com.ptut.expense.ui.sky.SkyTab
-import com.ptut.expense.ui.sky.SkyTile
-import com.ptut.expense.ui.sky.SkyTileGrid
 import com.ptut.expense.ui.sky.drawStripes
 import com.ptut.expense.ui.sky.skyArrive
 
 /**
- * Reports (ZIXO look, Dec 2026): the total on the sky, the chart under it, the period
- * picker, then the period in small cards and its categories ranked in one card.
+ * Reports (Dec 2026): the total on the sky with its change, the chart under it, the period picker,
+ * then Income and Net on one card and the categories ranked on the next.
  *
  * It keeps Income and Net, the movement against the period before, and each category's own
  * movement (#146). The empty period keeps its trigger, no rows at all (#147, R8), so an
@@ -167,7 +166,7 @@ private fun LoadedReports(
         SpendChart(state = state, onTapBar = tapBar, onScrubBar = onSelectBar, modifier = side)
         PeriodTabs(period = state.period, onChoosePeriod = onChoosePeriod, modifier = side)
         Column(verticalArrangement = Arrangement.spacedBy(SkySizes.cardGap)) {
-            PeriodTiles(state, side)
+            PeriodFigures(state, side)
             SkyPageSheet {
                 if (state.hasTransactions) {
                     TopCategories(state.categories, onOpen = { onOpenHistory(state.from, state.to, it) })
@@ -219,40 +218,19 @@ private fun PeriodTabs(
     }
 }
 
-/** The biggest category beside the change on the period before, Income beside Net, and what was put aside. */
+/** Income, Net and what was put aside, on one card. No other screen shows Income and Net (#146, K1). */
 @Composable
-private fun PeriodTiles(state: ReportsUiState.Success, modifier: Modifier = Modifier) {
+private fun PeriodFigures(state: ReportsUiState.Success, modifier: Modifier = Modifier) {
     val copy = LocalCopy.current
-    val income = state.income.formatCompact()
-    val net = state.net.formatNetCompact()
-    val aside = state.putAside.formatCompact()
-    val tiles = buildList<@Composable (Modifier) -> Unit> {
-        state.categories.firstOrNull()?.let { top -> add { TopCategoryTile(top, it) } }
-        state.delta?.let { delta ->
-            add { SkyTile(title = delta.label, figure = delta.figure, note = delta.note, spoken = delta.text, modifier = it) }
-        }
-        // Income and Net, which no other screen shows (#146, K1).
-        add { FieldTile(copy.common.income, income, it) }
-        add { FieldTile(copy.reports.net, net, it) }
-        if (state.putAside > Satang.Zero) add { FieldTile(copy.reports.putAside, aside, it) }
-    }
-    SkyTileGrid(figures = listOfNotNull(state.delta?.figure, income, net, aside), tiles = tiles, modifier = modifier)
+    SkyFigures(
+        listOfNotNull(
+            copy.common.income to state.income.formatCompact(),
+            copy.reports.net to state.net.formatNetCompact(),
+            (copy.reports.putAside to state.putAside.formatCompact()).takeIf { state.putAside > Satang.Zero },
+        ),
+        modifier,
+    )
 }
-
-@Composable
-private fun TopCategoryTile(row: CategoryRowUiModel, modifier: Modifier) = SkyTile(
-    title = row.name,
-    figure = row.share.inCalendarDigits(),
-    unit = "%",
-    note = row.amount,
-    spoken = "${row.name}, ${row.share.inCalendarDigits()}%, ${row.amount}",
-    extra = { PlayMeter(fraction = row.fraction, label = row.name, modifier = Modifier.width(SkySizes.miniMeter)) },
-    modifier = modifier,
-)
-
-@Composable
-private fun FieldTile(label: String, value: String, modifier: Modifier) =
-    SkyTile(title = label, figure = value, spoken = "$label, $value", modifier = modifier)
 
 private const val REPORT_LOADING_ROWS = 4
 
@@ -285,6 +263,7 @@ private fun SpendChart(
     // The tap gesture outlives a recomposition, and the tap now depends on which bar is selected.
     val tap by rememberUpdatedState(onTapBar)
     val scrub by rememberUpdatedState(onScrubBar)
+    val haptics = LocalHapticFeedback.current
     // Grows off the axis once per period, left to right, never on scroll (page 03).
     val grown = remember(state.period) { Animatable(0f) }
     LaunchedEffect(state.period) { grown.animateTo(1f, tween(wave, easing = LinearEasing)) }
@@ -300,7 +279,10 @@ private fun SpendChart(
                 var under = NO_BAR
                 fun select(x: Float) {
                     val bar = barAt(x, size.width, bars.size)
-                    if (bar != under) scrub(bar)
+                    if (bar != under) {
+                        if (under != NO_BAR) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                        scrub(bar)
+                    }
                     under = bar
                 }
                 detectHorizontalDragGestures(onDragStart = {
@@ -434,7 +416,7 @@ private fun TopCategories(categories: List<CategoryRowUiModel>, onOpen: (String)
 
 @Composable
 private fun CategoryRow(row: CategoryRowUiModel, onClick: () -> Unit) {
-    val tint = categoryTint(row.color)
+    val tint = categoryTint(row.color, row.icon)
     val type = MaterialTheme.ptutType
     Row(
         modifier = Modifier

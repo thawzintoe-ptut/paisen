@@ -1,29 +1,35 @@
 package com.ptut.expense.ledger
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,24 +47,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import com.ptut.expense.design.CardPart
 import com.ptut.expense.design.CrewArt
 import com.ptut.expense.design.CrewKind
 import com.ptut.expense.design.CrewMood
+import com.ptut.expense.design.LocalReduceMotion
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.Sizes
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.orStill
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
+import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.raised
 import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.skyStrip
@@ -74,6 +80,7 @@ import com.ptut.expense.ui.sky.SkyHairline
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkySearchField
 import com.ptut.expense.ui.sky.SkySwipeToDelete
+import com.ptut.expense.ui.sky.SkyTab
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyTopBar
 import com.ptut.expense.ui.sky.SkyTransactionRow
@@ -90,8 +97,8 @@ import kotlinx.coroutines.launch
  * category and filer, "Groceries · auto" (K7), the income sign and colour, the filtered empty
  * states with Clear filters (K9), and the month in older day headers.
  *
- * Past one month (#70), a month index on the right edge jumps to a month's first day, and a line
- * pinned at the top counts the rows and months above.
+ * Past one month (#70), a row of months jumps to a month's first day, over a line that counts the rows
+ * and months above. Both stay pinned while the days pass under them.
  */
 @Composable
 fun LedgerView(
@@ -140,21 +147,20 @@ private fun LoadedLedger(
     var filtering by rememberSaveable { mutableStateOf(false) }
     val text = LocalCopy.current.history
     val scroller = rememberCoroutineScope()
-    val density = LocalDensity.current
-    var railWidthPx by remember { mutableIntStateOf(0) }
-    var lineHeight by remember { mutableIntStateOf(0) }
+    var pinnedHeight by remember { mutableIntStateOf(0) }
     // Filled as the list emits its day headers, so a month jump finds its day by key.
     val dayIndex = remember { mutableMapOf<String, Int>() }
     val current by remember(state) {
         derivedStateOf {
             val under = listState.layoutInfo.visibleItemsInfo
-                .firstOrNull { it.key != BEHIND_KEY && it.offset + it.size > lineHeight }
+                .firstOrNull { it.key != BEHIND_KEY && it.offset + it.size > pinnedHeight }
             state.monthOf(under?.key)
         }
     }
-    // The rail, its end padding, and a gap so amounts and times never touch the month labels.
-    val railWidth = with(density) { railWidthPx.toDp() } + Spacing.xxs + Spacing.xs
-    val rowEnd = if (state.hasMonthIndex && railWidthPx > 0) (railWidth - Spacing.sm * 2).coerceAtLeast(Spacing.none) else Spacing.none
+    // A short last month cannot reach the top, so the month tapped stays chosen until the list is dragged.
+    var jumpedTo by remember { mutableStateOf<String?>(null) }
+    val dragged by listState.interactionSource.collectIsDraggedAsState()
+    LaunchedEffect(dragged) { if (dragged) jumpedTo = null }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
@@ -194,16 +200,28 @@ private fun LoadedLedger(
 
             if (state.hasMonthIndex) {
                 list.stickyHeader(key = BEHIND_KEY) {
-                    Text(
-                        text = current?.behind.orEmpty(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .skyStrip { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == BEHIND_KEY }?.offset ?: 0 }
-                            .padding(horizontal = Spacing.md, vertical = Spacing.xs)
-                            .onSizeChanged { lineHeight = it.height },
-                    )
+                            .onSizeChanged { pinnedHeight = it.height }
+                            .skyStrip { listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == BEHIND_KEY }?.offset ?: 0 },
+                    ) {
+                        MonthChips(
+                            months = state.months,
+                            chosen = state.months.firstOrNull { it.dayKey == jumpedTo } ?: current,
+                            onJump = { month ->
+                                jumpedTo = month.dayKey
+                                // Pulled down by the pinned strip, so the month's first day header shows below it.
+                                dayIndex[month.dayKey]?.let { index -> scroller.launch { listState.scrollToItem(index, -pinnedHeight) } }
+                            },
+                        )
+                        Text(
+                            text = current?.behind.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xxs),
+                        )
+                    }
                 }
             }
 
@@ -229,7 +247,7 @@ private fun LoadedLedger(
             dayIndex.clear()
             state.days.forEach { day ->
                 dayIndex[day.key] = list.size
-                list.item(key = day.key) { SkyCardPiece(CardPart.Top, skyItem().padding(top = Spacing.s12)) { DayHeader(day, end = rowEnd) } }
+                list.item(key = day.key) { SkyCardPiece(CardPart.Top, skyItem().padding(top = Spacing.s12)) { DayHeader(day) } }
                 list.items(day.rows, key = { it.id }) { row ->
                     SkyCardPiece(if (row == day.rows.last()) CardPart.Foot else CardPart.Middle, skyItem()) {
                         SkySwipeToDelete(
@@ -246,28 +264,12 @@ private fun LoadedLedger(
                                 categoryColor = row.color,
                                 onClick = { onOpenTransaction(row.id) },
                                 sharedId = "ledger:${row.id}",
-                                modifier = Modifier.padding(end = rowEnd),
                             )
                         }
                     }
                 }
             }
             list.item { Box(Modifier.height(SkySizes.pillClearance)) }
-        }
-
-        if (state.hasMonthIndex) {
-            MonthIndex(
-                months = state.months,
-                current = current,
-                onJump = { month ->
-                    // Pulled down by the pinned line, so the month's first day header shows below it.
-                    dayIndex[month.dayKey]?.let { index -> scroller.launch { listState.scrollToItem(index, -lineHeight) } }
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(top = SkySizes.topBar + SkySizes.search + Spacing.sm, bottom = SkySizes.pillClearance, end = Spacing.xxs)
-                    .onSizeChanged { railWidthPx = it.width },
-            )
         }
     }
 
@@ -324,10 +326,23 @@ private fun FilterSheet(chosen: LedgerFilter, onFilter: (LedgerFilter) -> Unit, 
         )
         val pick: (LedgerFilter) -> Unit = { filter -> sheet.close { onFilter(filter) } }
         FilterChips(PrimaryLedgerFilters, chosen, pick)
-        if (more) {
-            FilterChips(MoreLedgerFilters, chosen, pick, modifier = Modifier.padding(top = Spacing.xs))
-        } else {
-            SkyTextAction(label = text.moreFilters, onClick = { more = true }, enabled = true)
+        val motion = MaterialTheme.ptutMotion
+        val open = motion.arrive.orStill()
+        val leave = motion.tabOut.orStill()
+        // One slot for both, so the sheet grows straight to its new height.
+        AnimatedContent(
+            targetState = more,
+            transitionSpec = {
+                fadeIn(tween(open, easing = motion.standard)) togetherWith fadeOut(tween(leave, easing = motion.exit)) using
+                    SizeTransform { _, _ -> tween(open, easing = motion.standard) }
+            },
+            label = "more filters",
+        ) { unfolded ->
+            if (unfolded) {
+                FilterChips(MoreLedgerFilters, chosen, pick, modifier = Modifier.padding(top = Spacing.xs))
+            } else {
+                SkyTextAction(label = text.moreFilters, onClick = { more = true }, enabled = true)
+            }
         }
     }
 }
@@ -342,49 +357,37 @@ private fun FilterChips(filters: List<LedgerFilter>, chosen: LedgerFilter, onFil
     }
 }
 
-/**
- * #70: each month is its own 48dp button, so TalkBack and VoiceOver reach it by name. It scrolls
- * when more months than fit are listed.
- */
+/** #70: one chip a month, newest first. Each is its own 48dp button, so TalkBack and VoiceOver reach it by name. */
 @Composable
-private fun MonthIndex(
-    months: List<LedgerMonthUiModel>,
-    current: LedgerMonthUiModel?,
-    onJump: (LedgerMonthUiModel) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val shape = RoundedCornerShape(Sizes.minTouchTarget / 2)
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(shape)
-            .background(MaterialTheme.ptut.raised)
-            .verticalScroll(rememberScrollState()),
+private fun MonthChips(months: List<LedgerMonthUiModel>, chosen: LedgerMonthUiModel?, onJump: (LedgerMonthUiModel) -> Unit) {
+    val row = rememberLazyListState()
+    val still = LocalReduceMotion.current
+    val index = months.indexOfFirst { it.dayKey == chosen?.dayKey }
+    // Scrolling the days far back must not leave the chosen month outside the row.
+    LaunchedEffect(index) {
+        if (index >= 0) if (still) row.scrollToItem(index) else row.animateScrollToItem(index)
+    }
+    LazyRow(
+        state = row,
+        contentPadding = PaddingValues(horizontal = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
     ) {
-        months.forEach { month ->
-            val chosen = month == current
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .heightIn(min = Sizes.minTouchTarget)
-                    .widthIn(min = Sizes.minTouchTarget)
-                    .tappable(shape, Role.Button) { onJump(month) }
-                    .clearAndSetSemantics { contentDescription = month.spoken }
-                    .padding(horizontal = Spacing.xxs),
-            ) {
-                month.year?.let { year ->
-                    Text(year, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
-                }
-                Text(
-                    text = month.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+        itemsIndexed(months, key = { _, month -> month.dayKey }) { position, month ->
+            val selected = position == index
+            SkyTab(
+                label = listOfNotNull(month.label, month.year).joinToString(" "),
+                selected = selected,
+                onClick = { onJump(month) },
+                spoken = month.spoken,
                 // #98: a sealed month carries a small tick; its rows stay editable.
-                if (month.sealed) Icon(PtutIcon.Check.image, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(Sizes.statusGlyph))
-            }
+                end = {
+                    if (month.sealed) {
+                        val tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                        Icon(PtutIcon.Check.image, contentDescription = null, tint = tint, modifier = Modifier.size(Sizes.statusGlyph))
+                    }
+                },
+            )
         }
     }
 }
@@ -413,8 +416,8 @@ private class CountedItems(private val scope: LazyListScope) {
 }
 
 @Composable
-private fun DayHeader(day: LedgerDayUiModel, end: Dp) {
-    Column(modifier = Modifier.padding(end = end).padding(top = Spacing.sm)) {
+private fun DayHeader(day: LedgerDayUiModel) {
+    Column(modifier = Modifier.padding(top = Spacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),

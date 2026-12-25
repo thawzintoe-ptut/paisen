@@ -29,7 +29,7 @@ val LocalGroundOrigin = compositionLocalOf { IntOffset.Zero }
 /** The whole ground, drawn once and small by [PtutTheme]; every page scales its own part of it up. */
 internal val LocalGroundPicture = staticCompositionLocalOf<ImageBitmap?> { null }
 
-/** The page every screen stands on: soft patches of pearl grey that stay still while the page scrolls. */
+/** The page every screen stands on: soft patches of near-white that stay still while the page scrolls. */
 @Composable
 fun Modifier.skyGround(): Modifier = skyStrip { 0 }
 

@@ -35,13 +35,13 @@ class GetDeleteImpactUseCase(
         periodsMovedByDeleting(occurredAt = occurredAtEpochMillis.dateIn(zone), today = clock.now().dateIn(zone))
 }
 
-/** #186: the groups a row could be shared to, and the one that holds it now. */
-data class ShareOptions(val groups: List<SharedGroup>, val holding: SharedGroup?)
+/** #186: the group that holds a row now, or null while it can still go to one. */
+data class ShareOptions(val holding: SharedGroup?)
 
 /** [ShareOptions] for one row as the groups change. Null in a build without groups, which then draws as v1 does. */
 class ObserveShareOptionsUseCase(private val shared: SharedRepository? = null) {
     operator fun invoke(transactionId: String): Flow<ShareOptions?> =
-        shared?.snapshot?.map { ShareOptions(it.groups, it.groupHolding(transactionId)) } ?: flowOf(null)
+        shared?.snapshot?.map { ShareOptions(it.groupHolding(transactionId)) } ?: flowOf(null)
 }
 
 /** The shop rules as one record reads them. */

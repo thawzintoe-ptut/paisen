@@ -109,19 +109,22 @@ internal fun WhoPaysWhomContent(
     onSettle: (from: String, to: String) -> Unit,
     modifier: Modifier = Modifier,
     onSettleMine: (from: String, to: String, amount: String) -> Unit = { _, _, _ -> },
+    /** False on the group's own screen, whose title is the name. */
+    namesGroup: Boolean = true,
     belowCard: @Composable (PaymentCardUiModel) -> Unit = {},
 ) {
     val text = LocalCopy.current.shared
     Column(modifier) {
         Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md)) {
-            Text(text.settle.toSettle(state.groupName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            if (namesGroup) Text(text.settle.toSettle(state.groupName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 state.headline,
                 style = MaterialTheme.ptutType.pageTitle,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(top = Spacing.xs),
             )
-            if (state.simplify && state.pairwiseCount > state.simplifiedCount) {
+            // The plan's card says the same saving in a sentence.
+            if (state.plan == null && state.simplify && state.pairwiseCount > state.simplifiedCount) {
                 Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text.settle.between(state.pairwiseCount),
@@ -165,9 +168,8 @@ private fun SettlePlan(plan: SettlePlanUiModel, onSettleMine: (from: String, to:
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             PayerBadge()
-            Text(plan.headline, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+            Text(plan.savesLine, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
         }
-        Text(plan.savesLine, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val mine = plan.myPart
         val amount = plan.myAmount
         if (mine != null && amount != null) {

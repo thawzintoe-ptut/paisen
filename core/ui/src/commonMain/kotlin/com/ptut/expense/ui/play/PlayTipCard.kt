@@ -45,7 +45,7 @@ data class TipUiModel(val eyebrow: String, val title: String, val body: String, 
 enum class TipPointer { Down, Up }
 
 /**
- * A just-in-time tip (V3 section 4, `.pl-tip`): charcoal card, eyebrow, title, body, Skip all tips and
+ * A just-in-time tip (V3 section 4, `.pl-tip`): navy card, eyebrow, title, body, Skip all tips and
  * Got it. It slides up into place; nothing fades, and under reduced motion it is simply there.
  */
 @Composable

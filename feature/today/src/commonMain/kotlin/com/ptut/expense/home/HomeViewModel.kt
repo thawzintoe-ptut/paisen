@@ -109,7 +109,7 @@ sealed interface NextStepUiModel {
 }
 
 /** The small cards under the amount, in the order they are drawn. */
-enum class HomeTile { Slips, Week, Month, Goal }
+enum class HomeTile { Week, Month, Goal }
 
 /** One row of the day's list, with every string already resolved. */
 data class TransactionRowUiModel(
@@ -144,7 +144,7 @@ sealed interface HomeUiState {
         val spentLabel: String = "",
         /** Today's money: the amount, and Income and Net beside it (#146, K1). */
         val summary: PeriodSummary,
-        /** "Income ฿0.00 · Net −฿655.00", or null while the ledger holds no income at all. */
+        /** "Income ฿4,500.00 · Net +฿3,845.00", or null on a day with no income. */
         val incomeLine: IncomeLineUiModel? = null,
         /** Today's rows, newest first. */
         val transactions: List<TransactionRowUiModel>,
@@ -228,7 +228,6 @@ sealed interface HomeUiState {
 
         /** The jar is a small card on every day it is not the next step, so the goal shows once. */
         val tiles: List<HomeTile> = listOfNotNull(
-            HomeTile.Slips.takeIf { nextStep is NextStepUiModel.Slips },
             HomeTile.Week.takeIf { week != null },
             HomeTile.Month.takeIf { month != null },
             HomeTile.Goal.takeIf { jar != null && nextStep !is NextStepUiModel.Jar },
@@ -238,8 +237,8 @@ sealed interface HomeUiState {
 
 /** The way into the review queue, stated as a count and a reason rather than a bare badge. */
 
-/** [slipId] is set when one slip waits: the card opens it straight away, not the list. [count] is drawn, [title] is read. */
-data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null, val count: String = "")
+/** [slipId] is set when one slip waits: the card opens it straight away, not the list. */
+data class ReviewCardUiModel(val title: String, val detail: String, val slipId: String? = null)
 
 /**
  * #145: what the first import found. [line] is null while this month holds no spending; [toCheck]
@@ -541,7 +540,7 @@ class HomeViewModel(
                 dateLabel = today.dayLabel(),
                 spentLabel = AppText.copy.home.spentToday,
                 summary = home.summary,
-                incomeLine = home.summary.takeIf { home.history.any { it.direction == Direction.Income } }?.let {
+                incomeLine = home.summary.takeIf { it.income > Satang.Zero }?.let {
                     IncomeLineUiModel(income = it.income.format(), net = it.net.formatNet(), netBelowZero = it.net < Satang.Zero)
                 },
                 transactions = transactions.map { it.asRow(categories, subCategories).copy(caught = it.id == extras.caughtId) },
@@ -609,7 +608,6 @@ private fun ReviewCounts.asReviewCard(): ReviewCardUiModel {
         title = text.slipsToCheck(total),
         detail = reasons.joinToString(AppText.copy.phrases.listComma).replaceFirstChar { it.uppercase() },
         slipId = onlySlipId,
-        count = text.slipsCount(total),
     )
 }
 
@@ -698,7 +696,7 @@ private fun moneyTile(name: String, spent: Satang, difference: Satang?, phrase: 
 private fun MoodRecap.asMoodCard(): MoodCardUiModel = when (this) {
     is MoodRecap.Morning -> MoodCardUiModel(
         lead = AppText.copy.home.goodMorning,
-        line = AppText.copy.home.yesterdayCameTo(spent.formatCompact(), usual?.let { " — ${it.percentPhrase()}" }.orEmpty()),
+        line = AppText.copy.home.yesterdayCameTo(spent.formatCompact(), usual?.let { "${AppText.copy.phrases.listComma}${it.percentPhrase()}" }.orEmpty()),
         glyph = "wb_twilight",
         receiptDate = day.toString(),
     )

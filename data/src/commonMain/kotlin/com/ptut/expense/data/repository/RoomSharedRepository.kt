@@ -314,9 +314,11 @@ class RoomSharedRepository(
             .copy(memo = draft.note?.trim()?.ifEmpty { null }),
     )
 
-    override suspend fun removeExpense(expenseId: String) = atomically {
+    override suspend fun removeExpense(expenseId: String) = atomically { remove(expenseId) }
+
+    private suspend fun remove(expenseId: String) {
         val last = requireNotNull(dao.latestVersion(expenseId)) { "No expense $expenseId" }
-        if (last.removed) return@atomically
+        if (last.removed) return
         val versionId = newId()
         val group = snapshot.value.group(last.groupId)
         dao.writeVersion(
@@ -325,6 +327,13 @@ class RoomSharedRepository(
             newTransaction = null,
         )
         queueIfShared(last.groupId, KIND_VERSION, versionId)
+    }
+
+    override suspend fun undoNewExpense(expenseId: String): Unit = atomically {
+        val own = dao.link(expenseId)?.transactionId
+        remove(expenseId)
+        // The link goes with the row, by its foreign key.
+        if (own != null) ledger.delete(own)
     }
 
     override suspend fun recordPayment(draft: PaymentDraft): String = atomically {

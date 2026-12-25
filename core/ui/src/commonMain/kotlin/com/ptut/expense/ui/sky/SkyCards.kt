@@ -221,7 +221,7 @@ fun SkyStatCard(
     icon: ImageVector,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    /** Charcoal, for the card that is waiting on the reader. */
+    /** Navy, for the card that is waiting on the reader. */
     filled: Boolean = false,
 ) {
     val fill = if (filled) CardFill.Waiting else CardFill.Clear

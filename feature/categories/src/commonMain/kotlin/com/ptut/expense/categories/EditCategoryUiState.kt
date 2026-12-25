@@ -17,6 +17,8 @@ data class EditCategoryUiState(
     /** A [com.ptut.expense.design.CategoryTint] name, resolved to a fill by the design layer. */
     val color: String = DEFAULT_COLOR,
     val subCategories: List<SubCategoryRowUiModel> = emptyList(),
+    /** One is off the list but not yet saved, so the note about its spending stays. */
+    val removesSubCategory: Boolean = false,
     /** Save is inert until something changes, so the button doubles as the dirty indicator. */
     val dirty: Boolean = false,
     /**

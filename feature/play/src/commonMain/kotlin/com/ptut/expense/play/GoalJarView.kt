@@ -1,10 +1,6 @@
 package com.ptut.expense.play
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -24,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,6 +57,7 @@ import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.glassCard
 import com.ptut.expense.design.inMillis
 import com.ptut.expense.design.orStill
+import com.ptut.expense.design.playThenRest
 import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.ptutMotion
@@ -392,7 +390,7 @@ private fun StepLine(number: Int, text: String) {
 
 /**
  * The jar (D13), drawn from p06's bottle: a lid, a neck and a round body. Two waves cross on the
- * water all the time while it is on screen; a tap sloshes it and rocks the jar, then both settle.
+ * water as it arrives, then rest; a tap sloshes it, rocks the jar and sets the waves off again.
  * Under reduced motion the water lies flat and still.
  */
 @Composable
@@ -401,17 +399,9 @@ private fun GoalJarFill(fraction: Float, label: String, modifier: Modifier = Mod
     val still = ptutReduceMotion
     val scope = rememberCoroutineScope()
     val sloshMillis = motion.jarSlosh.orStill()
-    // No transition at all while still: an endless tween, even of nothing, keeps the frame clock awake.
-    val phase = if (still) {
-        0f
-    } else {
-        rememberInfiniteTransition(label = "jar water").animateFloat(
-            initialValue = 0f,
-            targetValue = TWO_PI,
-            animationSpec = infiniteRepeatable(tween(durationMillis = motion.jarIdle.inMillis, easing = motion.linear), RepeatMode.Restart),
-            label = "jar phase",
-        ).value
-    }
+    val wave = remember { Animatable(0f) }
+    var taps by remember { mutableIntStateOf(0) }
+    LaunchedEffect(taps, still) { if (still) wave.snapTo(0f) else wave.playThenRest(motion.jarIdle) }
     val slosh = remember { Animatable(0f) }
     val front = MaterialTheme.ptut.accent
     // #130: the sky deepens toward the bottom of the water; built once, not on every wave frame.
@@ -425,6 +415,7 @@ private fun GoalJarFill(fraction: Float, label: String, modifier: Modifier = Mod
             .size(PlaySizes.jarWidth, PlaySizes.jarHeight)
             .tappable(PtutRadii.r28, Role.Button) {
                 if (still) return@tappable
+                taps++
                 scope.launch {
                     slosh.snapTo(1f)
                     slosh.animateTo(0f, tween(durationMillis = sloshMillis, easing = motion.standard))
@@ -452,6 +443,7 @@ private fun GoalJarFill(fraction: Float, label: String, modifier: Modifier = Mod
                 val top = WATER_TOP * sy
                 val bottom = WATER_BOTTOM * sy
                 val level = bottom - (bottom - top) * fraction.coerceIn(0f, 1f)
+                val phase = wave.value * TWO_PI
                 val lift = if (still) 0f else (IDLE_WAVE + SLOSH_WAVE * slosh.value) * sy
                 rotate(degrees = if (still) 0f else WATER_TILT * rock(slosh.value), pivot = Offset(size.width / 2, level)) {
                     drawPath(water(level - BACK_RISE * sy, lift, -phase + BACK_SHIFT, sx), back)

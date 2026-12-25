@@ -81,8 +81,8 @@ fun ToastHost(
         // A milestone rises on a spring with a little overshoot; an everyday save stays calm.
         enter = if (milestone) {
             fadeIn(tween(rise, easing = motion.emphasized)) +
-                slideInVertically(spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS)) { height -> (height * TOAST_TRAVEL).toInt() } +
-                scaleIn(spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS), initialScale = MILESTONE_GROW)
+                slideInVertically(spring(dampingRatio = motion.milestoneBounce, stiffness = motion.milestoneStiffness)) { height -> (height * TOAST_TRAVEL).toInt() } +
+                scaleIn(spring(dampingRatio = motion.milestoneBounce, stiffness = motion.milestoneStiffness), initialScale = MILESTONE_GROW)
         } else {
             fadeIn(tween(rise, easing = motion.emphasized)) +
                 slideInVertically(tween(rise, easing = motion.emphasized)) { height -> (height * TOAST_TRAVEL).toInt() } +
@@ -186,7 +186,7 @@ private fun MilestoneMark(size: Dp) {
     val disc = remember { Animatable(if (still) 1f else 0f) }
     val ring = remember { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(Unit) {
-        launch { disc.animateTo(1f, spring(dampingRatio = MILESTONE_BOUNCE, stiffness = MILESTONE_STIFFNESS)) }
+        launch { disc.animateTo(1f, spring(dampingRatio = motion.milestoneBounce, stiffness = motion.milestoneStiffness)) }
         launch { ring.animateTo(1f, tween(motion.navIndicator.inMillis * 2, easing = motion.standard)) }
     }
     val accent = MaterialTheme.ptut.accent
@@ -206,8 +206,6 @@ private fun MilestoneMark(size: Dp) {
     }
 }
 
-private const val MILESTONE_BOUNCE = 0.6f
-private const val MILESTONE_STIFFNESS = 500f
 private const val MILESTONE_GROW = 0.85f
 private const val RING_ALPHA = 0.5f
 private const val RING_GROW = 0.9f

@@ -132,10 +132,7 @@ private fun NextSetCard(state: StampBookUiState, modifier: Modifier = Modifier) 
         modifier = modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(state.nextSetTitle, style = MaterialTheme.typography.titleMedium, color = colors.heroOn, modifier = Modifier.weight(1f))
-            state.nextSet?.let { Text(it.count, style = MaterialTheme.typography.titleMedium, color = colors.heroOn) }
-        }
+        Text(state.nextSetTitle, style = MaterialTheme.typography.titleMedium, color = colors.heroOn)
         state.nextSet?.let { set ->
             PlayMeter(fraction = set.fraction, label = set.line)
             Text(set.note, style = MaterialTheme.typography.bodyMedium, color = colors.heroOn)

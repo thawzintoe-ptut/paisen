@@ -29,7 +29,7 @@ import androidx.compose.ui.semantics.Role
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 
-/** Expense / Income (p10): a chip each, the chosen one charcoal. They wrap when larger text or a longer language needs the room. */
+/** Expense / Income (p10): a chip each, the chosen one navy. They wrap when larger text or a longer language needs the room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SkySegmentedToggle(

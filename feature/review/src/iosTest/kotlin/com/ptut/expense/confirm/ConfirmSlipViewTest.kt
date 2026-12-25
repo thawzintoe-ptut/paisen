@@ -32,14 +32,14 @@ class ConfirmSlipViewTest {
     fun aSlipReadClearlyLeavesItsPictureBehindTheButton() = runComposeUiTest {
         show(slip())
 
-        assertEquals(0, onAllNodesWithText("Picture gone").fetchSemanticsNodes().size + onAllNodesWithText("K PLUS · 14 Aug").fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithText("Picture gone").fetchSemanticsNodes().size + onAllNodesWithText("K PLUS").fetchSemanticsNodes().size)
     }
 
     @Test
     fun aSlipWithADoubtfulFieldShowsItsPictureOnThePage() = runComposeUiTest {
         show(slip().copy(lowConfidence = setOf(SlipField.Reference)))
 
-        onNodeWithText("K PLUS · 14 Aug").assertExists()
+        onNodeWithText("K PLUS").assertExists()
     }
 
     @Test
@@ -74,7 +74,7 @@ class ConfirmSlipViewTest {
         categories = Category.seed(),
         shopName = "Ramen Champion",
         slipId = "one",
-        pictureCaption = "K PLUS · 14 Aug",
+        pictureCaption = "K PLUS",
         left = 1,
     )
 }

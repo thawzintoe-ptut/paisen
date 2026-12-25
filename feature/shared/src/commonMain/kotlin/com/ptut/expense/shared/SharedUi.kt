@@ -1,11 +1,6 @@
 package com.ptut.expense.shared
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +12,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -30,10 +26,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.CategoryTint
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.playThenRest
 import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutMotion
 import com.ptut.expense.design.ptutReduceMotion
 import com.ptut.expense.design.ptutType
 import com.ptut.expense.domain.Home
@@ -53,6 +53,7 @@ import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyRollingAmount
 import kotlinx.datetime.LocalDate
+import kotlin.math.cos
 import kotlin.math.sin
 
 /**
@@ -149,50 +150,50 @@ fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, si
 }
 
 /**
- * A group's icon on a white circle. The icon syncs from every
+ * A group's or an expense's icon, on the pale colour that icon wears. The icon syncs from every
  * member's phone, so a glyph this build does not know (an older build's "plane") draws as a group.
  */
 @Composable
 fun GroupTile(icon: String, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle, name: String? = null) {
     // With a name, its words pick the icon and a small motion; with none, the icon the group was given, still.
     val picked = remember(name) { name?.let(::groupIconFor) }
+    val glyph = picked?.icon ?: PtutIcon.find(icon) ?: PtutIcon.Group
+    val tint = categoryTint(CategoryTint.Default, glyph)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(MaterialTheme.ptut.raised),
+            .background(tint.fill),
     ) {
         Icon(
-            imageVector = (picked?.icon ?: PtutIcon.find(icon) ?: PtutIcon.Group).image,
+            imageVector = glyph.image,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurface,
+            tint = tint.on,
             modifier = Modifier.size(SkySizes.rowGlyph).then(if (name != null) Modifier.groupMotion(picked?.motion ?: GroupMotion.Bob) else Modifier),
         )
     }
 }
 
 /**
- * A slow loop on the icon alone, read in the draw phase so it never recomposes the row. Reduce
- * motion, or Play's Lively switch off, keeps it still.
+ * A slow loop on the icon alone as the row arrives, read in the draw phase so it never recomposes
+ * the row. Reduce motion, or Play's Lively switch off, keeps it still.
  */
 @Composable
 private fun Modifier.groupMotion(motion: GroupMotion): Modifier {
     if (ptutReduceMotion) return this
-    val t by rememberInfiniteTransition(label = "group icon").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(GROUP_MOTION_MS, easing = LinearEasing), RepeatMode.Restart),
-        label = "group icon",
-    )
+    val period = MaterialTheme.ptutMotion.groupIcon
+    val round = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { round.playThenRest(period) }
     return graphicsLayer {
+        val t = round.value
         val wave = sin(t * TWO_PI)
         when (motion) {
             GroupMotion.Bob -> translationY = -wave * GROUP_BOB_DP.dp.toPx()
 
             GroupMotion.Sway -> rotationZ = wave * GROUP_SWAY_DEG
 
-            GroupMotion.Pulse -> (1f + (wave + 1f) / 2f * GROUP_PULSE).let {
+            GroupMotion.Pulse -> groupPulseAt(t).let {
                 scaleX = it
                 scaleY = it
             }
@@ -202,7 +203,9 @@ private fun Modifier.groupMotion(motion: GroupMotion): Modifier {
     }
 }
 
-private const val GROUP_MOTION_MS = 2_400
+/** Grows from the icon's own size and back to it, so the icon rests at its size. */
+internal fun groupPulseAt(t: Float): Float = 1f + (1f - cos(t * TWO_PI)) / 2f * GROUP_PULSE
+
 private const val GROUP_BOB_DP = 2
 private const val GROUP_SWAY_DEG = 8f
 private const val GROUP_PULSE = 0.1f

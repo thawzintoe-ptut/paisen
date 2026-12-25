@@ -239,7 +239,7 @@ class EditTransactionViewModel(
         val changed = draft.toEdit() != record.asEdit()
         return EditTransactionUiState.Loaded(
             entry = draft.entry,
-            slipRead = record.slipRead(),
+            slipRead = record.slipRead(typed = draft.entry),
             categories = known.forDirection(record.direction),
             categoryId = draft.categoryId,
             categoryUsage = usage,
@@ -305,9 +305,9 @@ class EditTransactionViewModel(
         return listOfNotNull(asRead, marked, sorting).joinToString(" ")
     }
 
-    /** Spec page 11c's line under the amount. The figure is the slip's, never the one being typed. */
-    private fun Transaction.slipRead(): String? =
-        slipAmount?.let { AppText.copy.record.readFromSlip(it.format()) }
+    /** Spec page 11c's line under the amount, once it differs from what is typed. The figure is the slip's. */
+    private fun Transaction.slipRead(typed: AmountEntry): String? =
+        slipAmount?.takeIf { it != typed.toSatang() }?.let { AppText.copy.record.readFromSlip(it.format()) }
 
     private companion object {
         const val AMOUNT = "amount"

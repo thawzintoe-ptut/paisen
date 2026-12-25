@@ -45,7 +45,7 @@ internal fun TodayPlay.shelfItems(): List<ShelfItemUiModel> {
         ShelfItemUiModel(ShelfEntry.Challenge, text.shelfChallenge, "emoji_events").takeIf { shelf.challenge && challenge == null },
         // #104: with a goal, the jar has its own card; the shelf keeps the way in to make one.
         ShelfItemUiModel(ShelfEntry.Jar, text.shelfJar, "account_balance_wallet", shelf.goalId).takeIf { shelf.jar && jar == null },
-        shelf.storyMonth?.let { ShelfItemUiModel(ShelfEntry.Story, text.shelfStory, "auto_awesome", it) },
+        shelf.storyMonth?.let { ShelfItemUiModel(ShelfEntry.Story, text.shelfStory, "menu_book", it) },
         shelf.closeMonth?.let { ShelfItemUiModel(ShelfEntry.Close, text.shelfClose, "task_alt", it) },
         ShelfItemUiModel(ShelfEntry.Score, text.shelfScore, "insights").takeIf { shelf.score },
     )
@@ -88,7 +88,7 @@ internal fun TodayPlay.jarCard(): JarCardUiModel? {
     return JarCardUiModel(
         open = ShelfItemUiModel(ShelfEntry.Jar, text.shelfJar, "account_balance_wallet", jar.goal.id),
         goalId = jar.goal.id,
-        name = reach?.let { text.jarGoalBy(jar.goal.name, it.month.longName()) } ?: jar.goal.name,
+        name = jar.goal.name,
         saved = jar.pace.saved.formatCompactParts(),
         ofTarget = text.jarOf(jar.goal.target.formatCompact()),
         fraction = fraction,

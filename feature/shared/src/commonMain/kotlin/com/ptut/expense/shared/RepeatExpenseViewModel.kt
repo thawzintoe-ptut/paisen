@@ -66,8 +66,6 @@ data class RepeatForm(
     val content: RepeatForm get() = copy(saving = false)
 }
 
-data class RepeatDateUiModel(val date: String, val meaning: String)
-
 sealed interface RepeatExpenseUiState {
     data object Missing : RepeatExpenseUiState
 
@@ -75,7 +73,7 @@ sealed interface RepeatExpenseUiState {
         val form: RepeatForm,
         val isEdit: Boolean,
         val active: Boolean,
-        /** "Rent · Ari flat" (p33). */
+        /** The group's name; what repeats is typed in the first field. */
         val title: String,
         /** #48: the group's own money, drawn before the amount. */
         val symbol: String,
@@ -85,8 +83,9 @@ sealed interface RepeatExpenseUiState {
         val payers: List<SplitRowUiModel>,
         val anchorLine: String,
         val endLine: String,
-        val next: List<RepeatDateUiModel>,
-        /** "Save · repeats monthly": the label follows the frequency. */
+        val next: List<String>,
+        /** "Mint owes you ฿9,000", said once over the dates. */
+        val nextMeaning: String?,
         val saveLabel: String,
         val canSave: Boolean,
         /** Today in Bangkok: a repeat starts no earlier, or saving would add dates already gone. */
@@ -245,11 +244,12 @@ class RepeatExpenseViewModel(
         val today = homeToday()
         val text = AppText.copy.shared
         val you = AppText.copy.common.you
+        val coming = preview?.takeIf { amount != null && amount > 0 }?.next(today)
         return RepeatExpenseUiState.Ready(
             form = form,
             isEdit = ruleId != null,
             active = active,
-            title = "${form.description.ifBlank { text.repeat.title }}${Separators.DOT}${group.name}",
+            title = group.name,
             symbol = group.money.symbol,
             amountShown = form.amountText.ifEmpty { "0" }.inAppDigits(),
             payLine = buildString {
@@ -272,10 +272,9 @@ class RepeatExpenseViewModel(
                 is RepeatEnd.After -> text.repeat.afterTimes(end.times)
                 is RepeatEnd.OnDate -> text.repeat.onDate(end.last.dayLabel())
             },
-            next = preview?.takeIf { amount != null && amount > 0 }?.next(today)?.map { date ->
-                RepeatDateUiModel(date = date.dayLabel(), meaning = meaningFor(group, preview, amount ?: 0L))
-            }.orEmpty(),
-            saveLabel = text.repeat.save(form.frequency.word()),
+            next = coming?.map { it.dayLabel() }.orEmpty(),
+            nextMeaning = coming?.let { meaningFor(group, preview, amount ?: 0L) },
+            saveLabel = AppText.copy.common.save,
             canSave = form.loaded && !form.saving && amount != null && amount > 0 && form.description.isNotBlank() && form.start != null && members.isNotEmpty(),
             earliestStart = today,
             hint = when {
@@ -308,15 +307,5 @@ fun RepeatFrequency.label(): String {
         RepeatFrequency.TwoWeeks -> text.freqTwoWeeks
         RepeatFrequency.Monthly -> text.freqMonthly
         RepeatFrequency.Yearly -> text.freqYearly
-    }
-}
-
-private fun RepeatFrequency.word(): String {
-    val text = AppText.copy.shared.repeat
-    return when (this) {
-        RepeatFrequency.Weekly -> text.weekly
-        RepeatFrequency.TwoWeeks -> text.everyTwoWeeks
-        RepeatFrequency.Monthly -> text.monthly
-        RepeatFrequency.Yearly -> text.yearly
     }
 }

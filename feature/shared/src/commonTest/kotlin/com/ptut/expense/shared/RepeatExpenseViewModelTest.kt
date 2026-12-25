@@ -124,20 +124,19 @@ class RepeatExpenseViewModelTest : ViewModelTest() {
 
     /** The name is typed, not picked from a kind chip, and Save waits for one. */
     @Test
-    fun `the typed name titles the repeat and save waits for it`() = runTest {
+    fun `the group titles the repeat and save waits for a name`() = runTest {
         val viewModel = repeatExpenseViewModel(groupId = "g1", ruleId = null, repository = FakeSharedRepository(), categories = Category.seed(), toasts = ToastMessages())
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
         viewModel.setAmount("18000")
         runCurrent()
         assertFalse(viewModel.ready().canSave)
-        assertEquals("Repeat expense · Flat 12", viewModel.ready().title)
+        assertEquals("Flat 12", viewModel.ready().title)
 
         viewModel.setDescription("Netflix")
         runCurrent()
 
         assertTrue(viewModel.ready().canSave)
-        assertEquals("Netflix · Flat 12", viewModel.ready().title)
     }
 
     private fun RepeatExpenseViewModel.ready() = assertIs<RepeatExpenseUiState.Ready>(uiState.value)

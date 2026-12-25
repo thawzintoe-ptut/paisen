@@ -68,7 +68,6 @@ sealed interface WhoPaysWhomUiState {
  * order the group settles them; nobody is ranked (R7).
  */
 data class SettlePlanUiModel(
-    val headline: String,
     val savesLine: String,
     val badge: String,
     val cards: List<PaymentCardUiModel>,
@@ -167,7 +166,6 @@ class WhoPaysWhomViewModel(
         val text = AppText.copy.play.group
         val mine = cards.firstOrNull { it.fromIsMe }
         return SettlePlanUiModel(
-            headline = text.planHeadline(cards.size),
             savesLine = if (pairwise > cards.size) text.planSaves(pairwise) else text.planFewest,
             badge = text.yourPart,
             cards = listOfNotNull(mine) + cards.filterNot { it == mine },

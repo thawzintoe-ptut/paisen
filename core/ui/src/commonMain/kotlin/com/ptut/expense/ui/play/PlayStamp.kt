@@ -23,7 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -56,6 +58,8 @@ fun PlayStamp(
     modifier: Modifier = Modifier,
     big: Boolean = false,
     pressed: Boolean = false,
+    /** Whether the landing is felt; false where the save behind the stamp was felt already. */
+    felt: Boolean = true,
 ) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.ptutMotion
@@ -63,11 +67,13 @@ fun PlayStamp(
     val pressMillis = motion.stampPress.orStill()
     var landed by rememberSaveable { mutableStateOf(!pressed || still) }
     val progress = remember { Animatable(if (landed) 1f else 0f) }
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(pressed, still) {
         if (!pressed || landed) return@LaunchedEffect
         if (!still) delay(motion.stampPressDelay)
         progress.animateTo(1f, tween(durationMillis = pressMillis, easing = motion.linear))
         landed = true
+        if (felt) haptics.performHapticFeedback(HapticFeedbackType.Confirm)
     }
     val empty = tone == StampTone.Empty
     val ink = when (tone) {

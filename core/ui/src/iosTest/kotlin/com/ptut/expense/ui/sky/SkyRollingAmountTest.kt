@@ -36,14 +36,14 @@ class SkyRollingAmountTest {
     @Test
     fun anAmountInKyatShrinksAndKeepsEveryDigit() = runComposeUiTest { fits("MMK ", "1,234,567", ".00") }
 
-    /** Fraunces draws a 1 much narrower than a 0, so a width that went back and forth would shake the amount. */
+    /** A width that went back and forth would shake the amount. */
     @Test
     fun whileItRollsTheAmountOnlyGrows() = runComposeUiTest {
         var whole by mutableStateOf("1,111")
         mainClock.autoAdvance = false
         setContent { PtutTheme { SkyRollingNumber(whole, MaterialTheme.ptutType.day, Color.Black, Modifier.testTag("n"), startFrom = whole) } }
         mainClock.advanceTimeBy(2_000)
-        whole = "2,000"
+        whole = "12,000"
         val widths = List(60) {
             mainClock.advanceTimeByFrame()
             onNodeWithTag("n").fetchSemanticsNode().size.width

@@ -80,11 +80,12 @@ fun SkyPlaceholderBlock(modifier: Modifier = Modifier) {
 @Composable
 private fun skyPlaceholderBreath(): () -> Float {
     if (ptutReduceMotion) return { 1f }
+    val breath = MaterialTheme.ptutMotion.placeholderBreath.inMillis
     val pulse = rememberInfiniteTransition(label = "placeholder")
     val alpha by pulse.animateFloat(
         initialValue = 1f,
         targetValue = LOW,
-        animationSpec = infiniteRepeatable(tween(BREATH_MILLIS, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(breath, easing = LinearEasing), RepeatMode.Reverse),
         label = "breath",
     )
     return { alpha }
@@ -93,7 +94,6 @@ private fun skyPlaceholderBreath(): () -> Float {
 private const val NAME_WIDTH = 0.6f
 private const val META_WIDTH = 0.35f
 private const val LOW = 0.45f
-private const val BREATH_MILLIS = 900
 
 /**
  * Placeholder rows over a screen that is still reading, fading out as its content fades in over

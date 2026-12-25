@@ -224,7 +224,7 @@ class ConfirmSlipViewModel(
      * [ConfirmSlipUiState.saving] is set before the launch, not inside it, so a second tap in the
      * same frame finds it already true rather than writing the row twice.
      */
-    fun save() {
+    fun save(thenSplit: Boolean = false) {
         val current = state.value
         val slip = slip ?: return
         if (current.entry.isEmpty || current.saving) return
@@ -277,7 +277,8 @@ class ConfirmSlipViewModel(
                 paymentId?.let { undoSlipDebt(it) }
             }
             toasts.show(ToastMessage(saved, action = undo, onGone = { undoConfirm.settle(filedIds) }))
-            state.update { it.copy(phase = ConfirmSlipPhase.Saved) }
+            val split = filed.getOrNull()?.takeIf { thenSplit }?.let { SlipToSplit(it.transactionId, amount.formatCompact()) }
+            state.update { it.copy(phase = ConfirmSlipPhase.Saved, toSplit = split) }
         }
     }
 
@@ -381,9 +382,7 @@ class ConfirmSlipViewModel(
             nameable = this?.merchant?.isReaderNoise() == true,
             shopName = this?.merchant?.takeUnless { it.isReaderNoise() }?.let { ShopNames.of(it) ?: it }.orEmpty(),
             slipId = this?.id.orEmpty(),
-            pictureCaption = this?.let {
-                listOfNotNull(it.sourceFolder, it.occurredAtEpochMillis.dateIn(HomeTime).dayAndMonth()).joinToString(Separators.DOT)
-            }.orEmpty(),
+            pictureCaption = this?.sourceFolder,
         )
     }
 

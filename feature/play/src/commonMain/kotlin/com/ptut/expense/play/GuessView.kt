@@ -134,7 +134,6 @@ private fun Guessing(state: GuessUiState.Guessing, onNudge: (Int) -> Unit, onSet
                 Odometer(state.symbol, state.digits, state.spoken, startFrom = null, Modifier.weight(1f, fill = false))
                 Step(PtutIcon.Add, state.more) { onNudge(1) }
             }
-            Text(state.yourGuess, style = MaterialTheme.typography.labelLarge, color = colors.heroOn, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             if (state.paisenToo.isNotEmpty()) {
                 PaiSeNLine(state.disc, state.paisenToo, colors.heroOn, Modifier.fillMaxWidth().padding(top = Spacing.xs), centered = true)
             }

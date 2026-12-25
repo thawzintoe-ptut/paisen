@@ -15,19 +15,19 @@ import kotlin.test.assertEquals
  */
 class SkyTypeTest {
 
-    private val slots = skyTypography(geist = FontFamily.Default, words = FontFamily.Serif).namedSlots()
-    private val type = skyTypeOf(geist = FontFamily.Default, amounts = FontFamily.Serif)
+    private val slots = skyTypography(geist = FontFamily.Default).namedSlots()
+    private val type = skyTypeOf(geist = FontFamily.Default)
 
     @Test
     fun everySlotKeepsItsSizeAndLineHeightAndDrawsNothingHeavierThanMedium() {
         listOf(
-            Slot("displayLarge", 40.sp, 46.sp, FontWeight.Normal),
-            Slot("displayMedium", 34.sp, 40.sp, FontWeight.Normal),
-            Slot("displaySmall", 28.sp, 34.sp, FontWeight.Normal),
-            Slot("headlineLarge", 26.sp, 32.sp, FontWeight.Normal),
-            Slot("headlineMedium", 24.sp, 30.sp, FontWeight.Normal),
-            Slot("headlineSmall", 22.sp, 28.sp, FontWeight.Normal),
-            Slot("titleLarge", 20.sp, 26.sp, FontWeight.Normal),
+            Slot("displayLarge", 40.sp, 46.sp, FontWeight.Medium),
+            Slot("displayMedium", 34.sp, 40.sp, FontWeight.Medium),
+            Slot("displaySmall", 28.sp, 34.sp, FontWeight.Medium),
+            Slot("headlineLarge", 26.sp, 32.sp, FontWeight.Medium),
+            Slot("headlineMedium", 24.sp, 30.sp, FontWeight.Medium),
+            Slot("headlineSmall", 22.sp, 28.sp, FontWeight.Medium),
+            Slot("titleLarge", 20.sp, 26.sp, FontWeight.Medium),
             Slot("titleMedium", 16.sp, 22.sp, FontWeight.Medium),
             Slot("titleSmall", 14.5.sp, 20.sp, FontWeight.Medium),
             Slot("bodyLarge", 16.sp, 24.sp, FontWeight.Normal),
@@ -52,7 +52,7 @@ class SkyTypeTest {
     }
 
     @Test
-    fun theAmountsAreTheNumberFontAtItsOneWeightAndTight() {
+    fun theAmountsAreMediumAndTight() {
         listOf(
             Triple("hero", type.hero, 52.sp to (-0.04).em),
             Triple("report", type.report, 64.sp to (-0.045).em),
@@ -60,45 +60,34 @@ class SkyTypeTest {
         ).forEach { (name, style, want) ->
             val (size, tracking) = want
             assertEquals(size, style.fontSize, "$name size")
-            assertEquals(FontWeight.Normal, style.fontWeight, "$name weight")
-            assertEquals(FontFamily.Serif, style.fontFamily, "$name font")
+            assertEquals(FontWeight.Medium, style.fontWeight, "$name weight")
             assertEquals(tracking, style.letterSpacing, "$name tracking")
         }
     }
 
     @Test
-    fun theFirstRunHeadlineAndTheScreenTitleTakeTheNumberFont() {
-        listOf(type.display, type.screenTitle).forEach {
-            assertEquals(FontFamily.Serif, it.fontFamily)
-            assertEquals(FontWeight.Normal, it.fontWeight)
-        }
+    fun theFirstRunHeadlineAndTheScreenTitleAreMedium() {
+        listOf(type.display, type.screenTitle).forEach { assertEquals(FontWeight.Medium, it.fontWeight) }
         assertEquals(52.sp, type.display.fontSize)
         assertEquals(34.sp, type.screenTitle.fontSize)
         assertEquals((-0.04).em, type.display.letterSpacing)
     }
 
     @Test
-    fun titlesNamesAndAmountsWearTheSerifAndASettingsRowDoesNot() {
+    fun titlesNamesAndAmountsAreMedium() {
         assertEquals(17.sp, type.sectionTitle.fontSize)
         listOf(type.rowName, type.rowAmount).forEach { assertEquals(16.sp, it.fontSize) }
-        listOf(type.sectionTitle, type.rowName, type.rowAmount).forEach { assertEquals(FontFamily.Serif, it.fontFamily) }
+        listOf(type.sectionTitle, type.rowName, type.rowAmount).forEach { assertEquals(FontWeight.Medium, it.fontWeight) }
         assertEquals(15.sp, type.listHeadline.fontSize)
         assertEquals(FontWeight.Medium, type.listHeadline.fontWeight)
-        assertEquals(FontFamily.Default, type.listHeadline.fontFamily)
     }
 
     @Test
-    fun theBahtSignStaysInGeistBecauseTheNumberFontHasNone() {
-        listOf(type.heroSymbol, type.reportSymbol, type.daySymbol).forEach { assertEquals(FontFamily.Default, it.fontFamily) }
-        listOf(type.heroFraction, type.raisedFraction, type.tile).forEach { assertEquals(FontFamily.Serif, it.fontFamily) }
-    }
-
-    @Test
-    fun theBahtSignAndTheSatangBesideTheHeroAreRegular() {
+    fun theBahtSignBesideTheHeroIsRegularAndTheSatangMedium() {
         assertEquals(26.sp, type.heroSymbol.fontSize)
         assertEquals(30.sp, type.heroFraction.fontSize)
         assertEquals(FontWeight.Normal, type.heroSymbol.fontWeight)
-        assertEquals(FontWeight.Normal, type.heroFraction.fontWeight)
+        assertEquals(FontWeight.Medium, type.heroFraction.fontWeight)
     }
 
     @Test

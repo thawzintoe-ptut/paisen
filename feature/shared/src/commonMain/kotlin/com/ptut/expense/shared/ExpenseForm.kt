@@ -14,6 +14,7 @@ import com.ptut.expense.domain.shared.SplitMember
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.domain.shared.TransactionSeed
 import com.ptut.expense.domain.shared.convertOrNull
+import com.ptut.expense.domain.shared.equalSplitAmong
 import com.ptut.expense.domain.shared.money
 import com.ptut.expense.domain.shared.parseMinor
 import com.ptut.expense.domain.shared.parsePercent
@@ -23,6 +24,25 @@ import com.ptut.expense.domain.shared.quickSplitWeights
 import com.ptut.expense.domain.shared.split
 import com.ptut.expense.domain.shared.typedText
 import com.ptut.expense.domain.shared.wholeShares
+
+/** What a new expense opens with: from Siri, Add again and the wheel, or a bill carried over from Quick add or another group. */
+data class ExpensePrefill(
+    /** "600.00", in [currency] or the group's own money. */
+    val amount: String? = null,
+    val description: String? = null,
+    /** #94: the wheel's pick pays; a member no longer in the group falls back to you. */
+    val payerMemberId: String? = null,
+    /** The money a bill was typed in. Set only on one carried over, so closing it asks first. */
+    val currency: String? = null,
+    val occurredAtEpochMillis: Long? = null,
+    val categoryId: String? = null,
+    val subCategoryId: String? = null,
+    val note: String? = null,
+    /** The typed rate into the home money, so only a group that counts in it takes this. */
+    val rate: String? = null,
+) {
+    val carriedOver: Boolean get() = currency != null
+}
 
 /** What the person is typing. Everything shown is worked out from this and the group (#183, #138). */
 data class ExpenseForm(
@@ -153,4 +173,14 @@ internal fun ExpenseForm.withQuick(payerId: String, choice: QuickSplit, members:
         weightTexts = quickSplitWeights(payerId, members).mapValues { (_, shares) -> shares.toString() },
         lastEdited = null,
     )
+}
+
+/** Who an equal split is between, or null for one set by hand in Split options. */
+internal fun ExpenseForm.equalAmong(group: SharedGroup, members: List<SplitMember>): Set<String>? = equalSplitAmong(splitMode, members, weightsIn(group))
+
+/** An equal split between [among]. [everyone] is who [SplitMode.Equally] covers, so only that set is stored as it. */
+internal fun ExpenseForm.withEqualSplit(among: Set<String>, everyone: Set<String>): ExpenseForm = when {
+    among.isEmpty() -> this
+    among == everyone -> copy(splitMode = SplitMode.Equally, weightTexts = emptyMap(), lastEdited = null)
+    else -> copy(splitMode = SplitMode.Shares, weightTexts = among.associateWith { "1" }, lastEdited = null)
 }

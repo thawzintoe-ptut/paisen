@@ -50,11 +50,11 @@ val Provenance.label: String
         Provenance.ByHand -> AppText.copy.phrases.addedByHand
     }
 
-/** The line under a Sky row's name, "Groceries · auto"; the time sits under the amount (#146, K7). */
-fun MetaParts.categoryAndProvenance(): String = categoryAnd(provenance.label)
+/** The line under a Sky row's name. Only a typed row says who filed it; a slip's has its time under the amount (#146, K7). */
+fun MetaParts.categoryAndProvenance(): String = categoryAnd(provenance.label.takeIf { provenance == Provenance.ByHand })
 
 /** The same line with [last] in the provenance's place, "Food & drink · just now" (M01). */
-fun MetaParts.categoryAnd(last: String): String = listOfNotNull(category, foreign, last).joinToString(" · ")
+fun MetaParts.categoryAnd(last: String?): String = listOfNotNull(category, foreign, last).joinToString(" · ")
 
 /**
  * What a row was filed as, when, and who filed it.

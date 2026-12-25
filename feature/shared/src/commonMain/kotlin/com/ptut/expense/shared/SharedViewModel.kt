@@ -81,7 +81,8 @@ data class SharedPersonUiModel(val name: String, val initial: String, val word: 
 /** The one payment to make next: the largest you owe, and the record-payment screen it opens. */
 data class PayNextUiModel(
     val title: String,
-    val line: String,
+    /** "and 2 more you owe"; null when this is the only payment. */
+    val line: String?,
     val groupId: String,
     val fromMemberId: String,
     val toMemberId: String,
@@ -108,8 +109,8 @@ sealed interface SharedUiState {
         /** One per money the groups count in, the home's first; two moneys are never one figure (#48). */
         val overall: List<OverallUiModel>,
         val groups: List<SharedGroupRowUiModel>,
-        /** "Aye, Mali": everyone you split with, said when the People card cannot list them all. */
-        val peopleLine: String,
+        /** "and Mali": the people past the first three, whom the People card does not list; null when it lists them all. */
+        val otherPeople: String? = null,
         val knownPeople: List<Person>,
         val people: List<SharedPersonUiModel> = emptyList(),
         /** Null while you owe nobody. */
@@ -235,7 +236,9 @@ class SharedViewModel(
         val groupRows = groups.map { summary ->
             val group = summary.group
             val detail = buildList {
-                add(if (summary.others.size == 1) text.home.youAnd(summary.others.single().name) else text.home.peopleCount(group.activeMembers.size))
+                // A group named after its one other person would say that name twice.
+                val other = summary.others.singleOrNull()?.name?.takeIf { it != group.name }
+                add(other?.let(text.home.youAnd) ?: text.home.peopleCount(group.activeMembers.size))
                 summary.currencies.takeIf { it.isNotEmpty() }?.let { add(it.joinToString(", ")) }
                 // p26's "rent repeats 1st" (#136, #185).
                 summary.repeat?.let { add(it.shortLine()) }
@@ -258,16 +261,21 @@ class SharedViewModel(
                 },
             )
         }
+        val shown = people.withoutRepeats()
         return SharedUiState.Ready(
             overall = overall.map { it.uiModel() },
             groups = groupRows,
-            peopleLine = people.map { it.name }.distinct().joinToString(", "),
+            otherPeople = othersLine(shown.map { it.name }),
             knownPeople = knownPeople,
-            people = people.map { it.uiModel() },
+            people = shown.map { it.uiModel() },
             payNext = payNext(snapshot),
             query = query,
         )
     }
+
+    /** Names the card does not list. Someone who owes in two moneys has two rows, so a name can already be up there. */
+    private fun othersLine(names: List<String>): String? =
+        (names.distinct() - names.take(PEOPLE_SHOWN).toSet()).takeIf { it.isNotEmpty() }?.let { AppText.copy.shared.home.andOthers(it.joinToString(", ")) }
 
     /**
      * The largest debt in the home's money, else in the first money you owe in; the line counts
@@ -290,7 +298,7 @@ class SharedViewModel(
         val others = owed.map { it.key }.distinct().count { it != first.key }
         return PayNextUiModel(
             title = text.pay(member.name, debt.magnitude().format(group.moneyFormat())),
-            line = if (others == 0) text.onlyPayment else text.andMore(others),
+            line = if (others == 0) null else text.andMore(others),
             groupId = group.id,
             fromMemberId = checkNotNull(group.meMemberId),
             toMemberId = member.id,
@@ -336,3 +344,13 @@ private fun RepeatRule.shortLine(): String {
         RepeatFrequency.Yearly -> text.repeatsYearly(name)
     }
 }
+
+/** "Settled up" names no money, so a person has that row once, and only when square in every money. */
+private fun List<PersonBalance>.withoutRepeats(): List<PersonBalance> {
+    val open = filter { it.amount != Satang.Zero }
+    val square = filter { it.amount == Satang.Zero && open.none { other -> other.key == it.key } }.distinctBy { it.key }
+    return filter { it in open || it in square }
+}
+
+/** How many people the card on Shared lists. */
+internal const val PEOPLE_SHOWN = 3

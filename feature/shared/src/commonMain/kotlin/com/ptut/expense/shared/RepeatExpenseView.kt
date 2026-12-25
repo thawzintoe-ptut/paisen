@@ -189,11 +189,11 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
                         .padding(Spacing.sm),
                 ) {
                     Text(words.nextThree, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-                    state.next.forEachIndexed { index, row ->
+                    state.nextMeaning?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    state.next.forEachIndexed { index, date ->
                         if (index > 0) SkyHairline()
                         Row(Modifier.fillMaxWidth().heightIn(min = SkySizes.keyValueRow), verticalAlignment = Alignment.CenterVertically) {
-                            Text(row.date, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                            Text(row.meaning, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(date, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                         }
                     }
                 }

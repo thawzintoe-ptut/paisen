@@ -119,7 +119,7 @@ The module layout follows [android/architecture-samples](https://github.com/andr
 
 | Area | Tools |
 |---|---|
-| UI | Compose Multiplatform, Material 3, the Geist and Fraunces typefaces |
+| UI | Compose Multiplatform, Material 3, the Geist typeface |
 | Storage | Room (KMP) with bundled SQLite |
 | Dependency injection | Koin |
 | Slip reading | ML Kit Text Recognition (Android), Apple Vision (iOS) |

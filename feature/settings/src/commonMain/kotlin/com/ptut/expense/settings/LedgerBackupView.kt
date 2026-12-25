@@ -85,7 +85,6 @@ fun ImportDataView(
             action = text.chooseAnotherFile,
             onAction = onChooseFile,
             enabled = !uiState.busy,
-            footnote = text.importFootnote,
             onBack = onBack,
             modifier = modifier,
             secondary = copy.common.cancel,
@@ -103,7 +102,6 @@ fun ImportDataView(
         onAction = if (preview == null) onChooseFile else onImport,
         // Offered whatever the ledger holds. Restoring into an empty one is the whole point.
         enabled = !uiState.busy,
-        footnote = text.importFootnote,
         onBack = onBack,
         modifier = modifier,
         secondary = if (preview == null) null else copy.common.cancel,
@@ -129,9 +127,9 @@ private fun BackupScreen(
     action: String,
     onAction: () -> Unit,
     enabled: Boolean,
-    footnote: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    footnote: String? = null,
     secondary: String? = null,
     onSecondary: () -> Unit = {},
     noteTitle: String? = null,
@@ -186,13 +184,15 @@ private fun BackupScreen(
                 )
             }
         }
-        item {
-            Text(
-                text = footnote,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = Spacing.md),
-            )
+        footnote?.let {
+            item {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = Spacing.md),
+                )
+            }
         }
     }
 }

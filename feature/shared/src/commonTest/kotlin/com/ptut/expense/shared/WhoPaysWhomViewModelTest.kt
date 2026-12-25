@@ -72,7 +72,6 @@ class WhoPaysWhomViewModelTest : ViewModelTest() {
     fun `the plan puts my part first with its badge and the amount Record payment takes`() = runTest {
         val plan = assertNotNull(loaded().plan)
 
-        assertEquals("2 payments settle everyone", plan.headline)
         assertEquals("me", plan.cards.first().fromId)
         assertEquals(plan.cards.first(), plan.myPart)
         assertEquals("300.00", plan.myAmount)

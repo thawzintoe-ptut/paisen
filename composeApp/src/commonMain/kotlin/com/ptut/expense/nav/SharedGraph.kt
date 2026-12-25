@@ -7,6 +7,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.ptut.expense.SplitDraft
 import com.ptut.expense.di.AppBuild
 import com.ptut.expense.di.ReleaseSwitches
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
@@ -15,6 +16,7 @@ import com.ptut.expense.domain.play.PlayTip
 import com.ptut.expense.shared.AddExpenseActions
 import com.ptut.expense.shared.AddExpenseView
 import com.ptut.expense.shared.AddExpenseViewModel
+import com.ptut.expense.shared.ExpensePrefill
 import com.ptut.expense.shared.GroupAwardsView
 import com.ptut.expense.shared.GroupAwardsViewModel
 import com.ptut.expense.shared.GroupDetailView
@@ -52,7 +54,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /** v2's shared groups: the list, one group, its expenses, repeats and payments. */
-internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
+internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController, onSplit: (SplitDraft) -> Unit) {
     sharedComposable<PtutRoute.Shared> {
         val shared = koinViewModel<SharedViewModel>()
         val switches = koinInject<ReleaseSwitches>()
@@ -61,6 +63,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
             uiState = state,
             onSearch = shared::search,
             onDismissLost = shared::dismissLost,
+            onSplitBill = { onSplit(SplitDraft(PtutRoute.AddSharedExpense(groupId = ""))) },
             onPay = { groupId, from, to, amount -> nav.navigate(PtutRoute.RecordPayment(groupId, from, to, amount)) { launchSingleTop = true } },
             onCreateGroup = { name, type, icon, members, currency ->
                 shared.createGroup(name, type, icon, members, currency) { nav.navigate(PtutRoute.SharedGroup(it, invite = true)) }
@@ -204,6 +207,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
                 onSelect = group::showTab,
                 balances = balances,
                 onSimplify = who::setSimplify,
+                onSettleMine = { from, to, amount -> nav.navigate(PtutRoute.RecordPayment(groupId, from, to, amount)) { launchSingleTop = true } },
                 activity = activityState,
             ),
         )
@@ -213,7 +217,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
         val route = entry.toRoute<PtutRoute.AddSharedExpense>()
         // Koin's parameters do not carry a null, so a new expense travels as "".
         val add = koinViewModel<AddExpenseViewModel> {
-            parametersOf(route.groupId, route.expenseId.orEmpty(), route.transactionId.orEmpty(), route.amount.orEmpty(), route.description.orEmpty(), route.payerMemberId.orEmpty())
+            parametersOf(route.groupId, route.expenseId.orEmpty(), route.transactionId.orEmpty(), route.prefill())
         }
         val state by add.uiState.collectAsStateWithLifecycle()
         val saved by add.isSaved.collectAsStateWithLifecycle()
@@ -233,12 +237,14 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
                 onPayer = add::setPayer,
                 onQuickSplit = add::setQuickSplit,
                 onQuickPayer = add::setQuickPayer,
+                onIncluded = add::setIncluded,
                 onOpenSplit = add::openSplit,
                 onSplitMode = add::setSplitMode,
                 onWeight = add::setWeight,
                 onGiveLeft = add::giveLeftToLastEdited,
                 onSave = add::save,
                 onRemove = { add.remove(onRemoved = close) },
+                onChangeGroup = { onSplit(SplitDraft(route.with(add.carried()), amount = add.amountShown())) },
             ),
             offerSplitOptions = koinInject<ReleaseSwitches>().v2,
         )
@@ -316,3 +322,29 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController) {
         SharedActivityView(uiState = state, onBack = { nav.popFrom(entry) }, onFilter = activity::show)
     }
 }
+
+private fun PtutRoute.AddSharedExpense.prefill() = ExpensePrefill(
+    amount = amount,
+    description = description,
+    payerMemberId = payerMemberId,
+    currency = currency,
+    occurredAtEpochMillis = occurredAt?.toLongOrNull(),
+    categoryId = categoryId,
+    subCategoryId = subCategoryId,
+    note = note,
+    rate = rate,
+)
+
+/** The same bill, still in its group, with what the form holds now. */
+private fun PtutRoute.AddSharedExpense.with(typed: ExpensePrefill) = PtutRoute.AddSharedExpense(
+    groupId = groupId,
+    transactionId = transactionId,
+    amount = typed.amount,
+    description = typed.description,
+    currency = typed.currency,
+    occurredAt = typed.occurredAtEpochMillis?.toString(),
+    categoryId = typed.categoryId,
+    subCategoryId = typed.subCategoryId,
+    note = typed.note,
+    rate = typed.rate,
+)

@@ -3,6 +3,7 @@ package com.ptut.expense.domain.shared
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeMoney
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatDigits
 import com.ptut.expense.domain.groupThousands
 import com.ptut.expense.domain.plainDigits
@@ -213,6 +214,9 @@ fun formatMinor(amountMinor: Long, currency: Currency): String {
     val sign = if (amountMinor < 0) "−" else ""
     return "$sign${currency.symbol}${Satang.ofMinorUnits(amountMinor).formatDigits(currency.toHomeMoney())}"
 }
+
+/** [formatMinor] with the decimals only when there are some: "฿295", "฿98.34". */
+fun formatMinorCompact(amountMinor: Long, currency: Currency): String = Satang.ofMinorUnits(amountMinor).formatCompact(currency.toHomeMoney())
 
 /** An amount as a field holds it: 0–9 and '.', no symbol, sign or grouping. */
 fun Currency.typedText(minor: Long): String = Satang.ofMinorUnits(minor).plainDigits(toHomeMoney()).filter { it.isDigit() || it == '.' }

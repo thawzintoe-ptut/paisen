@@ -72,7 +72,7 @@ fun SkyTransactionRow(
     /** The record's id, so its circle and amount grow into the record when the row is opened. */
     sharedId: String? = null,
 ) {
-    val tint = categoryTint(categoryColor)
+    val tint = categoryTint(categoryColor, icon)
     val type = MaterialTheme.ptutType
     Row(
         modifier = modifier

@@ -5,7 +5,7 @@ import androidx.compose.ui.unit.dp
 /**
  * The handoff's gaps. The t-shirt names are the 8dp ramp the layout leans on; the numbered
  * ones are the off-ramp steps the design also uses, named for their value because there is
- * no room left in a six-step scale for eight more. Raw Dp literals do not belong in reusable UI.
+ * no room left in a six-step scale for more. Raw Dp literals do not belong in reusable UI.
  */
 object Spacing {
     /** For the arm of a conditional gap that adds nothing. */
@@ -21,17 +21,13 @@ object Spacing {
     val s2 = 2.dp
     val s6 = 6.dp
     val s10 = 10.dp
-    val s11 = 11.dp
     val s12 = 12.dp
     val s13 = 13.dp
     val s14 = 14.dp
     val s15 = 15.dp
     val s18 = 18.dp
     val s20 = 20.dp
-    val s22 = 22.dp
-    val s26 = 26.dp
     val s28 = 28.dp
-    val s34 = 34.dp
 }
 
 /** Fixed sizes the layout leans on. Same reason as [Spacing]: no literals in the UI. */

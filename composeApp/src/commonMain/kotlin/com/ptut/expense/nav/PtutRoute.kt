@@ -172,6 +172,7 @@ sealed interface PtutRoute {
     /**
      * #183, with p29's split options inside it. [expenseId] edits an expense; null adds one.
      * [amount] ("600.00") and [description] prefill a new one from Siri or Quick add (#206).
+     * [currency] and what follows come only with a bill carried over from Quick add or another group.
      */
     @Serializable
     data class AddSharedExpense(
@@ -182,6 +183,13 @@ sealed interface PtutRoute {
         val description: String? = null,
         /** #94: the member the wheel landed on, who pays. */
         val payerMemberId: String? = null,
+        val currency: String? = null,
+        /** Epoch milliseconds. */
+        val occurredAt: String? = null,
+        val categoryId: String? = null,
+        val subCategoryId: String? = null,
+        val note: String? = null,
+        val rate: String? = null,
     ) : PtutRoute
 
     /** #184, opened by BALANCES on a group. */
