@@ -102,7 +102,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
     if (state == null) {
         Column(modifier.fillMaxSize().skyGround().imePadding()) {
             SkyTopBar(title = words.title, onBack = actions.onBack)
-            GroupGone(status = text.shared.expense.goneStatus)
+            if (uiState == RepeatExpenseUiState.Missing) GroupGone(status = text.shared.expense.goneStatus)
         }
         return
     }
@@ -116,7 +116,7 @@ fun RepeatExpenseView(uiState: RepeatExpenseUiState, actions: RepeatExpenseActio
     AskBeforeLeaving(changed = asksFirst, onAsk = { sheet = SHEET_DISCARD })
 
     val scroll = rememberScrollState()
-    Column(modifier.fillMaxSize().skyGround()) {
+    Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(title = words.title, onBack = { if (asksFirst) sheet = SHEET_DISCARD else actions.onBack() })
         Column(
             modifier = Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md),

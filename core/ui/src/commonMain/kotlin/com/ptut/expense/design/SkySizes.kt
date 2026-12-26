@@ -144,8 +144,18 @@ object SkySizes {
     /** The shared "Pay me" picture: wide enough that its QR stays over half the width. */
     val payMeCard = 320.dp
 
-    /** p31's payer and payee, the largest initials v2 draws. */
+    /** p31's payer and payee, the largest picture of a person. */
     val payAvatar = 64.dp
+
+    /** A person in a row or a grid of faces: the picture, the least a cell is wide, and the most its name is. */
+    val face = 52.dp
+    val faceCell = 72.dp
+    val faceName = 88.dp
+
+    /** The tick on a face, the ring round it or round you, and a face in a small pile at a row's end. */
+    val faceTick = 20.dp
+    val faceRing = 2.dp
+    val faceSmall = 28.dp
 
     /** The waiting arc over the slot (p33), drawn at the size that page shows it. */
     val waitingArc = 64.dp

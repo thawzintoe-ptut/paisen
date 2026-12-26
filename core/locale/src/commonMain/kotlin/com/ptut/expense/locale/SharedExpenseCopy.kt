@@ -57,9 +57,7 @@ data class SharedExpenseCopy(
     val quickOtherFull: (String) -> String = { name -> "$name is owed the full amount" },
     val quickFull: String = "Owed the full amount",
     val moreOptions: String = "More options",
-    /** The sheet for a group of three or more: who paid, and a tick for everyone in it. */
-    val whoIsIn: String = "Who paid and who's in",
-    val splitBetween: String = "Split equally between",
+    /** Under the face of someone left out of a bill. */
     val notInThisOne: String = "Not in this one",
     /** Said before the save, because the group shows only your part. */
     val alsoInHistory: (String) -> String = { amount -> "The full $amount also goes in your History" },
@@ -122,8 +120,6 @@ val BurmeseSharedExpense = SharedExpenseCopy(
     quickOtherFull = { name -> "$name ပေးခဲ့၊ အကုန် ပြန်ရမယ်" },
     quickFull = "အကုန် ပြန်ရမယ်",
     moreOptions = "တခြား ခွဲပုံများ",
-    whoIsIn = "ဘယ်သူပေးပြီး ဘယ်သူတွေ ပါလဲ",
-    splitBetween = "တူတူခွဲမယ့်သူတွေ",
     notInThisOne = "ဒါမှာ မပါဘူး",
     alsoInHistory = { amount -> "$amount အပြည့်ကို သင့်မှတ်တမ်းမှာလည်း ထည့်မယ်" },
     leavesHistory = { name -> "$name ပေးထားလို့ ဒါကို သင့်မှတ်တမ်းကနေ ဖယ်မယ်" },
@@ -251,8 +247,6 @@ val ThaiSharedExpense = SharedExpenseCopy(
     quickOtherFull = { name -> "$name จะได้รับเต็มจำนวน" },
     quickFull = "ได้รับเต็มจำนวน",
     moreOptions = "ตัวเลือกเพิ่มเติม",
-    whoIsIn = "ใครจ่ายและใครร่วมหาร",
-    splitBetween = "หารเท่ากันระหว่าง",
     notInThisOne = "ไม่ร่วมรายการนี้",
     alsoInHistory = { amount -> "ยอดเต็ม $amount จะอยู่ในประวัติของคุณด้วย" },
     leavesHistory = { name -> "$name เป็นคนจ่าย รายการนี้จะออกจากประวัติของคุณ" },

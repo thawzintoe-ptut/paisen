@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -37,9 +38,9 @@ import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.ui.sky.AskBeforeLeaving
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
-import com.ptut.expense.ui.sky.SkyButtonKind
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyTextAction
+import com.ptut.expense.ui.sky.largeText
 
 /** What the sheet asks [SplitWithViewModel] for; each answers with the group the bill goes to. */
 data class SplitWithActions(
@@ -48,7 +49,7 @@ data class SplitWithActions(
 )
 
 /**
- * Asks who a bill is split with, over the screen it came from. Groups and people first; with nobody
+ * Asks who a bill is split with, over the screen it came from. People and groups first; with nobody
  * to pick it opens on typing a name.
  */
 @Composable
@@ -111,20 +112,36 @@ private fun ColumnScope.Choices(state: SplitWithUiState, onGroup: (String) -> Un
     val text = LocalCopy.current.shared
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         SkyLoadingRows(loading = state.loading, rows = LOADING_ROWS, modifier = Modifier.padding(top = Spacing.sm))
+        if (!state.loading) {
+            SectionLabel(text.people)
+            PeopleGrid(state.people, onPerson = onPerson, onNew = onNew)
+        }
         if (state.groups.isNotEmpty()) {
             SectionLabel(text.split.groups)
-            state.groups.forEach { group ->
-                ChoiceRow(title = group.name, detail = group.detail, onClick = { onGroup(group.id) }) { GroupTile(icon = group.icon, name = group.name) }
-            }
-        }
-        if (state.people.isNotEmpty()) {
-            SectionLabel(text.people)
-            state.people.forEach { person ->
-                ChoiceRow(title = person.name, detail = text.split.justTwo, onClick = { onPerson(person) }) { MemberAvatar(label = initialOf(person.name), isMe = false) }
-            }
+            state.groups.forEach { group -> GroupChoiceRow(group, onClick = { onGroup(group.id) }) }
         }
     }
-    SkyButton(text.split.someoneNew, onClick = onNew, kind = SkyButtonKind.Second, enabled = !state.loading, modifier = Modifier.fillMaxWidth().padding(top = Spacing.md))
+}
+
+/** A face per person, and a place for someone new after the last one. */
+@Composable
+private fun PeopleGrid(people: List<SplitPersonUiModel>, onPerson: (SplitPersonUiModel) -> Unit, onNew: () -> Unit) {
+    val text = LocalCopy.current.shared.split
+    val columns = if (largeText) GRID_COLUMNS_LARGE_TEXT else GRID_COLUMNS
+    // Null is the place for someone new.
+    (people + null).chunked(columns).forEach { row ->
+        Row(Modifier.fillMaxWidth()) {
+            row.forEach { person ->
+                val cell = Modifier.weight(1f).tappable(PtutRadii.r12, Role.Button) { if (person != null) onPerson(person) else onNew() }.padding(vertical = Spacing.xs)
+                if (person != null) {
+                    PersonFace(name = person.name, modifier = cell, spoken = "${person.name}, ${text.justTwo}")
+                } else {
+                    NewPersonFace(text.someoneNew, modifier = cell)
+                }
+            }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
 }
 
 @Composable
@@ -136,7 +153,7 @@ private fun SectionLabel(label: String) = Text(
 )
 
 @Composable
-private fun ChoiceRow(title: String, detail: String, onClick: () -> Unit, leading: @Composable () -> Unit) {
+private fun GroupChoiceRow(group: SplitGroupUiModel, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -146,11 +163,12 @@ private fun ChoiceRow(title: String, detail: String, onClick: () -> Unit, leadin
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading()
+        GroupTile(icon = group.icon, name = group.name)
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(group.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(group.detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        FacePile(group.faces)
         Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
     }
 }
@@ -169,8 +187,7 @@ private fun ColumnScope.NewNames(
     var typed by rememberSaveable { mutableStateOf("") }
     // Null follows the names; typed text stays as it was typed.
     var called by rememberSaveable { mutableStateOf<String?>(null) }
-    // A name still in the field counts, unless it is one already added.
-    val members = if (chosen.any { it.name.equals(typed.trim(), ignoreCase = true) }) chosen.toList() else chosen.withTyped(typed)
+    val members = chosen.withTyped(typed)
     val groupName = called ?: members.joinToString(", ") { it.name }.take(SharedTextLimits.GROUP_NAME)
 
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -198,3 +215,5 @@ private fun ColumnScope.NewNames(
 }
 
 private const val LOADING_ROWS = 3
+private const val GRID_COLUMNS = 4
+private const val GRID_COLUMNS_LARGE_TEXT = 2

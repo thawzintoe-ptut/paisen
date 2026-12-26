@@ -104,6 +104,20 @@ class GroupDetailViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a group opened before the groups are read is loading and only then gone`() = runTest {
+        val repository = FakeSharedRepository().notReadYet()
+        val viewModel = GroupDetailViewModelFor("g1", repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(GroupDetailUiState.Loading, viewModel.uiState.value)
+
+        repository.withoutGroups()
+        runCurrent()
+
+        assertEquals(GroupDetailUiState.Missing, viewModel.uiState.value)
+    }
+
+    @Test
     fun `the screen shows the group it opened`() = runTest {
         val state = loaded()
 

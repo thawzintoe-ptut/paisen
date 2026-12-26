@@ -64,7 +64,7 @@ fun PeopleView(
                 modifier = Modifier.padding(horizontal = Spacing.sm),
             )
         }
-        if (uiState.rows.isEmpty()) {
+        if (uiState.rows.isEmpty() && !uiState.loading) {
             item {
                 Text(
                     if (uiState.query.isBlank()) text.person.noPeople else text.person.noMatch,
@@ -129,8 +129,8 @@ private fun PeopleRow(row: PeopleRowUiModel, onClick: (() -> Unit)?, modifier: M
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // #201: only the initial fades; the words keep full contrast.
-        MemberAvatar(label = row.initial, isMe = false, modifier = if (row.archived) Modifier.alpha(ARCHIVED_ALPHA) else Modifier)
+        // #201: only the picture fades; the words keep full contrast.
+        MemberAvatar(row.name, modifier = if (row.archived) Modifier.alpha(ARCHIVED_ALPHA) else Modifier)
         Column(Modifier.weight(1f)) {
             SkyName(row.name)
             Text(row.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -79,7 +79,7 @@ internal class GroupDetailMapper(private val categories: List<Category>) {
             balanceLabel = when (net.tone()) {
                 BalanceTone.Owed -> text.detail.owedHere
                 BalanceTone.Owe -> text.detail.oweHere
-                BalanceTone.Settled -> text.detail.settledHere
+                BalanceTone.Settled -> if (settleUp != null) text.evenOut else text.detail.settledHere
             },
             balance = net.magnitude(),
             tone = net.tone(),
@@ -107,19 +107,17 @@ internal class GroupDetailMapper(private val categories: List<Category>) {
                 RepeatRowUiModel(id = rule.id, name = rule.description, line = "${rule.anchorLine()}${Separators.DOT}${amount.formatCompact(money)}")
             },
             others = group.activeMembers.filterNot { group.isMe(it.id) }.map { member ->
-                GroupPersonUiModel(member.id, member.name, settled = (balances[member.id] ?: Satang.Zero) == Satang.Zero)
+                GroupPersonUiModel(member.id, group.displayName(member.id), avatarName = member.name, settled = (balances[member.id] ?: Satang.Zero) == Satang.Zero)
             },
             addable = addable,
         )
     }
 
-    /** You first, as "You"; everyone else by their initial. */
-    private fun SharedGroup.chips(): List<MemberChipUiModel> {
-        val you = AppText.copy.common.you
-        return activeMembers
+    /** You first, as "You"; everyone else by their name. */
+    private fun SharedGroup.chips(): List<MemberChipUiModel> =
+        activeMembers
             .sortedBy { !isMe(it.id) }
-            .map { MemberChipUiModel(it.id, if (isMe(it.id)) you else it.initial(), isMe(it.id), name = if (isMe(it.id)) you else it.name) }
-    }
+            .map { MemberChipUiModel(it.id, name = displayName(it.id), avatarName = it.name, isMe = isMe(it.id)) }
 
     /** #63: settle with the other side of the largest debt that involves you. */
     private fun GroupDetail.settleUpRow(): SettleUpUiModel? = settleUp?.let { transfer ->

@@ -58,16 +58,17 @@ data class PaymentForm(
 data class AskToPayUiModel(val label: String, val message: String)
 
 sealed interface RecordPaymentUiState {
+    /** The groups are not read yet; "gone" waits for the real answer, as on the group's own screen. */
+    data object Loading : RecordPaymentUiState
+
     data object Missing : RecordPaymentUiState
 
     data class Ready(
         val form: PaymentForm,
         val fromName: String,
-        val fromLabel: String,
-        val fromIsMe: Boolean,
+        val fromAvatar: String,
         val toName: String,
-        val toLabel: String,
-        val toIsMe: Boolean,
+        val toAvatar: String,
         val groupName: String,
         /** #48: the group's own money, drawn before the amount. */
         val symbol: String,
@@ -162,7 +163,7 @@ class RecordPaymentViewModel(
     }
 
     val uiState: StateFlow<RecordPaymentUiState> = combine(snapshot, form, opened) { snapshot, form, opened ->
-        val between = between(snapshot) ?: return@combine RecordPaymentUiState.Missing
+        val between = between(snapshot) ?: return@combine if (snapshot.read) RecordPaymentUiState.Missing else RecordPaymentUiState.Loading
         val (group, owed) = between
         val paying = amountOf(form, group)
         val fromName = group.displayName(fromMemberId)
@@ -173,11 +174,9 @@ class RecordPaymentViewModel(
         RecordPaymentUiState.Ready(
             form = form,
             fromName = fromName,
-            fromLabel = group.member(fromMemberId)?.initial().orEmpty(),
-            fromIsMe = group.isMe(fromMemberId),
+            fromAvatar = group.avatarName(fromMemberId),
             toName = toName,
-            toLabel = group.member(toMemberId)?.initial().orEmpty(),
-            toIsMe = group.isMe(toMemberId),
+            toAvatar = group.avatarName(toMemberId),
             groupName = group.name,
             symbol = money.symbol,
             fullBalanceLine = if (owed > Satang.Zero) text.fullBalance else text.nothingOwed,
@@ -196,7 +195,7 @@ class RecordPaymentViewModel(
             failedTitle = if (form.failed) text.didntSave((paying ?: Satang.Zero).formatCompact(money)) else null,
             failedBody = if (form.failed) (if (owedAtOpen.let { it != null && it != owed }) text.balanceChanged else text.keptTyped) else null,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RecordPaymentUiState.Missing)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RecordPaymentUiState.Loading)
 
     fun setAmount(text: String) = form.update { it.copy(amountText = cleanAmount(text, currency())) }
 

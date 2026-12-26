@@ -75,7 +75,8 @@ fun WhoPaysWhomView(
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize().skyGround()) {
         SkyTopBar(title = text.whoPaysWhom, onBack = onBack)
-        val state = uiState as? WhoPaysWhomUiState.Loaded ?: return@Column GroupGone(status = text.detail.goneStatus)
+        if (uiState == WhoPaysWhomUiState.Missing) GroupGone(status = text.detail.goneStatus)
+        val state = uiState as? WhoPaysWhomUiState.Loaded ?: return@Column
         Column(Modifier.weight(1f).verticalScroll(scroll)) {
             WhoPaysWhomContent(state, onSimplify = onSimplify, onSettle = onSettle, onSettleMine = onSettleMine) { card ->
                 if (offerPayMe && card.toIsMe) {
@@ -196,10 +197,10 @@ private fun PaymentCard(card: PaymentCardUiModel, onClick: () -> Unit, badge: St
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
-        MemberAvatar(label = card.fromLabel, isMe = card.fromIsMe)
+        MemberAvatar(card.fromAvatar, ringed = card.fromIsMe)
         SkyHairline(Modifier.weight(0.4f))
         Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
-        MemberAvatar(label = card.toLabel, isMe = card.toIsMe)
+        MemberAvatar(card.toAvatar, ringed = card.toIsMe)
         // Burmese sentences run long ("hgyugtyu က sheilarzune ကို ပေးမယ်"): two lines, never cut.
         Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.End) {
             Text(card.sentence, style = MaterialTheme.typography.bodySmall, color = card.tone.ink(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)

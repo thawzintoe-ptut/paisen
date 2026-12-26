@@ -651,7 +651,7 @@ private fun RemovePeopleSheet(others: List<GroupPersonUiModel>, onRemove: (id: S
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
                 ) {
-                    MemberAvatar(label = other.name.trim().firstOrNull()?.uppercase() ?: "?", isMe = false)
+                    MemberAvatar(other.avatarName)
                     Text(other.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                     SkyTextAction(label = text.shared.expense.remove, onClick = { asking = other.id }, enabled = true, ink = MaterialTheme.ptut.warnInk)
                 }

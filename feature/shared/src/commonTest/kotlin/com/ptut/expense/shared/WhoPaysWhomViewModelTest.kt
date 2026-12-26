@@ -53,6 +53,10 @@ class WhoPaysWhomViewModelTest : ViewModelTest() {
     private fun TestScope.loaded(planOn: Boolean = true, group: SharedGroup = this@WhoPaysWhomViewModelTest.group): WhoPaysWhomUiState.Loaded {
         val repository = FakeSharedRepository(group)
         repository.snapshot.value = repository.snapshot.value.copy(expenseVersions = listOf(dinner))
+        return assertIs<WhoPaysWhomUiState.Loaded>(viewModel(repository, planOn).uiState.value)
+    }
+
+    private fun TestScope.viewModel(repository: FakeSharedRepository, planOn: Boolean = false): WhoPaysWhomViewModel {
         val who = WhoPaysWhomViewModel(
             groupId = "g1",
             observeSnapshot = ObserveSharedSnapshotUseCase(repository),
@@ -65,7 +69,19 @@ class WhoPaysWhomViewModelTest : ViewModelTest() {
         )
         backgroundScope.launch { who.uiState.collect {} }
         runCurrent()
-        return assertIs<WhoPaysWhomUiState.Loaded>(who.uiState.value)
+        return who
+    }
+
+    @Test
+    fun `balances opened before the groups are read are loading and only then gone`() = runTest {
+        val repository = FakeSharedRepository().notReadYet()
+        val who = viewModel(repository)
+        assertEquals(WhoPaysWhomUiState.Loading, who.uiState.value)
+
+        repository.withoutGroups()
+        runCurrent()
+
+        assertEquals(WhoPaysWhomUiState.Missing, who.uiState.value)
     }
 
     @Test

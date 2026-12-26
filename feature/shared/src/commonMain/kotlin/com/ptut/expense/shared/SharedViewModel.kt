@@ -41,10 +41,13 @@ import com.ptut.expense.sync.SyncHealth
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -56,6 +59,8 @@ data class SharedGroupRowUiModel(
     val word: String,
     val amount: String,
     val tone: BalanceTone,
+    /** The green label: there are bills here, and no payment left is yours. */
+    val settled: Boolean,
     /** "Mali added 2": what others wrote since this phone last opened the group (research finding 5). */
     val news: String? = null,
 )
@@ -75,8 +80,15 @@ data class OverallUiModel(
     val showHalves: Boolean = oweLine != null,
 )
 
-/** One person on the People card: one row per money you share with them (#48). */
-data class SharedPersonUiModel(val name: String, val initial: String, val word: String, val amount: String, val tone: BalanceTone)
+/** One person on the People card: one face per money you share with them (#48). */
+data class SharedPersonUiModel(
+    val name: String,
+    val word: String,
+    val amount: String,
+    val tone: BalanceTone,
+    /** The green tick: you have shared something, and nothing of it is open. */
+    val settled: Boolean,
+)
 
 /** The one payment to make next: the largest you owe, and the record-payment screen it opens. */
 data class PayNextUiModel(
@@ -109,8 +121,6 @@ sealed interface SharedUiState {
         /** One per money the groups count in, the home's first; two moneys are never one figure (#48). */
         val overall: List<OverallUiModel>,
         val groups: List<SharedGroupRowUiModel>,
-        /** "and Mali": the people past the first three, whom the People card does not list; null when it lists them all. */
-        val otherPeople: String? = null,
         val knownPeople: List<Person>,
         val people: List<SharedPersonUiModel> = emptyList(),
         /** Null while you owe nobody. */
@@ -141,14 +151,17 @@ class SharedViewModel(
     private val toasts: ToastMessages? = null,
     /** #115: a count per group made here. */
     private val usage: UsageLog = UsageLog.None,
+    /** Where the snapshot is mapped; tests hand in their own. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    private val snapshot = observeSnapshot()
     private val query = MutableStateFlow("")
 
     // Polling rides on the status flow, so the five-flow combine below stays typed.
     private val polledStatus = combine(observeSyncStatus(), pollSync()) { status, _ -> status }
 
-    val uiState: StateFlow<SharedUiState> = combine(observeSnapshot(), query, polledStatus, observeRefused()) { snapshot, query, status, refused ->
+    val uiState: StateFlow<SharedUiState> = combine(snapshot, query, polledStatus, observeRefused()) { snapshot, query, status, refused ->
         // A group still here shows its own refusals on its screen; only the ones left behind show here.
         val here = snapshot.groups.map { it.id }.toSet()
         val lost = refused.filterNot { it.groupId in here }.map { it.lostLine() }
@@ -160,7 +173,7 @@ class SharedViewModel(
         } else {
             getSharedHome(snapshot, query).ready(snapshot, query).copy(syncLine = status.line(), signedOut = status.health == SyncHealth.SignedOut, lost = lost)
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SharedUiState.Loading)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), SharedUiState.Loading)
 
     fun dismissLost(id: String) {
         viewModelScope.launch {
@@ -201,7 +214,7 @@ class SharedViewModel(
         creating = true
         viewModelScope.launch {
             try {
-                runSuspendCatching { createGroupUseCase(name, type, icon, members, currency) }
+                runSuspendCatching { createGroupUseCase(name, type, icon, members, currency).also { snapshot.awaitGroup(it) } }
                     .onSuccess { usage.log(UsageEvent.GroupCreated) }
                     .onSuccess(onCreated)
                     .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
@@ -219,7 +232,7 @@ class SharedViewModel(
         adding = true
         viewModelScope.launch {
             try {
-                runSuspendCatching { createPersonGroup(name, personId, GroupType.Other.defaultIcon()) }
+                runSuspendCatching { createPersonGroup(name, personId, GroupType.Other.defaultIcon()).also { snapshot.awaitGroup(it) } }
                     .onSuccess { usage.log(UsageEvent.GroupCreated) }
                     .onSuccess(onCreated)
                     .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
@@ -233,8 +246,12 @@ class SharedViewModel(
 
     private fun SharedHome.ready(snapshot: SharedSnapshot, query: String): SharedUiState.Ready {
         val text = AppText.copy.shared
+        val emptyGroups = groups.filter { it.isEmpty }.map { it.group.id }.toSet()
+        val sharedBefore = people.filterNot { emptyGroups.containsAll(it.groupIds) }.map { it.key }.toSet()
         val groupRows = groups.map { summary ->
             val group = summary.group
+            // Never "settled up" over a payment still to make: a zero net shows the part I owe.
+            val balance = summary.net - summary.hiddenDebt
             val detail = buildList {
                 // A group named after its one other person would say that name twice.
                 val other = summary.others.singleOrNull()?.name?.takeIf { it != group.name }
@@ -248,34 +265,29 @@ class SharedViewModel(
                 name = group.name,
                 icon = group.icon,
                 detail = detail,
-                word = when (summary.net.tone()) {
+                word = when (balance.tone()) {
                     BalanceTone.Owed -> text.youAreOwed
                     BalanceTone.Owe -> text.youOwe
-                    BalanceTone.Settled -> text.settledUp
+                    BalanceTone.Settled -> if (summary.isEmpty) text.detail.nothingToSettle else text.settledUp
                 },
-                amount = summary.net.magnitude().format(group.moneyFormat()),
-                tone = summary.net.tone(),
+                amount = balance.magnitude().format(group.moneyFormat()),
+                tone = balance.tone(),
+                settled = balance == Satang.Zero && !summary.isEmpty,
                 news = summary.newFrom.takeIf { it.isNotEmpty() }?.let { authors ->
                     authors.distinct().singleOrNull()?.let { text.home.addedSince(group.displayName(it), authors.size) }
                         ?: text.home.newSince(authors.size)
                 },
             )
         }
-        val shown = people.withoutRepeats()
         return SharedUiState.Ready(
             overall = overall.map { it.uiModel() },
             groups = groupRows,
-            otherPeople = othersLine(shown.map { it.name }),
             knownPeople = knownPeople,
-            people = shown.map { it.uiModel() },
+            people = people.openFirst().map { it.uiModel(sharedBefore = it.key in sharedBefore) },
             payNext = payNext(snapshot),
             query = query,
         )
     }
-
-    /** Names the card does not list. Someone who owes in two moneys has two rows, so a name can already be up there. */
-    private fun othersLine(names: List<String>): String? =
-        (names.distinct() - names.take(PEOPLE_SHOWN).toSet()).takeIf { it.isNotEmpty() }?.let { AppText.copy.shared.home.andOthers(it.joinToString(", ")) }
 
     /**
      * The largest debt in the home's money, else in the first money you owe in; the line counts
@@ -297,7 +309,7 @@ class SharedViewModel(
         // One row per person per money, so count people, not rows.
         val others = owed.map { it.key }.distinct().count { it != first.key }
         return PayNextUiModel(
-            title = text.pay(member.name, debt.magnitude().format(group.moneyFormat())),
+            title = text.pay(group.displayName(member.id), debt.magnitude().format(group.moneyFormat())),
             line = if (others == 0) null else text.andMore(others),
             groupId = group.id,
             fromMemberId = checkNotNull(group.meMemberId),
@@ -307,12 +319,12 @@ class SharedViewModel(
     }
 }
 
-private fun PersonBalance.uiModel() = SharedPersonUiModel(
+private fun PersonBalance.uiModel(sharedBefore: Boolean) = SharedPersonUiModel(
     name = name,
-    initial = initialOf(name),
     word = amount.tone().personWord(),
     amount = amount.magnitude().format(Currencies.of(currency).toHomeMoney()),
     tone = amount.tone(),
+    settled = sharedBefore && amount == Satang.Zero,
 )
 
 private fun Overall.uiModel(): OverallUiModel {
@@ -322,7 +334,7 @@ private fun Overall.uiModel(): OverallUiModel {
         label = when (net.tone()) {
             BalanceTone.Owed -> text.overallOwed
             BalanceTone.Owe -> text.overallOwe
-            BalanceTone.Settled -> text.allSettledUp
+            BalanceTone.Settled -> if (youOwe > Satang.Zero) AppText.copy.shared.evenOut else text.allSettledUp
         },
         amount = net.magnitude(),
         money = money,
@@ -345,12 +357,12 @@ private fun RepeatRule.shortLine(): String {
     }
 }
 
-/** "Settled up" names no money, so a person has that row once, and only when square in every money. */
-private fun List<PersonBalance>.withoutRepeats(): List<PersonBalance> {
+/**
+ * Whoever has money open, then the settled ones. "Settled up" names no money, so a person is there
+ * once for it, and only when square in every money.
+ */
+private fun List<PersonBalance>.openFirst(): List<PersonBalance> {
     val open = filter { it.amount != Satang.Zero }
     val square = filter { it.amount == Satang.Zero && open.none { other -> other.key == it.key } }.distinctBy { it.key }
-    return filter { it in open || it in square }
+    return open + square
 }
-
-/** How many people the card on Shared lists. */
-internal const val PEOPLE_SHOWN = 3

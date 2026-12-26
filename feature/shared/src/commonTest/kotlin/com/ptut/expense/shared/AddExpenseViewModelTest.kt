@@ -16,7 +16,9 @@ import com.ptut.expense.domain.shared.SharedTextLimits
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
+import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
+import com.ptut.expense.ui.ToastTone
 import com.ptut.expense.ui.inAppLanguage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
@@ -261,7 +263,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
 
         assertTrue(viewModel.ready().canSave)
         assertEquals("240", viewModel.ready().form.amountText)
-        assertEquals(AppText.copy.shared.expense.didntSave, toasts.messages.first().text)
+        assertEquals(ToastMessage(AppText.copy.shared.expense.didntSave, ToastTone.Error), toasts.messages.first())
         assertEquals(0, closed)
 
         repository.gate.complete(Unit)
@@ -285,7 +287,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertTrue(viewModel.ready().canSave)
-        assertEquals(AppText.copy.shared.expense.changedElsewhere, toasts.messages.first().text)
+        assertEquals(ToastMessage(AppText.copy.shared.expense.changedElsewhere, ToastTone.Error), toasts.messages.first())
         assertFalse(viewModel.isSaved.value)
 
         repository.gate.complete(Unit)
@@ -294,6 +296,18 @@ class AddExpenseViewModelTest : ViewModelTest() {
 
         assertEquals("v9", repository.expenses.single().baseVersionId)
         assertTrue(viewModel.isSaved.value)
+    }
+
+    @Test
+    fun `opening an expense someone removed says so without the tick of a save`() = runTest {
+        val repository = FakeSharedRepository()
+        repository.snapshot.value = repository.snapshot.value.copy(expenseVersions = listOf(flat12.dinner(paidBy = "me", wholeMinor = 48_000).copy(removed = true)))
+        val toasts = ToastMessages()
+        val viewModel = addExpenseViewModel(groupId = "g1", expenseId = "g1-dinner", repository = repository, categories = Category.seed(), toasts = toasts)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        assertEquals(ToastMessage(AppText.copy.shared.expense.openedRemoved, ToastTone.Deleted), toasts.messages.first())
     }
 
     @Test
@@ -364,7 +378,7 @@ class AddExpenseViewModelTest : ViewModelTest() {
         val ready = viewModel.ready()
         assertEquals("aye", ready.form.payerMemberId)
         assertEquals(SplitMode.Shares, ready.form.splitMode)
-        assertTrue(ready.quick.rows.single { it.selected }.owe)
+        assertTrue(assertIs<QuickSplitUiModel.Rows>(ready.quick).rows.single { it.selected }.owe)
 
         repository.gate.complete(Unit)
         viewModel.save()
@@ -381,6 +395,156 @@ class AddExpenseViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertEquals(mapOf("me" to "1"), viewModel.ready().form.weightTexts)
+    }
+
+    @Test
+    fun `Equally on the card keeps who is out`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository(flatOfThree))
+        viewModel.setAmount("100")
+        viewModel.setIncluded("mali", included = false)
+        viewModel.pickMode(SplitMode.Equally)
+        runCurrent()
+
+        assertEquals(mapOf("me" to "1", "aye" to "1"), viewModel.ready().form.weightTexts)
+        assertEquals(false, viewModel.ready().form.splitOpen)
+    }
+
+    @Test
+    fun `Exact on the card opens Split options and Equally afterwards keeps who is out`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository(flatOfThree))
+        viewModel.setAmount("100")
+        viewModel.setIncluded("mali", included = false)
+        viewModel.pickMode(SplitMode.Exact)
+        runCurrent()
+        assertEquals(SplitMode.Exact to true, viewModel.ready().form.let { it.splitMode to it.splitOpen })
+
+        viewModel.setWeight("me", "70")
+        viewModel.openSplit(false)
+        viewModel.pickMode(SplitMode.Equally)
+        runCurrent()
+
+        assertEquals(SplitMode.Shares to mapOf("me" to "1", "aye" to "1"), viewModel.split())
+    }
+
+    @Test
+    fun `Equally on the card goes back to the equal split left last`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository(flatOfThree))
+        viewModel.setAmount("100")
+        viewModel.setIncluded("mali", included = false)
+        viewModel.pickMode(SplitMode.Exact)
+        viewModel.setSplitMode(SplitMode.Equally)
+        viewModel.pickMode(SplitMode.Exact)
+        viewModel.pickMode(SplitMode.Equally)
+        runCurrent()
+
+        assertEquals(SplitMode.Equally to emptyMap(), viewModel.split())
+    }
+
+    @Test
+    fun `a look at another mode keeps the parts typed in this one`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository())
+        viewModel.setAmount("100")
+        viewModel.setSplitMode(SplitMode.Percent)
+        viewModel.setWeight("me", "60")
+        viewModel.setWeight("aye", "40")
+        viewModel.setSplitMode(SplitMode.Exact)
+        runCurrent()
+        assertEquals(SplitMode.Exact to emptyMap(), viewModel.split())
+
+        viewModel.setSplitMode(SplitMode.Percent)
+        runCurrent()
+
+        assertEquals(SplitMode.Percent to mapOf("me" to "60", "aye" to "40"), viewModel.split())
+    }
+
+    @Test
+    fun `a quick row keeps the parts typed in Split options`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository())
+        viewModel.setAmount("100")
+        viewModel.setSplitMode(SplitMode.Exact)
+        viewModel.setWeight("me", "70")
+        viewModel.setWeight("aye", "30")
+        viewModel.setQuickSplit("me", QuickSplit.Equally)
+        runCurrent()
+        assertEquals(SplitMode.Equally to emptyMap(), viewModel.split())
+
+        viewModel.setSplitMode(SplitMode.Exact)
+        runCurrent()
+
+        assertEquals(SplitMode.Exact to mapOf("me" to "70", "aye" to "30"), viewModel.split())
+    }
+
+    @Test
+    fun `leaving Split options with nothing typed puts the old split back`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository(flatOfThree))
+        viewModel.setAmount("100")
+        viewModel.setIncluded("mali", included = false)
+        viewModel.pickMode(SplitMode.Exact)
+        viewModel.setSplitMode(SplitMode.Percent)
+        viewModel.openSplit(false)
+        runCurrent()
+
+        assertEquals(SplitMode.Shares to mapOf("me" to "1", "aye" to "1"), viewModel.split())
+    }
+
+    @Test
+    fun `leaving Split options half typed keeps what was typed`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository())
+        viewModel.setAmount("100")
+        viewModel.pickMode(SplitMode.Exact)
+        viewModel.setWeight("me", "30")
+        viewModel.openSplit(false)
+        runCurrent()
+
+        assertEquals(SplitMode.Exact to mapOf("me" to "30"), viewModel.split())
+    }
+
+    @Test
+    fun `a look at another mode of a saved expense is not a change`() = runTest {
+        val repository = FakeSharedRepository()
+        repository.snapshot.value = repository.snapshot.value.copy(expenseVersions = listOf(flat12.dinner(paidBy = "me", wholeMinor = 48_000)))
+        val viewModel = addExpenseViewModel(groupId = "g1", expenseId = "g1-dinner", repository = repository, categories = Category.seed())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        viewModel.setSplitMode(SplitMode.Exact)
+        runCurrent()
+        assertTrue(viewModel.ready().changed)
+
+        viewModel.setSplitMode(SplitMode.Equally)
+        runCurrent()
+
+        assertEquals(false, viewModel.ready().changed)
+    }
+
+    @Test
+    fun `a new currency also forgets the Exact amounts typed before another mode`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository())
+        viewModel.setAmount("100")
+        viewModel.setSplitMode(SplitMode.Exact)
+        viewModel.setWeight("me", "12.50")
+        viewModel.setSplitMode(SplitMode.Percent)
+        viewModel.setWeight("me", "60")
+        viewModel.setCurrency(Currencies.of("JPY"))
+        viewModel.setSplitMode(SplitMode.Exact)
+        runCurrent()
+        assertEquals(SplitMode.Exact to emptyMap(), viewModel.split())
+
+        viewModel.setSplitMode(SplitMode.Percent)
+        runCurrent()
+
+        assertEquals(SplitMode.Percent to mapOf("me" to "60"), viewModel.split())
+    }
+
+    @Test
+    fun `Shares on the card starts from who is already in`() = runTest {
+        val viewModel = viewModel(FakeSharedRepository(flatOfThree))
+        viewModel.setAmount("100")
+        viewModel.setIncluded("mali", included = false)
+        viewModel.pickMode(SplitMode.Shares)
+        runCurrent()
+
+        assertEquals(mapOf("me" to "1", "aye" to "1"), viewModel.ready().form.weightTexts)
+        assertTrue(viewModel.ready().form.splitOpen)
     }
 
     @Test
@@ -408,6 +572,21 @@ class AddExpenseViewModelTest : ViewModelTest() {
     }
 
     private fun AddExpenseViewModel.ready() = assertIs<AddExpenseUiState.Ready>(uiState.value)
+
+    private fun AddExpenseViewModel.split() = ready().form.let { it.splitMode to it.weightTexts }
+
+    /** "This group is gone" waits for the real answer, also when Android restores the screen first. */
+    @Test
+    fun `a bill opened before the groups are read is loading and only then gone`() = runTest {
+        val repository = FakeSharedRepository().notReadYet()
+        val viewModel = viewModel(repository)
+        assertEquals(AddExpenseUiState.Loading, viewModel.uiState.value)
+
+        repository.withoutGroups()
+        runCurrent()
+
+        assertEquals(AddExpenseUiState.Missing, viewModel.uiState.value)
+    }
 
     @Test
     fun `the wheel's pick opens as the payer and a name no longer in the group falls back to you`() = runTest {

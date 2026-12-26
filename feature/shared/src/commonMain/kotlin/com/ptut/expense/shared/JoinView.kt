@@ -91,7 +91,7 @@ fun JoinView(
                     Text(words.whichOne, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onSurface)
                     Intro(words.pickYours(uiState.groupName))
                     uiState.names.forEach { name ->
-                        NameRow(name.name, enabled = !uiState.joining, onClick = { asking = name.memberId })
+                        NameRow(name, enabled = !uiState.joining, onClick = { asking = name.memberId })
                     }
                     SkyButton(
                         words.notOnList,
@@ -151,7 +151,7 @@ fun JoinView(
 }
 
 @Composable
-private fun NameRow(name: String, enabled: Boolean, onClick: () -> Unit) {
+private fun NameRow(name: JoinNameUiModel, enabled: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -163,8 +163,8 @@ private fun NameRow(name: String, enabled: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
     ) {
-        MemberAvatar(label = initialOf(name), isMe = false)
-        Text(name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+        MemberAvatar(name.avatarName)
+        Text(name.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
 

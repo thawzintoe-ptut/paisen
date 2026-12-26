@@ -90,7 +90,7 @@ class GroupDetailViewModel(
     val uiState: StateFlow<GroupDetailUiState> = combine(snapshot, polledStatus, seenBefore, observeRefused()) { snapshot, status, seen, refused ->
         getGroupDetail(snapshot, groupId, seen)?.let { detail ->
             mapper.loaded(detail, status, syncAvailable = access.available).copy(addAgain = refused.firstOrNull { it.groupId == groupId }?.addAgain())
-        } ?: GroupDetailUiState.Missing
+        } ?: if (snapshot.read) GroupDetailUiState.Missing else GroupDetailUiState.Loading
     }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), firstFrame())
 
     /**

@@ -150,7 +150,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController, onSplit: (Spli
         val tab by group.tab.collectAsStateWithLifecycle()
         val who = koinViewModel<WhoPaysWhomViewModel> { parametersOf(groupId) }
         // Mapped only while Balances shows. Activity stays on: its tab counts what is new.
-        val balances = if (tab == GroupTab.Balances) who.uiState.collectAsStateWithLifecycle().value else WhoPaysWhomUiState.Missing
+        val balances = if (tab == GroupTab.Balances) who.uiState.collectAsStateWithLifecycle().value else WhoPaysWhomUiState.Loading
         val activity = koinViewModel<SharedActivityViewModel> { parametersOf(groupId) }
         val activityState by activity.uiState.collectAsStateWithLifecycle()
         val activitySince by group.activitySince.collectAsStateWithLifecycle()
@@ -244,6 +244,7 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController, onSplit: (Spli
                 onQuickSplit = add::setQuickSplit,
                 onQuickPayer = add::setQuickPayer,
                 onIncluded = add::setIncluded,
+                onPickMode = add::pickMode,
                 onOpenSplit = add::openSplit,
                 onSplitMode = add::setSplitMode,
                 onWeight = add::setWeight,

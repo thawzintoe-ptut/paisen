@@ -10,6 +10,7 @@ import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.shared.Person
 import com.ptut.expense.domain.shared.SharedSnapshot
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,13 +39,7 @@ class SplitWithViewModelTest : ViewModelTest() {
             payments = emptyList(),
             links = emptyMap(),
         )
-        val viewModel = SplitWithViewModel(
-            observeSnapshot = ObserveSharedSnapshotUseCase(repository),
-            createGroup = CreateGroupUseCase(repository),
-            createPersonGroup = CreatePersonGroupUseCase(repository),
-        )
-        backgroundScope.launch { viewModel.uiState.collect {} }
-        runCurrent()
+        val viewModel = viewModel(repository)
         val opened = mutableListOf<String>()
 
         viewModel.splitWithNew(listOf(NewMember("tom")), name = "tom") { opened += it }
@@ -52,5 +47,25 @@ class SplitWithViewModelTest : ViewModelTest() {
         runCurrent()
 
         assertEquals(listOf("tom", "tom"), opened)
+    }
+
+    @Test
+    fun `a group shows up to three of the others and never you`() = runTest {
+        val names = listOf("Aye", "Mali", "Ken", "Nok")
+        val five = flat12.copy(members = flat12.members.filter { it.id == "me" } + names.map { Member(id = it.lowercase(), groupId = "g1", name = it, personId = null) })
+        val viewModel = viewModel(FakeSharedRepository(five))
+
+        assertEquals(listOf("Aye", "Mali", "Ken"), viewModel.uiState.value.groups.single().faces)
+    }
+
+    private fun TestScope.viewModel(repository: FakeSharedRepository): SplitWithViewModel {
+        val viewModel = SplitWithViewModel(
+            observeSnapshot = ObserveSharedSnapshotUseCase(repository),
+            createGroup = CreateGroupUseCase(repository),
+            createPersonGroup = CreatePersonGroupUseCase(repository),
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        return viewModel
     }
 }

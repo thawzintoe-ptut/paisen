@@ -92,20 +92,21 @@ fun RecordPaymentView(
     val scroll = rememberScrollState()
     Column(modifier.fillMaxSize().skyGround().imePadding()) {
         SkyTopBar(title = words.title, onBack = leave, backIcon = PtutIcon.Close, backLabel = text.common.close)
-        if (state == null) return@Column GroupGone(status = text.shared.expense.goneStatus)
+        if (uiState == RecordPaymentUiState.Missing) GroupGone(status = text.shared.expense.goneStatus)
+        if (state == null) return@Column
         Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = Spacing.md)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = Spacing.sm),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Person(name = state.fromName, label = state.fromLabel, isMe = state.fromIsMe)
+                Person(name = state.fromName, avatarName = state.fromAvatar)
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = Spacing.sm)) {
                     if (ptutCrewOn) MoneyCrew(kind = CrewKind.Money, mood = CrewMood.Walk, width = SkySizes.crewSmall)
                     Text(words.paid, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                     SkyHairline(Modifier.width(SkySizes.payAvatar))
                 }
-                Person(name = state.toName, label = state.toLabel, isMe = state.toIsMe)
+                Person(name = state.toName, avatarName = state.toAvatar)
             }
             Row(Modifier.fillMaxWidth().padding(top = Spacing.md), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 Text(state.symbol, style = MaterialTheme.ptutType.heroSymbol, color = MaterialTheme.colorScheme.onSurface)
@@ -198,9 +199,9 @@ fun RecordPaymentView(
 }
 
 @Composable
-private fun Person(name: String, label: String, isMe: Boolean) {
+private fun Person(name: String, avatarName: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        MemberAvatar(label = label, isMe = isMe, size = SkySizes.payAvatar)
+        MemberAvatar(avatarName, size = SkySizes.payAvatar)
         Text(name, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(top = Spacing.xs))
     }
 }

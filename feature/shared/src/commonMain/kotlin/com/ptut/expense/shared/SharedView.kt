@@ -98,6 +98,8 @@ import com.ptut.expense.ui.sky.SkyKeyValueRow
 import com.ptut.expense.ui.sky.SkyLoadingRows
 import com.ptut.expense.ui.sky.SkyName
 import com.ptut.expense.ui.sky.SkySharedKey
+import com.ptut.expense.ui.sky.SkyStatusPill
+import com.ptut.expense.ui.sky.SkyStatusPillTone
 import com.ptut.expense.ui.sky.SkySubChip
 import com.ptut.expense.ui.sky.SkyTextAction
 import com.ptut.expense.ui.sky.SkyViewAllPill
@@ -311,7 +313,7 @@ private fun Balances(
             }
         }
         if (onOpenPeople != null) {
-            item { PeopleCard(state.people, others = state.otherPeople, onClick = onOpenPeople, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
+            item { PeopleCard(state.people, onClick = onOpenPeople, modifier = Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap)) }
         }
         item {
             Box(Modifier.padding(horizontal = Spacing.sm).padding(top = SkySizes.cardGap).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.s6)) {
@@ -365,8 +367,12 @@ private fun GroupRow(group: SharedGroupRowUiModel, onClick: () -> Unit, modifier
             },
             money = {
                 // Settled is a word, not ฿0.00.
-                if (group.tone != BalanceTone.Settled) SkyAmount(group.amount, color = group.tone.ink())
-                Text(group.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (group.settled) {
+                    SkyStatusPill(group.word, tone = SkyStatusPillTone.Good)
+                } else {
+                    if (group.tone != BalanceTone.Settled) SkyAmount(group.amount, color = group.tone.ink())
+                    Text(group.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             },
         )
     }
@@ -386,45 +392,33 @@ internal fun RowScope.WordsAndMoney(words: @Composable ColumnScope.() -> Unit, m
     }
 }
 
-/** Who you split with and where you stand with each. The whole card opens People, and "View all" shows the press. */
+/** Everyone you split with in one row that slides. The whole card opens People, and "View all" shows the press. */
 @Composable
-private fun PeopleCard(people: List<SharedPersonUiModel>, others: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun PeopleCard(people: List<SharedPersonUiModel>, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     TappableArea(CircleShape, Role.Button, onClick, modifier.fillMaxWidth().glassCard()) { press ->
-        Column(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.s6)) {
+        Column(Modifier.padding(vertical = Spacing.s6)) {
             SkyWordsAndPill(
                 words = { Text(LocalCopy.current.shared.people, style = MaterialTheme.ptutType.sectionTitle, color = scheme.onSurface) },
                 pill = { SkyViewAllPill(press = press) },
                 ink = scheme.onSurface,
-                modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget),
+                modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget).padding(horizontal = Spacing.sm),
                 press = press,
             )
-            people.take(PEOPLE_SHOWN).forEach { person ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().heightIn(min = SkySizes.transactionRow),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MemberAvatar(label = person.initial, isMe = false)
-                    WordsAndMoney(
-                        words = {
-                            SkyName(person.name)
-                            Text(person.word, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                        },
-                        money = { if (person.tone != BalanceTone.Settled) SkyAmount(person.amount, color = person.tone.ink()) },
-                    )
-                }
+            FaceRow {
+                people.forEach { PersonBalanceFace(it) }
             }
-            others?.let {
-                Text(
-                    text = it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = scheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(bottom = Spacing.xs),
-                )
-            }
+        }
+    }
+}
+
+/** The words, then the amount, while money is open. Settled is a tick, and still the word to a screen reader; nothing shared yet is neither. */
+@Composable
+private fun PersonBalanceFace(person: SharedPersonUiModel) {
+    PersonFace(name = person.name, ticked = person.settled, spoken = if (person.settled) "${person.name}, ${person.word}" else person.name) {
+        if (person.tone != BalanceTone.Settled) {
+            Text(person.word, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            SkyAmount(person.amount, color = person.tone.ink())
         }
     }
 }
@@ -632,9 +626,7 @@ internal fun PeoplePicker(people: List<Person>, chosen: SnapshotStateList<NewMem
             SkySubChip(
                 label = person.name,
                 selected = picked,
-                onClick = {
-                    if (picked) chosen.removeAll { it.personId == person.id } else chosen += NewMember(person.name, person.id)
-                },
+                onClick = { chosen.toggle(person) },
             )
         }
         chosen.filter { it.personId == null }.forEach { member ->
@@ -650,7 +642,7 @@ internal fun PeoplePicker(people: List<Person>, chosen: SnapshotStateList<NewMem
                 onTyped("")
             },
             // Two "Mali" rows look the same in every split picker, so a name already here is not added again.
-            enabled = typed.isNotBlank() && chosen.none { it.name.equals(typed.trim(), ignoreCase = true) },
+            enabled = typed.isNotBlank() && !chosen.hasName(typed.trim()),
             modifier = Modifier.padding(start = Spacing.s12),
         )
     }
@@ -662,8 +654,20 @@ internal val NewMembersSaver = listSaver<SnapshotStateList<NewMember>, String?>(
     restore = { saved -> saved.chunked(2).map { (name, person) -> NewMember(name.orEmpty(), person) }.toMutableStateList() },
 )
 
-/** What was picked, plus a name still in the field. */
-internal fun List<NewMember>.withTyped(typed: String): List<NewMember> = toList() + listOfNotNull(typed.trim().takeIf { it.isNotEmpty() }?.let { NewMember(it) })
+/** Taps [person] in or out. Their name typed before gives way, or they would join twice. */
+internal fun MutableList<NewMember>.toggle(person: Person) {
+    if (removeAll { it.personId == person.id }) return
+    removeAll { it.personId == null && it.name.equals(person.name, ignoreCase = true) }
+    add(NewMember(person.name, person.id))
+}
+
+/** What was picked, plus a name still in the field, unless it is one already picked. */
+internal fun List<NewMember>.withTyped(typed: String): List<NewMember> {
+    val name = typed.trim()
+    return if (name.isEmpty() || hasName(name)) toList() else this + NewMember(name)
+}
+
+private fun List<NewMember>.hasName(name: String): Boolean = any { it.name.equals(name, ignoreCase = true) }
 
 /** #141: one person for a one-off bill. Behind the scenes it is a group of two, named after them. */
 @Composable

@@ -5,6 +5,7 @@ import com.ptut.expense.domain.shared.GetSyncAccessUseCase
 import com.ptut.expense.domain.shared.JoinGroupUseCase
 import com.ptut.expense.domain.shared.OpenInviteUseCase
 import com.ptut.expense.domain.shared.PreviewInviteUseCase
+import com.ptut.expense.sync.JoinChoice
 import com.ptut.expense.sync.JoinException
 import com.ptut.expense.ui.ToastMessages
 import kotlinx.coroutines.CompletableDeferred
@@ -44,6 +45,17 @@ class JoinViewModelTest : ViewModelTest() {
         assertEquals(listOf<String?>("m2"), sync.joins)
         assertEquals(JoinUiState.Done("g1"), viewModel.uiState.value)
         assertEquals("You joined ${choose.groupName}", toasts.messages.first().text)
+    }
+
+    @Test
+    fun `two names alike on an invite are told apart by id as the group tells them apart`() = runTest {
+        val sync = FakeSync().apply { choice = Result.success(JoinChoice("g1", "Trip", names = listOf("thaw2" to "Thaw", "aye" to "Aye", "thaw1" to "Thaw"))) }
+        val viewModel = joinViewModel(sync)
+        runCurrent()
+
+        val names = assertIs<JoinUiState.Choose>(viewModel.uiState.value).names
+        assertEquals(mapOf("thaw2" to "Thaw (2)", "aye" to "Aye", "thaw1" to "Thaw"), names.associate { it.memberId to it.name })
+        assertEquals(listOf("Thaw", "Aye", "Thaw"), names.map { it.avatarName })
     }
 
     @Test

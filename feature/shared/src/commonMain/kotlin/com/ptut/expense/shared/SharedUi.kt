@@ -2,6 +2,7 @@ package com.ptut.expense.shared
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,12 +21,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.ptut.expense.design.AnimalAvatar
 import com.ptut.expense.design.CategoryTint
 import com.ptut.expense.design.PtutIcon
 import com.ptut.expense.design.SkySizes
@@ -44,14 +45,16 @@ import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.shared.GroupType
 import com.ptut.expense.domain.shared.Member
 import com.ptut.expense.domain.shared.SharedGroup
+import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.spoken
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.sync.SyncHealth
 import com.ptut.expense.ui.sky.AmountSize
-import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyEmptyState
 import com.ptut.expense.ui.sky.SkyRollingAmount
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.datetime.LocalDate
 import kotlin.math.cos
 import kotlin.math.sin
@@ -101,19 +104,24 @@ fun SharedGroup.displayName(memberId: String): String {
     val member = member(memberId) ?: return AppText.copy.shared.someone
     // Two names alike ("Thaw pays Thaw") are told apart on screen only: "Thaw", "Thaw (2)". By id,
     // which every phone holds the same, so the group agrees on who is which.
-    val alike = members.filter { it.name == member.name && !isMe(it.id) }.sortedBy { it.id }
-    val place = alike.indexOfFirst { it.id == member.id }
-    return if (place <= 0) member.name else "${member.name} (${place + 1})"
+    return member.name.numbered(memberId, alike = members.filter { it.name == member.name && !isMe(it.id) }.map { it.id })
 }
 
-fun Member.initial(): String = initialOf(name)
+/** This name on [id], with its place among the ids that share it: "Thaw", then "Thaw (2)". */
+internal fun String.numbered(id: String, alike: List<String>): String {
+    val place = alike.sorted().indexOf(id)
+    return if (place <= 0) this else "$this (${place + 1})"
+}
+
+/** The name a member's picture comes from; blank for one who has gone. */
+internal fun SharedGroup.avatarName(memberId: String): String = member(memberId)?.name.orEmpty()
+
+/** A person's letter on the wheel: the first of their name, or "?" for a blank one. */
+fun Member.initial(): String = name.trim().firstOrNull()?.uppercase() ?: "?"
 
 /** A day's heading in a feed: TODAY, or "MON 12 NOV". */
 internal fun dayHeading(date: LocalDate, today: LocalDate): String =
     if (date == today) AppText.copy.common.today else date.dayLabel()
-
-/** A person's avatar letter: the first of their name, or "?" for a blank one. */
-internal fun initialOf(name: String): String = name.trim().firstOrNull()?.uppercase() ?: "?"
 
 /** A person's balance in words: they owe you, you owe them, or settled. */
 internal fun BalanceTone.personWord(): String {
@@ -125,28 +133,14 @@ internal fun BalanceTone.personWord(): String {
     }
 }
 
-/** A member: an initial on white, or "You" on ink. */
+/**
+ * A member's picture, from the [name] their group stores, yours too: "You" would give everyone the same one.
+ * [ringed] marks you where no name stands beside the picture.
+ */
 @Composable
-fun MemberAvatar(label: String, isMe: Boolean, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle) {
-    val you = LocalCopy.current.common.you
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(if (isMe) MaterialTheme.colorScheme.primary else MaterialTheme.ptut.raised),
-    ) {
-        // The circle does not grow, so "သင်" at a large font setting would be cut by it.
-        CappedFontScale(max = 1f) {
-            Text(
-                text = if (isMe) you else label,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (isMe) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-        }
-    }
+fun MemberAvatar(name: String, modifier: Modifier = Modifier, size: Dp = SkySizes.rowCircle, ringed: Boolean = false) {
+    val ring = if (ringed) Modifier.border(SkySizes.faceRing, MaterialTheme.colorScheme.primary, CircleShape) else Modifier
+    AnimalAvatar(name, modifier.size(size).then(ring))
 }
 
 /**
@@ -240,6 +234,11 @@ fun SharedHero(
             size = size,
         )
     }
+}
+
+/** Waits until [groupId] can be read: a screen opened before that says the group is gone. */
+internal suspend fun StateFlow<SharedSnapshot>.awaitGroup(groupId: String) {
+    first { it.group(groupId) != null }
 }
 
 /** A screen whose group left this phone while it was open (deleted for everyone, or you were taken out). */

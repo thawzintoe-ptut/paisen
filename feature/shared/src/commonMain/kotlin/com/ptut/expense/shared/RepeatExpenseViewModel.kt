@@ -67,6 +67,9 @@ data class RepeatForm(
 }
 
 sealed interface RepeatExpenseUiState {
+    /** The groups are not read yet; "gone" waits for the real answer, as on the group's own screen. */
+    data object Loading : RepeatExpenseUiState
+
     data object Missing : RepeatExpenseUiState
 
     data class Ready(
@@ -124,10 +127,10 @@ class RepeatExpenseViewModel(
     val isDone: StateFlow<Boolean> = done.asStateFlow()
 
     val uiState: StateFlow<RepeatExpenseUiState> = combine(snapshot, form, opened) { snapshot, form, opened ->
-        val group = snapshot.group(groupId) ?: return@combine RepeatExpenseUiState.Missing
+        val group = snapshot.group(groupId) ?: return@combine if (snapshot.read) RepeatExpenseUiState.Missing else RepeatExpenseUiState.Loading
         ready(group, form, snapshot.repeats.firstOrNull { it.id == ruleId }?.active ?: true)
             .copy(changed = opened != null && form.content != opened)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RepeatExpenseUiState.Missing)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), RepeatExpenseUiState.Loading)
 
     init {
         viewModelScope.launch {
@@ -243,7 +246,6 @@ class RepeatExpenseViewModel(
         }
         val today = homeToday()
         val text = AppText.copy.shared
-        val you = AppText.copy.common.you
         val coming = preview?.takeIf { amount != null && amount > 0 }?.next(today)
         return RepeatExpenseUiState.Ready(
             form = form,
@@ -260,12 +262,12 @@ class RepeatExpenseViewModel(
                 append(
                     when {
                         members.size == 1 -> text.allYours
-                        members.size == 2 && partner != null -> text.repeat.splitHalf(if (partner.isMe) you else partner.name)
+                        members.size == 2 && partner != null -> text.repeat.splitHalf(group.displayName(partner.id))
                         else -> text.repeat.splitEqually(members.size)
                     },
                 )
             },
-            payers = members.map { SplitRowUiModel(it.id, if (it.isMe) you else it.name, it.isMe, "", "") },
+            payers = members.map { SplitRowUiModel(it.id, name = group.displayName(it.id), avatarName = it.name, text = "", part = "") },
             anchorLine = preview?.anchorLine() ?: text.repeat.pickADay,
             endLine = when (val end = form.end) {
                 RepeatEnd.Never -> text.repeat.never

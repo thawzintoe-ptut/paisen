@@ -19,10 +19,13 @@ import com.ptut.expense.locale.AppText
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,7 +37,6 @@ data class PeopleRowUiModel(
     val key: String,
     val personId: String?,
     val name: String,
-    val initial: String,
     val detail: String,
     val word: String,
     val amount: String,
@@ -43,6 +45,8 @@ data class PeopleRowUiModel(
 )
 
 data class PeopleUiState(
+    /** The balances are still being worked out, so an empty list is not "nobody" yet. */
+    val loading: Boolean = true,
     val rows: List<PeopleRowUiModel> = emptyList(),
     val knownPeople: List<Person> = emptyList(),
     val query: String = "",
@@ -58,14 +62,21 @@ class PeopleViewModel(
     private val setPersonArchived: SetPersonArchivedUseCase,
     private val createPersonGroup: CreatePersonGroupUseCase,
     private val toasts: ToastMessages? = null,
+    /** Where the snapshot is mapped; tests hand in their own. */
+    private val work: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
+    private val snapshot = observeSnapshot()
     private val query = MutableStateFlow("")
 
-    val uiState: StateFlow<PeopleUiState> = combine(observeSnapshot(), query) { snapshot, query ->
+    private val balances: StateFlow<PeopleUiState> = combine(snapshot, query) { snapshot, query ->
         val people = getPeopleBalances(snapshot, query)
-        PeopleUiState(rows = people.rows.map { it.row() }, knownPeople = people.knownPeople, query = query)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), PeopleUiState())
+        PeopleUiState(loading = !snapshot.read, rows = people.rows.map { it.row() }, knownPeople = people.knownPeople)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), PeopleUiState())
+
+    // The typed text skips [work]: a field that waits for its own letters can lose some.
+    val uiState: StateFlow<PeopleUiState> = combine(balances, query) { balances, query -> balances.copy(query = query) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), PeopleUiState())
 
     fun search(text: String) {
         query.value = text
@@ -85,7 +96,7 @@ class PeopleViewModel(
         adding = true
         viewModelScope.launch {
             try {
-                runSuspendCatching { createPersonGroup(name, personId, GroupType.Other.defaultIcon()) }
+                runSuspendCatching { createPersonGroup(name, personId, GroupType.Other.defaultIcon()).also { snapshot.awaitGroup(it) } }
                     .onSuccess(onCreated)
                     .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
             } finally {
@@ -103,7 +114,6 @@ class PeopleViewModel(
                 key = "${balance.key}:${balance.currency}",
                 personId = person?.id,
                 name = balance.name,
-                initial = initialOf(balance.name),
                 detail = if (archived) text.person.archived else groupNames.joinToString(", "),
                 word = balance.amount.tone().personWord(),
                 amount = balance.amount.magnitude().format(Currencies.of(balance.currency).toHomeMoney()),
@@ -115,7 +125,6 @@ class PeopleViewModel(
                 key = person.id,
                 personId = person.id,
                 name = person.name,
-                initial = initialOf(person.name),
                 detail = if (person.archived) text.person.archived else text.person.inNoGroup,
                 word = BalanceTone.Settled.personWord(),
                 amount = Satang.Zero.format(Home.money),

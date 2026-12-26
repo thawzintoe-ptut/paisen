@@ -5,8 +5,8 @@ import com.ptut.expense.domain.shared.Currency
 import com.ptut.expense.domain.shared.QuickSplit
 import com.ptut.expense.domain.shared.SplitMode
 
-/** [detail] is #218's line under a Percent or Shares field: the amount, and a dropped decimal. */
-data class SplitRowUiModel(val memberId: String, val name: String, val isMe: Boolean, val text: String, val part: String, val detail: String? = null)
+/** [name] is "You" for you, and [avatarName] the name behind it. [detail] is #218's line under a Percent or Shares field: the amount, and a dropped decimal. */
+data class SplitRowUiModel(val memberId: String, val name: String, val avatarName: String, val text: String, val part: String, val detail: String? = null)
 
 data class SplitUiModel(
     val title: String,
@@ -35,30 +35,43 @@ data class QuickRowUiModel(
 data class QuickPersonUiModel(
     val memberId: String,
     val name: String,
+    val avatarName: String,
     val amount: String?,
     val included: Boolean,
-    /** False for the last one in: a bill is always split with someone. */
+    /** False for the last one in, since a bill is always split with someone, and in a split set by hand. */
     val canChange: Boolean,
 )
 
 data class PayerChipUiModel(val memberId: String, val name: String, val selected: Boolean)
 
-data class QuickSplitUiModel(
-    /** The card's line: the chosen row's words, or payer and mode for a split set by hand. */
-    val summary: String,
-    /** Empty in a group of two, where the four rows name the payer themselves. */
-    val chips: List<PayerChipUiModel>,
-    val rows: List<QuickRowUiModel>,
-    /** Under More options: the modes behind it, or the split set by hand. */
-    val moreHint: String,
-    val moreSelected: Boolean,
-    /** A tick each in a group of three or more, in place of [rows]; empty when the split was set by hand. */
-    val people: List<QuickPersonUiModel> = emptyList(),
-    /** "You, Ken, Nok": who is in it, for the card. */
-    val names: String? = null,
-)
+/** The card for who paid and how it splits. */
+sealed interface QuickSplitUiModel {
+
+    /** A group of two: one line on the card, and a row per choice in the sheet behind it. */
+    data class Rows(
+        /** The card's line: the chosen row's words, or payer and mode for a split set by hand. */
+        val summary: String,
+        /** Empty when you are one of the two, since the four rows name the payer themselves. */
+        val chips: List<PayerChipUiModel>,
+        val rows: List<QuickRowUiModel>,
+        /** Under More options: the modes behind it, or the split set by hand. */
+        val moreHint: String,
+        val moreSelected: Boolean,
+    ) : QuickSplitUiModel
+
+    /** Three or more: a face each, on the card itself. */
+    data class Faces(
+        val payerAvatar: String,
+        /** Equally for any equal split, also one that leaves someone out, which the form keeps as Shares. */
+        val mode: SplitMode,
+        val people: List<QuickPersonUiModel>,
+    ) : QuickSplitUiModel
+}
 
 sealed interface AddExpenseUiState {
+    /** The groups are not read yet; "gone" waits for the real answer, as on the group's own screen. */
+    data object Loading : AddExpenseUiState
+
     data object Missing : AddExpenseUiState
 
     data class Ready(
@@ -77,6 +90,8 @@ sealed interface AddExpenseUiState {
         val payerName: String,
         val splitLabel: String,
         val resultLine: String?,
+        /** Which way [resultLine] goes for you. Settled when no money moves. */
+        val resultTone: BalanceTone,
         /** The result line's second half, "you are owed ฿320", which the save toast says once more. */
         val meaning: String? = null,
         val split: SplitUiModel,

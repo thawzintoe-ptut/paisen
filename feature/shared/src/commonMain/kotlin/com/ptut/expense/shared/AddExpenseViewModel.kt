@@ -154,9 +154,9 @@ class AddExpenseViewModel(
     }
 
     val uiState: StateFlow<AddExpenseUiState> = combine(snapshot, form, opened) { snapshot, form, opened ->
-        val group = snapshot.group(groupId) ?: return@combine AddExpenseUiState.Missing
+        val group = snapshot.group(groupId) ?: return@combine if (snapshot.read) AddExpenseUiState.Missing else AddExpenseUiState.Loading
         mapper.ready(group, form, membersOf(snapshot, group, form.splitMode), everyoneIn(snapshot, group)).copy(changed = opened != null && form.content != opened)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), AddExpenseUiState.Missing)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), AddExpenseUiState.Loading)
 
     /** An edit starts from the latest version; a new expense from You paying, split equally (#183). */
     private suspend fun load() {
@@ -172,7 +172,7 @@ class AddExpenseViewModel(
 
             is ExpenseStart.Existing -> {
                 // Removed on another phone before this opened: the form shows what it was, and a save brings it back.
-                if (start.expense.removed) toasts?.show(ToastMessage(text = AppText.copy.shared.expense.openedRemoved))
+                if (start.expense.removed) toasts?.show(ToastMessage(text = AppText.copy.shared.expense.openedRemoved, tone = ToastTone.Deleted))
                 // A draft restored after process death keeps the version it was typed on.
                 base = base.takeIf { savedState.contains(key(DESCRIPTION)) } ?: start.expense.versionId
                 form.value = ExpenseForm.fromExisting(start.expense, linked = start.linked)
@@ -235,6 +235,7 @@ class AddExpenseViewModel(
                 amountText = cleanAmount(it.amountText, currency),
                 rateText = "",
                 weightTexts = if (it.splitMode == SplitMode.Exact) emptyMap() else it.weightTexts,
+                leftModes = it.leftModes - SplitMode.Exact,
             )
         }
         val group = snapshot.value.group(groupId) ?: return
@@ -275,7 +276,7 @@ class AddExpenseViewModel(
             when {
                 it.payerLocked -> it
 
-                // With three or more the ticks say who is in, and a new payer leaves them as they are.
+                // With three or more the faces say who is in, and a new payer leaves them as they are.
                 members.size == 2 && it.quickIn(group, members) == QuickSplit.OwedInFull -> it.withQuick(payerId, QuickSplit.OwedInFull, members)
 
                 else -> it.copy(payerMemberId = payerId)
@@ -283,7 +284,7 @@ class AddExpenseViewModel(
         }
     }
 
-    /** A tick in the sheet: the bill is split equally between those left in, and the last one stays. */
+    /** A tap on a face: the bill is split equally between those left in, and the last one stays. */
     fun setIncluded(memberId: String, included: Boolean) {
         val current = snapshot.value
         val group = current.group(groupId) ?: return
@@ -294,6 +295,21 @@ class AddExpenseViewModel(
         }
     }
 
+    /** A mode on the card: Equally keeps who is out, and the others open Split options for their parts. */
+    fun pickMode(mode: SplitMode) {
+        val current = snapshot.value
+        val group = current.group(groupId) ?: return
+        if (mode != SplitMode.Equally) {
+            setSplitMode(mode)
+            openSplit(true)
+            return
+        }
+        form.update {
+            val equalAlready = it.equalAmong(group, membersOf(current, group, it.splitMode)) != null
+            if (equalAlready) it else it.backToEqual(group, everyoneIn(current, group))
+        }
+    }
+
     private fun currentMembers(): List<SplitMember>? {
         val current = snapshot.value
         return current.group(groupId)?.let { membersOf(current, it, form.value.splitMode) }
@@ -301,9 +317,9 @@ class AddExpenseViewModel(
 
     private fun unlocked(change: (ExpenseForm) -> ExpenseForm) = form.update { if (it.locked) it else change(it) }
 
-    fun openSplit(open: Boolean) = form.update { it.copy(splitOpen = open) }
+    fun openSplit(open: Boolean) = form.update { (if (open) it else it.withoutEmptyMode()).copy(splitOpen = open) }
 
-    fun setSplitMode(mode: SplitMode) = form.update { if (it.splitMode == mode) it else it.copy(splitMode = mode, weightTexts = emptyMap(), lastEdited = null) }
+    fun setSplitMode(mode: SplitMode) = form.update { it.inMode(mode) }
 
     fun setWeight(memberId: String, text: String) =
         form.update { it.copy(weightTexts = it.weightTexts + (memberId to cleanDecimal(text).take(MAX_WEIGHT_CHARS)), lastEdited = memberId) }
@@ -355,13 +371,13 @@ class AddExpenseViewModel(
                     // Said once: the next Save writes this form over what the other phone did.
                     base = result.latestVersionId
                     this@AddExpenseViewModel.form.update { it.copy(saving = false) }
-                    toasts?.show(ToastMessage(text = if (result.removed) text.removedElsewhere else text.changedElsewhere))
+                    toasts?.show(ToastMessage(text = if (result.removed) text.removedElsewhere else text.changedElsewhere, tone = ToastTone.Error))
                 }
 
                 SaveExpenseResult.Failed -> {
                     // As Record payment (#76): Save comes back and the form keeps what was typed.
                     this@AddExpenseViewModel.form.update { it.copy(saving = false) }
-                    toasts?.show(ToastMessage(text = text.didntSave))
+                    toasts?.show(ToastMessage(text = text.didntSave, tone = ToastTone.Error))
                 }
 
                 SaveExpenseResult.TooManyPeople -> {

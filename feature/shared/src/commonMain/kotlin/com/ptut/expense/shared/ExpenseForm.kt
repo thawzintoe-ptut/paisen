@@ -58,6 +58,8 @@ data class ExpenseForm(
     val splitMode: SplitMode = SplitMode.Equally,
     /** Per member, what was typed in Split options, in the mode's own unit. */
     val weightTexts: Map<String, String> = emptyMap(),
+    /** The [weightTexts] of the modes looked at before this one, the one left last at the end. */
+    val leftModes: Map<SplitMode, Map<String, String>> = emptyMap(),
     /** The field edited last, for GIVE TO (p29). */
     val lastEdited: String? = null,
     val splitOpen: Boolean = false,
@@ -73,7 +75,7 @@ data class ExpenseForm(
     val saving: Boolean = false,
 ) {
     /** What the person typed or picked, without where the screen is or what it is doing. */
-    val content: ExpenseForm get() = copy(lastEdited = null, splitOpen = false, saving = false)
+    val content: ExpenseForm get() = copy(leftModes = emptyMap(), lastEdited = null, splitOpen = false, saving = false)
 
     companion object {
         /** A purchase shared from History: History counts in the ledger's home money, which a rate turns into the group's (#48). */
@@ -168,15 +170,35 @@ internal fun ExpenseForm.quickIn(group: SharedGroup, members: List<SplitMember>)
 }
 
 internal fun ExpenseForm.withQuick(payerId: String, choice: QuickSplit, members: List<SplitMember>): ExpenseForm = when (choice) {
-    QuickSplit.Equally -> copy(payerMemberId = payerId, splitMode = SplitMode.Equally, weightTexts = emptyMap(), lastEdited = null)
+    QuickSplit.Equally -> inMode(SplitMode.Equally).copy(payerMemberId = payerId, weightTexts = emptyMap(), lastEdited = null)
 
-    QuickSplit.OwedInFull -> copy(
+    QuickSplit.OwedInFull -> inMode(SplitMode.Shares).copy(
         payerMemberId = payerId,
-        splitMode = SplitMode.Shares,
         weightTexts = quickSplitWeights(payerId, members).mapValues { (_, shares) -> shares.toString() },
         lastEdited = null,
     )
 }
+
+/** In [mode], with the parts it had when it was left. */
+internal fun ExpenseForm.inMode(mode: SplitMode): ExpenseForm =
+    if (splitMode == mode) {
+        this
+    } else {
+        copy(splitMode = mode, weightTexts = leftModes[mode].orEmpty(), leftModes = leftModes - mode - splitMode + (splitMode to weightTexts), lastEdited = null)
+    }
+
+/** The equal split left last, with the same people out, or one between everyone. */
+internal fun ExpenseForm.backToEqual(group: SharedGroup, everyone: List<SplitMember>): ExpenseForm =
+    leftModes.keys.reversed().map(::inMode).firstOrNull { it.equalAmong(group, everyone) != null } ?: inMode(SplitMode.Equally)
+
+/** A mode left with nothing typed gives way to the last one that divides the bill. */
+internal fun ExpenseForm.withoutEmptyMode(): ExpenseForm {
+    if (divides(splitMode, weightTexts)) return this
+    val last = leftModes.entries.lastOrNull { (mode, texts) -> divides(mode, texts) } ?: return this
+    return inMode(last.key)
+}
+
+private fun divides(mode: SplitMode, texts: Map<String, String>): Boolean = mode == SplitMode.Equally || texts.values.any { it.isNotBlank() }
 
 /** Who an equal split is between, or null for one set by hand in Split options. */
 internal fun ExpenseForm.equalAmong(group: SharedGroup, members: List<SplitMember>): Set<String>? = equalSplitAmong(splitMode, members, weightsIn(group))

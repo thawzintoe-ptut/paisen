@@ -36,6 +36,15 @@ internal val flat12 = SharedGroup(
     ),
 )
 
+/** Two different people called Thaw, beside this phone's member. The app tells them apart as "Thaw" and "Thaw (2)", by id. */
+internal val twoThaws = flat12.copy(
+    members = listOf(
+        flat12.members.first(),
+        Member(id = "thaw1", groupId = "g1", name = "Thaw", personId = "p1"),
+        Member(id = "thaw2", groupId = "g1", name = "Thaw", personId = "p2"),
+    ),
+)
+
 /** "Yangon trip": the same two people counting in kyat (#48). */
 internal val yangonTrip = flat12.copy(
     id = "g2",
@@ -87,6 +96,12 @@ internal class FakeSharedRepository(group: SharedGroup = flat12) : SharedReposit
         SharedSnapshot(groups = listOf(group), people = emptyList(), expenseVersions = emptyList(), payments = emptyList(), links = emptyMap()),
     )
 
+    /** As on a cold start: Room has not answered yet. */
+    fun notReadYet() = apply { snapshot.value = SharedSnapshot.Empty }
+
+    /** Read, and the group has left this phone. */
+    fun withoutGroups() = apply { snapshot.value = SharedSnapshot.Empty.copy(read = true) }
+
     val gate = CompletableDeferred<Unit>()
     val expenses = mutableListOf<ExpenseDraft>()
     val payments = mutableListOf<PaymentDraft>()
@@ -137,7 +152,14 @@ internal class FakeSharedRepository(group: SharedGroup = flat12) : SharedReposit
 
     override suspend fun markSeen(groupId: String, atEpochMillis: Long) = Unit
 
-    override suspend fun createGroup(name: String, type: GroupType, icon: String, members: List<NewMember>, currency: String): String = notThisTest()
+    /** The id a new group is saved under; [readBack] is when the snapshot has it. */
+    var newGroupId: String? = null
+
+    fun readBack(groupId: String) {
+        snapshot.value = snapshot.value.copy(groups = snapshot.value.groups + flat12.copy(id = groupId))
+    }
+
+    override suspend fun createGroup(name: String, type: GroupType, icon: String, members: List<NewMember>, currency: String): String = newGroupId ?: notThisTest()
 
     override suspend fun addMembers(groupId: String, members: List<NewMember>) = notThisTest<Unit>()
 

@@ -12,8 +12,6 @@ data class SharedHomeCopy(
     val addAgain: String = "Add again",
     val youAnd: (String) -> String = { name -> "You & $name" },
     val peopleCount: (Int) -> String = { n -> if (n == 1) "1 person" else "$n people" },
-    /** Under the People card's three rows: who else you split with. */
-    val andOthers: (names: String) -> String = { names -> "and $names" },
     /** Research finding 5: what other members wrote since this phone last opened the group. */
     val addedSince: (String, Int) -> String = { name, n -> "$name added $n" },
     val newSince: (Int) -> String = { n -> "$n new" },
@@ -58,7 +56,6 @@ val BurmeseSharedHome = SharedHomeCopy(
     newSince = { n -> "အသစ် ${n.inMyanmarDigits()} ခု" },
     youAnd = { name -> "သင်နဲ့ $name" },
     peopleCount = { n -> "${n.inMyanmarDigits()} ယောက်" },
-    andOthers = { names -> "နောက်ပြီး $names" },
     repeatsMonthly = { name, _, day -> "$name လတိုင်း $day ရက်နေ့ ထပ်တယ်" },
     repeatsWeekly = { name -> "$name အပတ်တိုင်း ထပ်တယ်" },
     repeatsTwoWeeks = { name -> "$name ၂ ပတ်တစ်ခါ ထပ်တယ်" },
@@ -164,7 +161,6 @@ val ThaiSharedHome = SharedHomeCopy(
     addAgain = "เพิ่มอีกครั้ง",
     youAnd = { name -> "คุณและ $name" },
     peopleCount = { n -> "$n คน" },
-    andOthers = { names -> "และ $names" },
     addedSince = { name, n -> "$name เพิ่ม $n รายการ" },
     newSince = { n -> "ใหม่ $n รายการ" },
     repeatsMonthly = { name, ordinal, _ -> "$name ทุก$ordinal ของเดือน" },

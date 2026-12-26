@@ -45,6 +45,8 @@ data class Palette(
     val warnOn: Color,
     val warnBg: Color,
     val ok: Color,
+    /** Behind [ok] on a pill that says good news. */
+    val okBg: Color,
     val sheetBg: Color,
     val toastBg: Color,
     val toastOn: Color,
@@ -126,6 +128,7 @@ val Sky = Palette(
     warnOn = White,
     warnBg = Color(0xFFFBE7E5),
     ok = Money,
+    okBg = Color(0xFFDDF3E6),
     sheetBg = Soft,
     toastBg = Ink,
     toastOn = White,

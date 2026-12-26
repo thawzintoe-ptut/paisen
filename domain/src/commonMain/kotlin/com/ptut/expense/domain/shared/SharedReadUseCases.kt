@@ -5,6 +5,7 @@ import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.dateIn
 import com.ptut.expense.domain.matchesQuery
+import com.ptut.expense.domain.sum
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import kotlinx.datetime.LocalDate
 
@@ -13,6 +14,10 @@ data class GroupSummary(
     val group: SharedGroup,
     /** Mine: above zero I am owed. */
     val net: Satang,
+    /** What I still pay while [net] is zero: others owe me as much, with Simplify debts off. Zero otherwise. */
+    val hiddenDebt: Satang,
+    /** Nothing is shared here yet, so nothing is settled either. */
+    val isEmpty: Boolean,
     /** Everyone still in the group but me. */
     val others: List<Member>,
     /** The moneys the group has used, its own first (#48). */
@@ -39,9 +44,12 @@ class GetSharedHomeUseCase(private val homeToday: GetHomeTodayUseCase) {
         val today = homeToday()
         return SharedHome(
             groups = snapshot.groups.filter { it.name.matchesQuery(query) }.map { group ->
+                val net = snapshot.myNet(group.id)
                 GroupSummary(
                     group = group,
-                    net = snapshot.myNet(group.id),
+                    net = net,
+                    hiddenDebt = if (net == Satang.Zero) -snapshot.withMe(group.id).values.filter { it < Satang.Zero }.sum() else Satang.Zero,
+                    isEmpty = snapshot.currentExpenses(group.id).isEmpty() && snapshot.paymentsIn(group.id).isEmpty(),
                     others = group.activeMembers.filterNot { group.isMe(it.id) },
                     currencies = snapshot.currenciesOf(group.id),
                     repeat = snapshot.repeats.firstOrNull { it.groupId == group.id && it.running(today) },

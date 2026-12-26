@@ -38,6 +38,20 @@ class RecordPaymentViewModelTest : ViewModelTest() {
 
     /** The payment that brings every balance to zero is a milestone, not an everyday save. */
     @Test
+    fun `a payment opened before the groups are read is loading and only then gone`() = runTest {
+        val repository = FakeSharedRepository().notReadYet()
+        val viewModel = recordPaymentViewModel(groupId = "g1", fromMemberId = "me", toMemberId = "aye", repository = repository)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(RecordPaymentUiState.Loading, viewModel.uiState.value)
+
+        repository.withoutGroups()
+        runCurrent()
+
+        assertEquals(RecordPaymentUiState.Missing, viewModel.uiState.value)
+    }
+
+    @Test
     fun `the payment that settles the whole group is a milestone`() = runTest {
         assertEquals(ToastTone.Milestone, toneAfterPaying("240"))
     }

@@ -402,3 +402,9 @@ A group counts in its own money, so "baht" and "THB" in these lines became the g
 |---|---|---|
 | +{n} | +{n} | `SharedDetailCopy` moreAvatars |
 | {n} more people | နောက်ထပ် {n} ယောက် | `SharedDetailCopy` morePeople |
+
+## Settled only when nothing is due (26 Dec), not reviewed yet
+
+| English | Burmese | Where |
+|---|---|---|
+| You owe as much as you're owed | ရမယ့်ငွေနဲ့ ပေးရမယ့်ငွေ ညီနေတယ် | `SharedCopy` evenOut |

@@ -31,9 +31,9 @@ import kotlinx.coroutines.launch
 data class PaymentCardUiModel(
     val fromId: String,
     val toId: String,
-    val fromLabel: String,
+    val fromAvatar: String,
     val fromIsMe: Boolean,
-    val toLabel: String,
+    val toAvatar: String,
     val toIsMe: Boolean,
     val sentence: String,
     val amount: String,
@@ -45,6 +45,9 @@ data class PaymentCardUiModel(
 )
 
 sealed interface WhoPaysWhomUiState {
+    /** The groups are not read yet; "gone" waits for the real answer, as on the group's own screen. */
+    data object Loading : WhoPaysWhomUiState
+
     data object Missing : WhoPaysWhomUiState
 
     data class Loaded(
@@ -98,9 +101,8 @@ class WhoPaysWhomViewModel(
     private val snapshot = observeSnapshot()
 
     val uiState: StateFlow<WhoPaysWhomUiState> = combine(snapshot, observeSyncStatus(groupId)) { snapshot, status ->
-        val (group, settlement, foreign) = getSettlement(snapshot, groupId) ?: return@combine WhoPaysWhomUiState.Missing
+        val (group, settlement, foreign) = getSettlement(snapshot, groupId) ?: return@combine if (snapshot.read) WhoPaysWhomUiState.Missing else WhoPaysWhomUiState.Loading
         val text = AppText.copy.shared.settle
-        val you = AppText.copy.common.you
         val money = group.moneyFormat()
         val cards = settlement.transfers.map { transfer ->
             val from = group.displayName(transfer.fromMemberId)
@@ -108,9 +110,9 @@ class WhoPaysWhomViewModel(
             PaymentCardUiModel(
                 fromId = transfer.fromMemberId,
                 toId = transfer.toMemberId,
-                fromLabel = if (group.isMe(transfer.fromMemberId)) you else group.member(transfer.fromMemberId)?.initial().orEmpty(),
+                fromAvatar = group.avatarName(transfer.fromMemberId),
                 fromIsMe = group.isMe(transfer.fromMemberId),
-                toLabel = if (group.isMe(transfer.toMemberId)) you else group.member(transfer.toMemberId)?.initial().orEmpty(),
+                toAvatar = group.avatarName(transfer.toMemberId),
                 toIsMe = group.isMe(transfer.toMemberId),
                 sentence = when {
                     group.isMe(transfer.toMemberId) -> text.paysYou(from)
@@ -145,7 +147,7 @@ class WhoPaysWhomViewModel(
             firstMine = cards.firstOrNull { it.fromIsMe || it.toIsMe },
             plan = if (planOn && group.simplifyDebts && status.health in UP_TO_DATE) plan(cards, settlement.pairwiseCount, settlement.transfers.firstOrNull { group.isMe(it.fromMemberId) }?.amount?.let { group.money.typedText(it.toMinorUnits()) }) else null,
         )
-    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), WhoPaysWhomUiState.Missing)
+    }.flowOn(work).stateIn(viewModelScope, SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS), WhoPaysWhomUiState.Loading)
 
     /** True when [text] is a PromptPay ID, as on the group's own sheet; a save that fails says so in a toast. */
     fun setPromptPay(text: String): Boolean {

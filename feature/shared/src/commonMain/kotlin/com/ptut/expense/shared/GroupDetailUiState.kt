@@ -7,8 +7,8 @@ import com.ptut.expense.domain.shared.GroupType
 import com.ptut.expense.domain.shared.Person
 import kotlinx.datetime.LocalDate
 
-/** [joined] is false while a member is only a name nobody has claimed (#190). */
-data class MemberChipUiModel(val id: String, val label: String, val isMe: Boolean, val joined: Boolean = true, val name: String = label)
+/** [name] is "You" for you, and [avatarName] the name behind it. [joined] is false while a member is only a name nobody has claimed (#190). */
+data class MemberChipUiModel(val id: String, val name: String, val avatarName: String, val isMe: Boolean, val joined: Boolean = true)
 
 /** One row of p27's feed: an expense, or a payment with its neutral tile. */
 sealed interface GroupFeedRow {
@@ -136,7 +136,7 @@ data class MoreMembersUiModel(val label: String, val description: String)
 internal const val HEADER_AVATARS = 3
 
 /** One name in the group besides yours. [settled] is false while they owe or are owed here. */
-data class GroupPersonUiModel(val id: String, val name: String, val settled: Boolean)
+data class GroupPersonUiModel(val id: String, val name: String, val avatarName: String, val settled: Boolean)
 
 /**
  * Edit group and Delete group: working while the server answers, then an error or done. [waiting]

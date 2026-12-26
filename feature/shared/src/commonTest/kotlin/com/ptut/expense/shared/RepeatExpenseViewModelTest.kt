@@ -48,6 +48,35 @@ class RepeatExpenseViewModelTest : ViewModelTest() {
         assertEquals(1, repository.repeats.size)
     }
 
+    @Test
+    fun `a repeat opened before the groups are read is loading and only then gone`() = runTest {
+        val repository = FakeSharedRepository().notReadYet()
+        val viewModel = repeatExpenseViewModel(groupId = "g1", ruleId = null, repository = repository, categories = Category.seed(), toasts = ToastMessages())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(RepeatExpenseUiState.Loading, viewModel.uiState.value)
+
+        repository.withoutGroups()
+        runCurrent()
+
+        assertEquals(RepeatExpenseUiState.Missing, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `two people with one name are told apart in the payer list`() = runTest {
+        val viewModel = repeatExpenseViewModel(
+            groupId = "g1",
+            ruleId = null,
+            repository = FakeSharedRepository(twoThaws),
+            categories = Category.seed(),
+            toasts = ToastMessages(),
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        assertEquals(listOf(AppText.copy.common.you, "Thaw", "Thaw (2)"), viewModel.ready().payers.map { it.name })
+    }
+
     /** #6: a new repeat opens on next month's first day; only what is typed or picked after that asks. */
     @Test
     fun `leaving asks first only once the repeat differs from how it opened`() = runTest {

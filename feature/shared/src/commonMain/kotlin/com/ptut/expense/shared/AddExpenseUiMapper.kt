@@ -41,6 +41,7 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
         val category = categories.firstOrNull { it.id == form.categoryId }
         val unit = form.currency.rateUnit
         val missing = missingFor(group, form, amount, inGroup, check)
+        val meaning = if (check?.complete == true && inGroup != null) meaning(group, form, check, inGroup) else null
 
         return AddExpenseUiState.Ready(
             form = form,
@@ -54,13 +55,14 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             categories = categories,
             categoryName = category?.name,
             categoryIcon = category?.icon,
-            payers = members.map { SplitRowUiModel(it.id, if (it.isMe) you else it.name, it.isMe, "", "") },
+            payers = members.map { SplitRowUiModel(it.id, name = group.displayName(it.id), avatarName = it.name, text = "", part = "") },
             payerName = payerId?.let { group.displayName(it) } ?: you,
             splitLabel = text.splitLabel(form.splitMode.label(), members.size),
             resultLine = resultLine(group, form, check, inGroup),
-            meaning = check?.takeIf { it.complete }?.let { complete -> inGroup?.let { meaning(group, form, complete, it)?.first } },
+            resultTone = meaning?.second ?: BalanceTone.Settled,
+            meaning = meaning?.first,
             split = splitModel(group, form, members, check, amount),
-            quick = quickModel(group, form, members, everyone),
+            quick = if (everyone.size > 2) facesModel(group, form, members, everyone) else rowsModel(group, form, members),
             canSave = form.loaded && !form.saving && missing == null,
             lockedLine = if (form.locked) text.locked else null,
             hint = missing.takeIf { form.loaded && !form.saving },
@@ -116,8 +118,8 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
         return if ((form.payerMemberId ?: me) == me) form.amountMinor()?.minus(mine) else mine
     }
 
-    /** What a complete split means for this phone's member, and whether it is money they owe. */
-    private fun meaning(group: SharedGroup, form: ExpenseForm, check: SplitCheck, inGroup: Satang): Pair<String, Boolean>? {
+    /** What a complete split means for this phone's member, and which way the money goes. */
+    private fun meaning(group: SharedGroup, form: ExpenseForm, check: SplitCheck, inGroup: Satang): Pair<String, BalanceTone>? {
         val me = group.meMemberId ?: return null
         val amount = form.amountMinor() ?: return null
         val text = AppText.copy.shared
@@ -126,34 +128,28 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
         val myShareMinor = check.parts[me] ?: 0L
         val myShare = if (amount == 0L) Satang.Zero else convertOrNull(myShareMinor, form.currency, form.rateIn(group), group.money) ?: return null
         return when {
-            payer == me && myShareMinor < amount -> text.expense.owedAmount((inGroup - myShare).formatCompact(money)) to false
-            payer != me && myShareMinor > 0 -> text.expense.oweTo(group.displayName(payer), myShare.formatCompact(money)) to true
-            payer != me -> text.expense.notInThis to false
-            else -> text.allYours to false
+            payer == me && myShareMinor < amount -> text.expense.owedAmount((inGroup - myShare).formatCompact(money)) to BalanceTone.Owed
+            payer != me && myShareMinor > 0 -> text.expense.oweTo(group.displayName(payer), myShare.formatCompact(money)) to BalanceTone.Owe
+            payer != me -> text.expense.notInThis to BalanceTone.Settled
+            else -> text.allYours to BalanceTone.Settled
         }
     }
 
-    /**
-     * The sheet behind the card. Two people: four rows that name the payer. More: a chip per payer
-     * and a tick per person. A locked payer (#186) leaves out the other payers.
-     */
-    private fun quickModel(group: SharedGroup, form: ExpenseForm, members: List<SplitMember>, everyone: List<SplitMember>): QuickSplitUiModel {
+    /** A group of two: four rows that name the payer. A locked payer (#186) leaves out the other one's. */
+    private fun rowsModel(group: SharedGroup, form: ExpenseForm, members: List<SplitMember>): QuickSplitUiModel.Rows {
         val copy = AppText.copy
         val text = copy.shared.expense
         val ordered = members.inOddUnitOrder()
         val payerId = form.payerMemberId ?: group.meMemberId ?: ordered.firstOrNull()?.id.orEmpty()
         val current = form.quickIn(group, members)
-        val many = everyone.size > 2
-        val named = !many && ordered.size == 2 && ordered.first().isMe
-        val among = if (many) form.equalAmong(group, members) else null
-        val byHandNow = if (many) among == null else current == null
+        val named = ordered.size == 2 && ordered.first().isMe
         val payers = if (form.payerLocked) ordered.filter { it.id == payerId } else ordered
 
         fun label(payer: SplitMember, choice: QuickSplit): String = when {
             choice == QuickSplit.Equally && payer.isMe -> text.quickYouEqual
-            choice == QuickSplit.Equally -> text.quickOtherEqual(payer.name)
+            choice == QuickSplit.Equally -> text.quickOtherEqual(group.displayName(payer.id))
             payer.isMe -> text.quickYouFull
-            else -> text.quickOtherFull(payer.name)
+            else -> text.quickOtherFull(group.displayName(payer.id))
         }
 
         fun row(payer: SplitMember, choice: QuickSplit): QuickRowUiModel {
@@ -170,43 +166,51 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
                     else -> text.quickFull
                 },
                 result = meaning?.first,
-                owe = meaning?.second == true,
+                owe = meaning?.second == BalanceTone.Owe,
                 selected = current == choice && payer.id == payerId,
             )
         }
 
-        val choices = if (ordered.size > 1 && !many) QuickSplit.entries else listOf(QuickSplit.Equally)
+        val choices = if (ordered.size > 1) QuickSplit.entries else listOf(QuickSplit.Equally)
         val shown = if (named) payers else payers.filter { it.id == payerId }
         val chosen = ordered.firstOrNull { it.id == payerId }
-        val paid = if (chosen == null || chosen.isMe) copy.shared.repeat.youPaid else copy.shared.repeat.paid(chosen.name)
+        val paid = if (chosen == null || chosen.isMe) copy.shared.repeat.youPaid else copy.shared.repeat.paid(group.displayName(chosen.id))
         val byHand = "$paid${Separators.DOT}${text.splitLabel(form.splitMode.label(), members.size)}"
-        return QuickSplitUiModel(
-            summary = if (!byHandNow && chosen != null) label(chosen, current ?: QuickSplit.Equally) else byHand,
-            chips = if (named) emptyList() else payers.map { PayerChipUiModel(it.id, if (it.isMe) copy.common.you else it.name, it.id == payerId) },
-            rows = if (among != null) emptyList() else shown.flatMap { payer -> choices.map { row(payer, it) } },
-            moreHint = if (byHandNow) {
+        return QuickSplitUiModel.Rows(
+            summary = if (current != null && chosen != null) label(chosen, current) else byHand,
+            chips = if (named) emptyList() else payers.map { PayerChipUiModel(it.id, group.displayName(it.id), it.id == payerId) },
+            rows = shown.flatMap { payer -> choices.map { row(payer, it) } },
+            moreHint = if (current == null) {
                 text.splitLabel(form.splitMode.label(), members.size)
             } else {
                 listOf(SplitMode.Exact, SplitMode.Percent, SplitMode.Shares).joinToString(Separators.DOT) { it.label() }
             },
-            moreSelected = byHandNow,
-            people = among?.let { people(group, form, members, everyone, it) }.orEmpty(),
-            names = among?.let { inIt -> everyone.inOddUnitOrder().filter { it.id in inIt }.joinToString(", ") { if (it.isMe) copy.common.you else it.name } },
+            moreSelected = current == null,
         )
     }
 
-    private fun people(group: SharedGroup, form: ExpenseForm, members: List<SplitMember>, everyone: List<SplitMember>, among: Set<String>): List<QuickPersonUiModel> {
-        val parts = form.checkIn(group, members)?.takeIf { it.complete }?.parts.orEmpty()
-        return everyone.inOddUnitOrder().map { person ->
-            val included = person.id in among
-            QuickPersonUiModel(
-                memberId = person.id,
-                name = if (person.isMe) AppText.copy.common.you else person.name,
-                amount = parts[person.id]?.takeIf { included }?.let { formatMinorCompact(it, form.currency) },
-                included = included,
-                canChange = !included || among.size > 1,
-            )
-        }
+    /** Three or more: who is in an equal split, or each part of one set by hand. */
+    private fun facesModel(group: SharedGroup, form: ExpenseForm, members: List<SplitMember>, everyone: List<SplitMember>): QuickSplitUiModel.Faces {
+        val among = form.equalAmong(group, members)
+        val check = form.checkIn(group, members)
+        val complete = check?.complete == true
+        return QuickSplitUiModel.Faces(
+            payerAvatar = (form.payerMemberId ?: group.meMemberId)?.let { group.avatarName(it) }.orEmpty(),
+            mode = if (among != null) SplitMode.Equally else form.splitMode,
+            people = everyone.inOddUnitOrder().map { person ->
+                val part = check?.parts?.get(person.id)?.takeIf { it > 0 }
+                // While parts are still being typed, a missing one is not yet someone left out.
+                val included = if (among != null) person.id in among else part != null || !complete
+                QuickPersonUiModel(
+                    memberId = person.id,
+                    name = group.displayName(person.id),
+                    avatarName = person.name,
+                    amount = part?.let { formatMinorCompact(it, form.currency) },
+                    included = included,
+                    canChange = among != null && (!included || among.size > 1),
+                )
+            },
+        )
     }
 
     private fun splitModel(group: SharedGroup, form: ExpenseForm, members: List<SplitMember>, check: SplitCheck?, amount: Long?): SplitUiModel {
@@ -221,8 +225,8 @@ internal class AddExpenseUiMapper(private val categories: List<Category>, privat
             rows = members.map { member ->
                 SplitRowUiModel(
                     memberId = member.id,
-                    name = if (member.isMe) AppText.copy.common.you else member.name,
-                    isMe = member.isMe,
+                    name = group.displayName(member.id),
+                    avatarName = member.name,
                     text = form.weightTexts[member.id].orEmpty(),
                     part = check?.parts?.get(member.id)?.let { formatMinor(it, form.currency) } ?: formatMinor(0, form.currency),
                     detail = weightDetail(group, form, form.weightTexts[member.id].orEmpty(), check?.parts?.get(member.id) ?: 0L).takeIf { amount != null },

@@ -91,6 +91,7 @@ private fun bodyPairs(p: Palette) = listOf(
     "warnOn on warn" to contrast(p.warnOn, p.warn),
     // The Broken banner: errorContainer is warnBg and onErrorContainer is onSurface.
     "onSurface on warnBg" to contrast(p.onSurface, p.warnBg),
+    "ok on okBg" to contrast(p.ok, p.okBg),
     "toastOn on toastBg" to contrast(p.toastOn, p.toastBg),
     // Drawn but missed until #149: the hero label and the delete dialog sit on containerHigh,
     // the stale banner's second line on warnBg, cards on navBg, sheets on sheetBg.

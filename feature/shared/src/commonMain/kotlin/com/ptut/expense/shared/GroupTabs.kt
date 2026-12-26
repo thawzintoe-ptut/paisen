@@ -53,7 +53,7 @@ import com.ptut.expense.ui.sky.skyItem
 data class GroupTabsState(
     val selected: GroupTab = GroupTab.Expenses,
     val onSelect: (GroupTab) -> Unit = {},
-    val balances: WhoPaysWhomUiState = WhoPaysWhomUiState.Missing,
+    val balances: WhoPaysWhomUiState = WhoPaysWhomUiState.Loading,
     val onSimplify: (Boolean) -> Unit = {},
     /** #93: "Settle my part", with the plan's amount. */
     val onSettleMine: (from: String, to: String, amount: String) -> Unit = { _, _, _ -> },
@@ -132,8 +132,8 @@ private fun GroupPeople(state: GroupDetailUiState.Loaded, modifier: Modifier = M
         Row(horizontalArrangement = Arrangement.spacedBy(-Spacing.xxs)) {
             state.headerMembers.forEach { member ->
                 MemberAvatar(
-                    label = member.label,
-                    isMe = member.isMe,
+                    name = member.avatarName,
+                    ringed = member.isMe,
                     size = SkySizes.chip,
                     modifier = ring
                         .semantics { contentDescription = if (member.joined) member.name else text.detail.notJoined(member.name) }
@@ -141,12 +141,30 @@ private fun GroupPeople(state: GroupDetailUiState.Loaded, modifier: Modifier = M
                 )
             }
             state.moreMembers?.let { more ->
-                MemberAvatar(label = more.label, isMe = false, size = SkySizes.chip, modifier = ring.semantics { contentDescription = more.description })
+                MoreMembers(more, ring)
             }
         }
         Column(Modifier.weight(1f, fill = false)) {
             Text(state.memberLine, style = MaterialTheme.typography.titleSmall, color = on)
             Text(state.spendLine, style = MaterialTheme.typography.bodySmall, color = on)
+        }
+    }
+}
+
+/** "+9" at the end of the header's faces, on white. */
+@Composable
+private fun MoreMembers(more: MoreMembersUiModel, modifier: Modifier = Modifier) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .semantics { contentDescription = more.description }
+            .size(SkySizes.chip)
+            .clip(CircleShape)
+            .background(MaterialTheme.ptut.raised),
+    ) {
+        // The circle does not grow, so "+၁၂" at a large font setting would be cut by it.
+        CappedFontScale(max = 1f) {
+            Text(more.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, modifier = Modifier.clearAndSetSemantics {})
         }
     }
 }
@@ -304,7 +322,7 @@ internal fun LazyListScope.balancesTab(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
             ) {
-                MemberAvatar(label = member.label, isMe = member.isMe)
+                MemberAvatar(member.avatarName)
                 SkyName(member.name, maxLines = Int.MAX_VALUE)
             }
         }

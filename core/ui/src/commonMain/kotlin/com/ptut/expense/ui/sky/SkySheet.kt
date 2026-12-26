@@ -44,6 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.ptut.expense.design.SkySizes
 import com.ptut.expense.design.Spacing
 import com.ptut.expense.design.orStill
+import com.ptut.expense.design.ptut
 import com.ptut.expense.design.ptutMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -196,26 +197,31 @@ private class SheetRise {
         runCatching { requireOffset() }.getOrNull()?.takeUnless { it.isNaN() }
 }
 
-/** How loud a [SkyStatusPill] is: grey for NOT COUNTED, ink for AMOUNT UNCLEAR so it gets noticed (K12). */
-enum class SkyStatusPillTone { Quiet, Loud }
+/** How loud a [SkyStatusPill] is: grey for NOT COUNTED, ink for AMOUNT UNCLEAR so it gets noticed (K12), green for good news. */
+enum class SkyStatusPillTone { Quiet, Loud, Good }
 
 /** A small capitals pill on a review card (p08). Never a control, so it has no tap area. */
 @Composable
 fun SkyStatusPill(label: String, modifier: Modifier = Modifier, tone: SkyStatusPillTone = SkyStatusPillTone.Quiet) {
-    val loud = tone == SkyStatusPillTone.Loud
+    val scheme = MaterialTheme.colorScheme
+    val (fill, ink) = when (tone) {
+        SkyStatusPillTone.Quiet -> scheme.surface to scheme.onSurfaceVariant
+        SkyStatusPillTone.Loud -> scheme.primary to scheme.onPrimary
+        SkyStatusPillTone.Good -> MaterialTheme.ptut.okBg to MaterialTheme.ptut.ok
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .semantics(mergeDescendants = true) { contentDescription = label }
             .heightIn(min = SkySizes.statusPill)
             .clip(CircleShape)
-            .background(if (loud) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
+            .background(fill)
             .padding(horizontal = Spacing.s10),
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (loud) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = ink,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics {},

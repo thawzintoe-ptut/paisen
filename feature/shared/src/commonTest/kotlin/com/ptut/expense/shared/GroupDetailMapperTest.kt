@@ -49,6 +49,18 @@ class GroupDetailMapperTest {
     }
 
     @Test
+    fun `a zero balance with a payment still open does not say you are settled up`() {
+        val state = loaded(
+            expense("rent", payer = "aye", "me" to 10_000, "aye" to 10_000),
+            expense("taxi", payer = "me", "me" to 10_000, "mali" to 10_000),
+            group = flatOfThree.copy(simplifyDebts = false),
+        )
+
+        assertNotNull(state.settleUp)
+        assertEquals(AppText.copy.shared.evenOut, state.balanceLabel)
+    }
+
+    @Test
     fun `a group with no expenses says nothing to settle yet`() {
         val state = loaded()
 
@@ -77,6 +89,15 @@ class GroupDetailMapperTest {
         val more = assertNotNull(state.moreMembers)
         assertEquals("+9", more.label)
         assertEquals("9 more people", more.description)
+    }
+
+    @Test
+    fun `two people with one name are told apart in the group and before one is removed`() {
+        val state = loaded(group = twoThaws)
+
+        assertEquals(listOf(AppText.copy.common.you, "Thaw", "Thaw (2)"), state.members.map { it.name })
+        assertEquals(listOf("thaw1" to "Thaw", "thaw2" to "Thaw (2)"), state.others.map { it.id to it.name })
+        assertEquals(listOf("Thaw", "Thaw"), state.others.map { it.avatarName })
     }
 
     @Test

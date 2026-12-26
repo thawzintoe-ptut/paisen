@@ -17,16 +17,23 @@ import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.today.GetHomeTodayUseCase
+import com.ptut.expense.locale.AppText
 import com.ptut.expense.sync.RefusedChange
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SharedViewModelTest : ViewModelTest() {
 
@@ -41,14 +48,7 @@ class SharedViewModelTest : ViewModelTest() {
             payments = emptyList(),
             links = emptyMap(),
         )
-        val viewModel = SharedViewModel(
-            observeSnapshot = ObserveSharedSnapshotUseCase(repository),
-            observeSyncStatus = ObserveSyncStatusUseCase(),
-            pollSync = PollSyncUseCase(),
-            getSharedHome = GetSharedHomeUseCase(GetHomeTodayUseCase()),
-            createGroupUseCase = CreateGroupUseCase(repository),
-            createPersonGroup = CreatePersonGroupUseCase(repository),
-        )
+        val viewModel = sharedViewModel(repository)
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()
 
@@ -59,7 +59,6 @@ class SharedViewModelTest : ViewModelTest() {
         // Owed only: the line under the net would say the same figure again.
         assertEquals(listOf(false, false), ready.overall.map { it.showHalves })
         assertEquals(listOf("Aye", "Aye"), ready.people.map { it.name })
-        assertNull(ready.otherPeople)
         assertNull(ready.payNext)
     }
 
@@ -67,6 +66,20 @@ class SharedViewModelTest : ViewModelTest() {
     @Test
     fun `the tab is loading until the groups are read`() = runTest {
         assertEquals(SharedUiState.Loading, sharedViewModel(FakeSharedRepository()).uiState.value)
+    }
+
+    @Test
+    fun `the balances are worked out off the main thread`() = runTest {
+        val worker = TestCoroutineScheduler()
+        val viewModel = sharedViewModel(FakeSharedRepository(), work = StandardTestDispatcher(worker))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(SharedUiState.Loading, viewModel.uiState.value)
+
+        worker.runCurrent()
+        runCurrent()
+
+        assertIs<SharedUiState.Ready>(viewModel.uiState.value)
     }
 
     @Test
@@ -91,9 +104,38 @@ class SharedViewModelTest : ViewModelTest() {
         assertNull(pay.line)
         assertEquals(Triple("g1", "me", "aye"), Triple(pay.groupId, pay.fromMemberId, pay.toMemberId))
         assertEquals("you owe ฿300.00", ready.overall.single().oweLine)
-        // People keep the domain's order: who owes you first, then who you owe.
-        assertEquals(listOf("Mali", "Aye"), ready.people.map { it.name })
-        assertNull(ready.otherPeople)
+        // Mali is square, so she comes after the money still open.
+        assertEquals(listOf("Aye" to false, "Mali" to true), ready.people.map { it.name to it.settled })
+    }
+
+    /** The row slides, so everyone is in it: who owes you, then who you owe, then the settled ones. */
+    @Test
+    fun `the people row holds everyone and ends with the settled ones`() = runTest {
+        val names = listOf("Bo", "Aye", "Nok", "Ken", "Mali")
+        val group = flat12.copy(members = flat12.members.filter { it.id == "me" } + names.map { Member(id = it.lowercase(), groupId = "g1", name = it, personId = null) })
+        val viewModel = sharedViewModel(
+            snapshotRepository(
+                listOf(group.copy(simplifyDebts = false)),
+                expense("taxi", payer = "me", "me" to 5_000, "nok" to 5_000),
+                expense("rent", payer = "ken", "me" to 30_000, "ken" to 30_000),
+            ),
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val people = assertIs<SharedUiState.Ready>(viewModel.uiState.value).people
+        assertEquals(listOf("Nok", "Ken", "Aye", "Bo", "Mali"), people.map { it.name })
+        assertEquals(listOf(BalanceTone.Owed, BalanceTone.Owe) + List(3) { BalanceTone.Settled }, people.map { it.tone })
+    }
+
+    @Test
+    fun `a person you never shared a bill with has no settled tick`() = runTest {
+        val viewModel = sharedViewModel(repository())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val people = assertIs<SharedUiState.Ready>(viewModel.uiState.value).people
+        assertEquals(listOf("Aye" to false, "Mali" to false), people.map { it.name to it.settled })
     }
 
     /** You owe Aye 300 and Mali 50: the largest comes first, the rest is a count. */
@@ -152,6 +194,58 @@ class SharedViewModelTest : ViewModelTest() {
         assertEquals("aye3", pay.toMemberId)
     }
 
+    /** You owe Aye 100 and Mali owes you 100: the net is zero, and both payments are still to make. */
+    @Test
+    fun `a group is not settled up while what you owe hides behind what you are owed`() = runTest {
+        val viewModel = sharedViewModel(
+            repository(
+                expense("rent", payer = "aye", "me" to 10_000, "aye" to 10_000),
+                expense("taxi", payer = "me", "me" to 10_000, "mali" to 10_000),
+            ),
+        )
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val ready = assertIs<SharedUiState.Ready>(viewModel.uiState.value)
+        val row = ready.groups.single()
+        assertFalse(row.settled)
+        assertEquals(Triple("฿100.00", AppText.copy.shared.youOwe, BalanceTone.Owe), Triple(row.amount, row.word, row.tone))
+        assertEquals(AppText.copy.shared.evenOut, ready.overall.single().label)
+    }
+
+    @Test
+    fun `a group with nothing in it yet is not settled up`() = runTest {
+        val viewModel = sharedViewModel(repository())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val row = assertIs<SharedUiState.Ready>(viewModel.uiState.value).groups.single()
+        assertFalse(row.settled)
+        assertEquals(AppText.copy.shared.detail.nothingToSettle, row.word)
+    }
+
+    @Test
+    fun `a group is settled up once it has bills and no payment is yours`() = runTest {
+        val viewModel = sharedViewModel(repository(expense("rent", payer = "aye", "aye" to 10_000, "mali" to 10_000)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val row = assertIs<SharedUiState.Ready>(viewModel.uiState.value).groups.single()
+        assertTrue(row.settled)
+        assertEquals(AppText.copy.shared.settledUp, row.word)
+    }
+
+    @Test
+    fun `the payment to make names which of two people with one name it goes to`() = runTest {
+        val viewModel = sharedViewModel(snapshotRepository(listOf(twoThaws), expense("rent", payer = "thaw2", "me" to 30_000, "thaw2" to 30_000)))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+
+        val pay = assertNotNull(assertIs<SharedUiState.Ready>(viewModel.uiState.value).payNext)
+        assertEquals("Pay Thaw (2) ฿300.00", pay.title)
+        assertEquals("thaw2", pay.toMemberId)
+    }
+
     @Test
     fun `a second start while the first group is saving creates one group`() = runTest {
         val saving = CompletableDeferred<String>()
@@ -177,10 +271,28 @@ class SharedViewModelTest : ViewModelTest() {
         runCurrent()
         viewModel.createGroup("Trip", GroupType.Trip, "work", emptyList(), "THB") { opened += it }
         saving.complete("g9")
+        fake.readBack("g9")
         runCurrent()
 
         assertEquals(1, creates)
         assertEquals(listOf("g9"), opened)
+    }
+
+    @Test
+    fun `a new group and a new person open only once they can be read`() = runTest {
+        val repository = FakeSharedRepository().apply { newGroupId = "g9" }
+        val viewModel = sharedViewModel(repository)
+        val opened = mutableListOf<String>()
+
+        viewModel.createGroup("Trip", GroupType.Trip, "work", emptyList(), "THB") { opened += "group $it" }
+        viewModel.addPerson("Mali", personId = null) { opened += "person $it" }
+        runCurrent()
+        assertEquals(emptyList(), opened)
+
+        repository.readBack("g9")
+        runCurrent()
+
+        assertEquals(listOf("group g9", "person g9"), opened)
     }
 
     /** "Trip" in baht: this phone and Aye under a name [ayeName] may spell differently. */
@@ -200,13 +312,14 @@ class SharedViewModelTest : ViewModelTest() {
         it.snapshot.value = it.snapshot.value.copy(expenseVersions = expenses.toList())
     }
 
-    private fun sharedViewModel(repository: FakeSharedRepository) = SharedViewModel(
+    private fun sharedViewModel(repository: FakeSharedRepository, work: CoroutineDispatcher = Dispatchers.Main) = SharedViewModel(
         observeSnapshot = ObserveSharedSnapshotUseCase(repository),
         observeSyncStatus = ObserveSyncStatusUseCase(),
         pollSync = PollSyncUseCase(),
         getSharedHome = GetSharedHomeUseCase(GetHomeTodayUseCase()),
         createGroupUseCase = CreateGroupUseCase(repository),
         createPersonGroup = CreatePersonGroupUseCase(repository),
+        work = work,
     )
 
     /** #194: a member removed while offline: the group is gone, and what they typed must not go unseen. */
@@ -228,6 +341,7 @@ class SharedViewModelTest : ViewModelTest() {
             createPersonGroup = CreatePersonGroupUseCase(repository),
             observeRefused = ObserveRefusedChangesUseCase(sync),
             dismissRefused = DismissRefusedChangeUseCase(sync),
+            work = Dispatchers.Main,
         )
         backgroundScope.launch { viewModel.uiState.collect {} }
         runCurrent()

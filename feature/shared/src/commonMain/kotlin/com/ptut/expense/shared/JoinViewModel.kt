@@ -18,7 +18,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class JoinNameUiModel(val memberId: String, val name: String)
+/** [avatarName] is the stored name, so a "(2)" on [name] does not change the picture. */
+data class JoinNameUiModel(val memberId: String, val name: String, val avatarName: String = name)
 
 sealed interface JoinUiState {
     /** This build names no Firebase project, so there is nothing to join. */
@@ -123,10 +124,14 @@ class JoinViewModel(
                 onSuccess = { opened ->
                     choice = opened
                     opened.mine?.let { (_, name) -> JoinUiState.AlreadyIn(opened.groupName, name) }
-                        ?: JoinUiState.Choose(opened.groupName, opened.names.map { (id, name) -> JoinNameUiModel(id, name) })
+                        ?: JoinUiState.Choose(opened.groupName, opened.names.toldApart())
                 },
                 onFailure = { failure -> JoinUiState.Failed(failure.syncMessage()) },
             )
         }
     }
 }
+
+/** Two names alike, numbered as [displayName] does once this phone is in the group. */
+private fun List<Pair<String, String>>.toldApart(): List<JoinNameUiModel> =
+    map { (id, name) -> JoinNameUiModel(id, name.numbered(id, alike = filter { it.second == name }.map { it.first }), avatarName = name) }

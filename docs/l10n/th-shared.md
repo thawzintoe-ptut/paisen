@@ -480,3 +480,9 @@ Choices to check in this area:
 |---|---|---|
 | +{n} | +{n} | `SharedDetailCopy` moreAvatars |
 | {n} more people | อีก {n} คน | `SharedDetailCopy` morePeople |
+
+## Settled only when nothing is due (26 Dec), not reviewed yet
+
+| English | Thai | Where |
+|---|---|---|
+| You owe as much as you're owed | ยอดที่จะได้รับกับยอดที่ต้องจ่ายเท่ากัน | `SharedCopy` evenOut |

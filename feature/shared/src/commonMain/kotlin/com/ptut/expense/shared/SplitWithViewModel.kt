@@ -25,11 +25,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class SplitGroupUiModel(val id: String, val name: String, val icon: String, val detail: String)
+/** [faces] are the names of the first few others in it, for their pictures. */
+data class SplitGroupUiModel(val id: String, val name: String, val icon: String, val detail: String, val faces: List<String>)
 
 /** Someone to split with alone. [groupId] is the group of two you already share; null until their first bill makes one. */
 data class SplitPersonUiModel(val name: String, val personId: String?, val groupId: String?)
@@ -90,10 +90,7 @@ class SplitWithViewModel(
         busy.value = true
         viewModelScope.launch {
             try {
-                runSuspendCatching {
-                    // The bill's screen says "This group is gone" for one it cannot see yet.
-                    create().also { id -> snapshot.first { it.group(id) != null } }
-                }
+                runSuspendCatching { create().also { snapshot.awaitGroup(it) } }
                     .onSuccess { usage.log(UsageEvent.GroupCreated) }
                     .onSuccess(onReady)
                     .onFailure { toasts?.show(ToastMessage(AppText.copy.common.notDone, tone = ToastTone.Error)) }
@@ -117,7 +114,8 @@ class SplitWithViewModel(
         return SplitWithUiState(
             loading = false,
             groups = (recent - pairs.mapTo(mutableSetOf()) { it.first }).map { group ->
-                SplitGroupUiModel(group.id, group.name, group.icon, detail = text.peopleCount(group.activeMembers.size))
+                val others = group.activeMembers.filterNot { group.isMe(it.id) }
+                SplitGroupUiModel(group.id, group.name, group.icon, detail = text.peopleCount(group.activeMembers.size), faces = others.take(FACES_SHOWN).map { it.name })
             },
             people = inPairs + known.filterNot { it.id in met }.map { SplitPersonUiModel(it.name, it.id, groupId = null) },
             known = known,
@@ -128,3 +126,5 @@ class SplitWithViewModel(
     private fun SharedGroup.onlyOther(): Member? =
         activeMembers.filterNot { isMe(it.id) }.singleOrNull()?.takeIf { type == GroupType.Other && activeMembers.size == 2 && it.name == name }
 }
+
+private const val FACES_SHOWN = 3
