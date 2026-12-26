@@ -140,7 +140,8 @@ internal fun ActivityEntryRow(entry: SharedEntryUiModel, isNew: Boolean = false,
                 if (isNew) NewDot()
                 SkyName(entry.title, maxLines = Int.MAX_VALUE)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+            // Wraps: a reason too long to sit beside the amounts takes its own line.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), itemVerticalAlignment = Alignment.CenterVertically) {
                 entry.before?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Icon(PtutIcon.ChevronRight.image, contentDescription = changedTo, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
