@@ -94,7 +94,8 @@ then delete the old key; the Worker reads the secret at each request.
 `[triggers] crons` runs `scheduled` once a day. A group with `deleted == true` and no `deletedAt`
 (deleted by an app build before the stamp existed) gets `deletedAt` = now. A group whose
 `deletedAt` is over 30 days old loses every subcollection (members, pay, entries, repeats, joins,
-any other), every invite naming it, and then its own document, in batch writes of at most 300.
+any other), every invite naming it with its preview in `invitePreviews`, and then its own document,
+in batch writes of at most 300.
 Each run makes at most 40 Firestore calls and carries on the next day where it stopped. The log
 holds counts only. To run it once by hand: `npx wrangler dev --test-scheduled`, then open
 `/__scheduled` (this touches the real project).

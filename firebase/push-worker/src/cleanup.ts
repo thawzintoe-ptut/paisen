@@ -6,8 +6,9 @@ import { batchWrite, collectionIds, documentName, runQuery, type FirestoreDocume
  */
 export const PURGE_AFTER_MS = 30 * 86_400_000;
 
-// Names per read, under a batch write's 500.
+// Names per read, under a batch write's 500. An invite takes its preview along, so it counts twice.
 const PAGE = 300;
+const INVITE_PAGE = PAGE / 2;
 // Firestore calls per run, under the free plan's 50 subrequests with the token fetch.
 const CALLS_PER_RUN = 40;
 const PURGE_PER_RUN = 20;
@@ -141,7 +142,7 @@ export async function cleanUp(projectId: string, accessToken: string, now: numbe
   return counts;
 }
 
-/** Every subcollection, then every invite naming the group, then the group itself, which marks it done. */
+/** Every subcollection, then every invite naming the group with its preview, then the group itself, which marks it done. */
 async function purge(
   projectId: string,
   accessToken: string,
@@ -154,21 +155,29 @@ async function purge(
   const queries = (await collectionIds(projectId, accessToken, groupPath)).map((collectionId) => ({
     parent: groupPath,
     query: { from: [{ collectionId }] } as Record<string, unknown>,
+    limit: PAGE,
+    names: (name: string) => [name],
   }));
-  // Rotated invites too: each one still carries the group's name.
-  queries.push({ parent: '', query: { from: [{ collectionId: 'invites' }], where: equals('groupId', { stringValue: groupId }) } });
+  // Rotated invites too: each one still carries the group's name, and so does the preview under the same code.
+  queries.push({
+    parent: '',
+    query: { from: [{ collectionId: 'invites' }], where: equals('groupId', { stringValue: groupId }) },
+    limit: INVITE_PAGE,
+    names: (name: string) => [documentName(projectId, `invitePreviews/${lastSegment(name)}`), name],
+  });
 
-  for (const { parent, query } of queries) {
+  for (const { parent, query, limit, names } of queries) {
     for (;;) {
       if (!budget.spend(2)) return { documents, finished: false };
       const page = await runQuery(projectId, accessToken, parent, {
         ...query,
         select: { fields: [{ fieldPath: '__name__' }] },
-        limit: PAGE,
+        limit,
       });
-      await batchWrite(projectId, accessToken, page.map((document) => ({ delete: document.name })));
+      const erased = page.flatMap((document) => names(document.name));
+      await batchWrite(projectId, accessToken, erased.map((name) => ({ delete: name })));
       documents += page.length;
-      if (page.length < PAGE) break;
+      if (page.length < limit) break;
     }
   }
   if (!budget.spend()) return { documents, finished: false };
