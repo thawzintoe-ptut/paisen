@@ -13,6 +13,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -84,6 +86,7 @@ import kotlinx.coroutines.flow.StateFlow
 import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -240,12 +243,25 @@ private fun LedgerShell() {
     // Not in every graph: the iOS UI tests build the app without a sync module.
     val koin = getKoin()
     val usage = remember(koin) { koin.getOrNull<UsageLog>() ?: UsageLog.None }
-    val openAddSheet: () -> Unit = {
+    val showAddSheet = {
         usage.log(UsageEvent.ScreenViewed, mapOf(UsageKey.Screen to UsageScreen.Add))
         addAwayFrom = null
-        addViewModel.reset()
         addOpen = true
     }
+    val openAddSheet: () -> Unit = {
+        addViewModel.reset()
+        showAddSheet()
+    }
+    // The tile's sheet. A row half filled in stays as it is, also while its sheet has stepped aside.
+    val openListeningSheet: () -> Unit = {
+        val sheetInUse = addOpen || addAwayFrom != null || splitDraft?.fromAdd == true
+        if (!sheetInUse || !addViewModel.uiState.value.filled) {
+            splitDraft = null
+            addViewModel.sayExpense()
+            showAddSheet()
+        }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { addViewModel.leftTheScreen() }
     val onboarding = koinInject<Onboarding>()
     LaunchedEffect(Unit) { if (onboarding.takeFirstEntryDue()) openAddSheet() }
     LaunchedEffect(addViewModel) { addViewModel.addAnotherAsked.collect { openAddSheet() } }
@@ -323,12 +339,18 @@ private fun LedgerShell() {
     // An expense said to Gemini waits for an open sheet to close: filling that one would lose what it holds.
     val afterThisSheet = { action: ProposedAction -> addOpen && (action as? ProposedAction.AddTransaction)?.source == UsageSource.GeminiSheet }
     TakeFromInbox(AgentInbox.pendingAction, graphReady, AgentInbox::consume, staysWaiting = afterThisSheet) { action ->
-        if (action is ProposedAction.AddTransaction) {
-            addViewModel.prefill(action)
-            addOpen = true
-        } else {
-            addOpen = false
-            navController.openProposed(action, offersRepeat = switches.v2)
+        when (action) {
+            is ProposedAction.AddTransaction -> {
+                addViewModel.prefill(action)
+                addOpen = true
+            }
+
+            is ProposedAction.SayExpense -> if (action.isWanted(Clock.System.now())) openListeningSheet()
+
+            else -> {
+                addOpen = false
+                navController.openProposed(action, offersRepeat = switches.v2)
+            }
         }
     }
 

@@ -169,8 +169,13 @@ enum class UsageNotice(override val wire: String) : UsageValue {
     Gemini("gemini"),
 }
 
-/** expense_added: how the row came in. One typed by hand names no source. */
-enum class UsageSource(override val wire: String) : UsageValue { Gemini("gemini"), GeminiSheet("gemini_sheet") }
+/** expense_added: how the row came in, and for Gemini and the tile whether it still took SAVE. One typed by hand names no source. */
+enum class UsageSource(override val wire: String) : UsageValue {
+    Gemini("gemini"),
+    GeminiSheet("gemini_sheet"),
+    Tile("tile"),
+    TileSheet("tile_sheet"),
+}
 
 enum class UsageCard(override val wire: String) : UsageValue { FirstFind("first_find"), ThaiSlips("thai_slips") }
 

@@ -3,6 +3,9 @@ package com.ptut.expense.agent
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.usage.UsageSource
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
 
 /** What a sentence asked for: one [AgentTool] with its arguments, every id already checked (#205). */
 sealed interface ToolCall {
@@ -26,9 +29,22 @@ sealed interface ReadCall : ToolCall {
 
 /**
  * What the shell opens, through [AgentInbox]. Nothing here is ever written by the agent: each one
- * fills the sheet a person would have used by hand, and that sheet's own Save is what stores it.
+ * fills the sheet a person would have used by hand, and that sheet's own Save is what stores it. Only [SayExpense]
+ * may do without that tap, when the sentence is clear.
  */
 sealed interface ProposedAction {
+
+    /**
+     * The quick settings tile: the Add sheet with its mic on. The ask runs out, so an app unlocked later does not
+     * start to listen on its own.
+     */
+    data class SayExpense(val askedAt: Instant) : ProposedAction {
+        fun isWanted(now: Instant): Boolean = now - askedAt in Duration.ZERO..WAITS_FOR
+
+        private companion object {
+            val WAITS_FOR = 1.minutes
+        }
+    }
 
     /** Every field may be missing. The Add sheet opens with what was read and asks for the rest. */
     data class AddTransaction(

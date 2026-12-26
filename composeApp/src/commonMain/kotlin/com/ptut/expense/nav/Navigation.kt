@@ -104,7 +104,7 @@ fun NavController.editTransaction(transactionId: String) {
  */
 fun NavController.openProposed(action: ProposedAction, offersRepeat: Boolean = true) {
     when (action) {
-        is ProposedAction.AddTransaction -> Unit
+        is ProposedAction.AddTransaction, is ProposedAction.SayExpense -> Unit
 
         is ProposedAction.Recategorise -> editTransaction(action.transactionId)
 

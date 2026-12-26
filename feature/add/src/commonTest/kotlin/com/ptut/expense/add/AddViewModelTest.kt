@@ -17,6 +17,7 @@ import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.HomeChoice
 import com.ptut.expense.domain.HomeMoney
+import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.ImportRun
 import com.ptut.expense.domain.QueuedSlip
 import com.ptut.expense.domain.Satang
@@ -27,6 +28,9 @@ import com.ptut.expense.domain.TransactionEdit
 import com.ptut.expense.domain.TransactionSource
 import com.ptut.expense.domain.agent.AnswerQuickAddQuestionUseCase
 import com.ptut.expense.domain.agent.InterpretQuickAddUseCase
+import com.ptut.expense.domain.agent.ReadSpokenSentenceUseCase
+import com.ptut.expense.domain.categories.StoredCategories
+import com.ptut.expense.domain.dayLabel
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.ledger.GetLastRateUseCase
 import com.ptut.expense.domain.ledger.LedgerRepository
@@ -46,6 +50,7 @@ import com.ptut.expense.ui.AmountEntry
 import com.ptut.expense.ui.ToastMessage
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,12 +61,16 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.minus
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Instant
 
 private val Food = Category("food", "Food & drink", "restaurant")
@@ -1139,6 +1148,256 @@ class AddViewModelTest : ViewModelTest() {
 
     private fun onlineBurmese() = FakeSpeech(VoiceLanguages(heard = emptySet(), online = setOf(SpeechLanguage.Burmese)), preferred = SpeechLanguage.Burmese)
 
+    @Test
+    fun `the tile opens the mic by itself and saves a clear expense`() = runTest {
+        val ledger = RecordingLedger()
+        val toasts = ToastMessages()
+        val said = collect(toasts)
+        val usage = CountedUsage()
+        val speech = englishSpeech("coffee 60")
+        val viewModel = said(speech, ledger, toasts, usage)
+
+        viewModel.sayExpense()
+        // The sheet asks for the mic's languages too, once it is drawn.
+        viewModel.openVoice()
+        runCurrent()
+
+        assertEquals(1, speech.listens.size)
+        val row = ledger.recorded.single()
+        assertEquals(Satang.ofMinorUnits(6_000), row.amount)
+        assertEquals("food", row.categoryId)
+        assertEquals("coffee", row.memo)
+        assertEquals("Saved ฿60 · Food & drink", said.single().text)
+        assertTrue(viewModel.uiState.value.saved)
+        assertEquals(listOf<Map<UsageKey, UsageValue>>(mapOf(UsageKey.Source to UsageSource.Tile)), usage.adds)
+    }
+
+    @Test
+    fun `words the tile finds unclear fill the sheet and wait for SAVE`() = runTest {
+        val ledger = RecordingLedger()
+        val usage = CountedUsage()
+        val viewModel = said(englishSpeech("coffee 2 cups 60"), ledger, usage = usage)
+
+        viewModel.sayExpense()
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals("food", viewModel.uiState.value.category?.id)
+        viewModel.save()
+        runCurrent()
+        assertEquals(1, ledger.recorded.size)
+        assertEquals(listOf<Map<UsageKey, UsageValue>>(mapOf(UsageKey.Source to UsageSource.TileSheet)), usage.adds)
+    }
+
+    @Test
+    fun `with its switch off the tile only fills the sheet`() = runTest {
+        val ledger = RecordingLedger()
+        val viewModel = said(englishSpeech("coffee 60"), ledger, savesDirectly = false)
+
+        viewModel.sayExpense()
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals(Satang.ofMinorUnits(6_000), viewModel.uiState.value.entry.toSatang())
+    }
+
+    @Test
+    fun `the mic a person taps never saves by itself`() = runTest {
+        val ledger = RecordingLedger()
+        val viewModel = said(englishSpeech("coffee 60"), ledger)
+        viewModel.openVoice()
+        runCurrent()
+
+        viewModel.listen()
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals(Satang.ofMinorUnits(6_000), viewModel.uiState.value.entry.toSatang())
+    }
+
+    @Test
+    fun `after silence the next tap on the mic waits for SAVE`() = runTest {
+        val ledger = RecordingLedger()
+        val speech = englishSpeech(null)
+        val viewModel = said(speech, ledger)
+        viewModel.sayExpense()
+        runCurrent()
+        assertEquals(true, viewModel.uiState.value.askNote?.problem)
+
+        speech.hears = { Heard.Words("coffee 60") }
+        viewModel.listen()
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals(Satang.ofMinorUnits(6_000), viewModel.uiState.value.entry.toSatang())
+    }
+
+    @Test
+    fun `the tile asks before a voice goes online and saves after a yes`() = runTest {
+        val ledger = RecordingLedger()
+        val speech = onlineBurmese().apply { hears = { Heard.Words("ကော်ဖီ ၆၀") } }
+        val viewModel = said(speech, ledger)
+
+        viewModel.sayExpense()
+        runCurrent()
+        assertEquals(SpeechLanguage.Burmese, viewModel.uiState.value.askingOnline)
+        assertTrue(speech.listens.isEmpty())
+
+        viewModel.agreeOnline()
+        runCurrent()
+        assertEquals(Satang.ofMinorUnits(6_000), ledger.recorded.single().amount)
+    }
+
+    @Test
+    fun `an amount typed while the tile listens is kept and nothing saves by itself`() = runTest {
+        val ledger = RecordingLedger()
+        val words = CompletableDeferred<Heard>()
+        val viewModel = said(englishSpeech(null).apply { hears = { words.await() } }, ledger)
+        viewModel.sayExpense()
+        runCurrent()
+
+        viewModel.type(entryOf("485"))
+        words.complete(Heard.Words("taxi"))
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals("485", viewModel.uiState.value.entry.typed)
+    }
+
+    @Test
+    fun `closing the sheet while the tile listens saves nothing`() = runTest {
+        val ledger = RecordingLedger()
+        val words = CompletableDeferred<Heard>()
+        val viewModel = said(englishSpeech(null).apply { hears = { words.await() } }, ledger)
+        viewModel.sayExpense()
+        runCurrent()
+
+        viewModel.closeVoice()
+        words.complete(Heard.Words("coffee 60"))
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+    }
+
+    @Test
+    fun `leaving the app while the tile listens stops the mic and saves nothing`() = runTest {
+        val ledger = RecordingLedger()
+        val words = CompletableDeferred<Heard>()
+        val viewModel = said(englishSpeech(null).apply { hears = { words.await() } }, ledger)
+        viewModel.sayExpense()
+        runCurrent()
+
+        viewModel.leftTheScreen()
+        words.complete(Heard.Words("coffee 60"))
+        runCurrent()
+
+        assertTrue(ledger.recorded.isEmpty())
+        assertEquals(false, viewModel.uiState.value.voice?.listening)
+    }
+
+    @Test
+    fun `the tile tapped again while it listens keeps one row`() = runTest {
+        val ledger = RecordingLedger()
+        val words = CompletableDeferred<Heard>()
+        val speech = englishSpeech(null).apply { hears = { words.await() } }
+        val viewModel = said(speech, ledger)
+
+        viewModel.sayExpense()
+        runCurrent()
+        viewModel.sayExpense()
+        runCurrent()
+        words.complete(Heard.Words("coffee 60"))
+        runCurrent()
+
+        assertEquals(1, speech.listens.size)
+        assertEquals(1, ledger.recorded.size)
+    }
+
+    @Test
+    fun `words nobody could read do not keep the tile from starting over`() = runTest {
+        val ledger = RecordingLedger()
+        val speech = englishSpeech("I spent")
+        val viewModel = said(speech, ledger)
+        viewModel.sayExpense()
+        runCurrent()
+        assertEquals("I spent", viewModel.uiState.value.askText)
+        assertFalse(viewModel.uiState.value.filled)
+
+        speech.hears = { Heard.Words("coffee 60") }
+        viewModel.sayExpense()
+        runCurrent()
+
+        assertEquals(Satang.ofMinorUnits(6_000), ledger.recorded.single().amount)
+    }
+
+    @Test
+    fun `a sheet the person changed while the tile listens waits for SAVE`() = runTest {
+        val changes = listOf<(AddViewModel) -> Unit>({ it.setKind(Direction.Income) }, { it.openMemo() }, { it.chooseCurrency(Currencies.all.first { money -> money.code == "USD" }) })
+        for (change in changes) {
+            val ledger = RecordingLedger()
+            val words = CompletableDeferred<Heard>()
+            val viewModel = said(englishSpeech(null).apply { hears = { words.await() } }, ledger)
+            viewModel.sayExpense()
+            runCurrent()
+
+            change(viewModel)
+            words.complete(Heard.Words("coffee 60"))
+            runCurrent()
+
+            assertTrue(ledger.recorded.isEmpty())
+        }
+    }
+
+    @Test
+    fun `the tile says why when the phone cannot hear the language`() = runTest {
+        val speech = FakeSpeech(VoiceLanguages(heard = setOf(SpeechLanguage.English)), preferred = SpeechLanguage.Burmese)
+        val viewModel = said(speech, RecordingLedger())
+
+        viewModel.sayExpense()
+        runCurrent()
+
+        assertEquals(AskNote(SpeechLanguage.Burmese.unavailableNote, problem = true), viewModel.uiState.value.askNote)
+        assertTrue(speech.listens.isEmpty())
+    }
+
+    @Test
+    fun `a row the tile saved always has Undo and names a day that is not today`() = runTest {
+        val toasts = ToastMessages()
+        val said = collect(toasts)
+        val viewModel = said(englishSpeech("coffee 60 yesterday"), RecordingLedger(), toasts, first = true)
+
+        viewModel.sayExpense()
+        runCurrent()
+
+        val toast = said.single()
+        assertNotNull(toast.action)
+        val yesterday = Clock.System.now().minus(1, DateTimeUnit.DAY, HomeTime).toLocalDateTime(HomeTime).date
+        assertEquals("Saved ฿60 · Food & drink · ${yesterday.dayLabel()}", toast.text)
+    }
+
+    private fun englishSpeech(words: String?) = FakeSpeech(VoiceLanguages(heard = setOf(SpeechLanguage.English))).apply {
+        if (words != null) hears = { Heard.Words(words) }
+    }
+
+    /** The sheet with a reader for Quick add and one for the tile. */
+    private fun said(
+        speech: SpeechInput,
+        ledger: LedgerRepository,
+        toasts: ToastMessages = ToastMessages(),
+        usage: UsageLog = UsageLog.None,
+        savesDirectly: Boolean = true,
+        first: Boolean = false,
+    ) = AddViewModel(
+        nothingFiledYet = { first },
+        offersCurrencies = true,
+        ledger = ledger,
+        toasts = toasts,
+        agent = AgentLoop(normaliser = NormaliserSource { null }, model = UnavailableLanguageModel(), context = { known() }),
+        speech = speech,
+        usageLog = usage,
+        readSpoken = ReadSpokenSentenceUseCase(NormaliserSource { null }, { StoredCategories(Category.seed(), emptyList()) }, { savesDirectly }),
+    )
+
     /** Quick add shows only with an agent; these tests never read a sentence with it. */
     private fun quickAdd(speech: SpeechInput) = AddViewModel(
         ledger = RecordingLedger(),
@@ -1172,6 +1431,7 @@ private fun AddViewModel(
     recentGroup: Flow<RecentGroup?> = flowOf(null),
     nothingFiledYet: () -> Boolean = { false },
     usageLog: UsageLog = UsageLog.None,
+    readSpoken: ReadSpokenSentenceUseCase? = null,
 ): AddViewModel = AddViewModel(
     toasts = toasts,
     nothingFiledYet = nothingFiledYet,
@@ -1183,6 +1443,7 @@ private fun AddViewModel(
     interpretQuickAdd = agent?.let(::InterpretQuickAddUseCase),
     answerQuestion = AnswerQuickAddQuestionUseCase(reader),
     speech = speech,
+    readSpoken = readSpoken,
     offersCurrencies = offersCurrencies,
     getLastRate = GetLastRateUseCase(rates),
     recordTransaction = RecordTransactionUseCase(ledger, rates),
@@ -1218,6 +1479,8 @@ private class FakeSpeech(
 ) : SpeechInput {
     val downloads = mutableListOf<SpeechLanguage>()
 
+    var hears: suspend () -> Heard = { Heard.Nothing }
+
     /** Each listen, and whether it asked for online recognition. */
     val listens = mutableListOf<Pair<SpeechLanguage, Boolean>>()
 
@@ -1245,9 +1508,15 @@ private class FakeSpeech(
         agreed += language
     }
 
-    override suspend fun listen(language: SpeechLanguage): Heard = Heard.Nothing.also { listens += language to false }
+    override suspend fun listen(language: SpeechLanguage): Heard {
+        listens += language to false
+        return hears()
+    }
 
-    override suspend fun listenOnline(language: SpeechLanguage): Heard = Heard.Nothing.also { listens += language to true }
+    override suspend fun listenOnline(language: SpeechLanguage): Heard {
+        listens += language to true
+        return hears()
+    }
 
     override fun stop() = Unit
 }

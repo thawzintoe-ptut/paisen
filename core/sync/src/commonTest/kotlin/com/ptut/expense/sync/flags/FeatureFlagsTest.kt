@@ -94,8 +94,15 @@ class FeatureFlagsTest {
     }
 
     @Test
+    fun `saving from the tile ships off and Remote Config can turn it on`() {
+        assertFalse(FeatureFlags.Defaults.isOn(Flag.VoiceSave, debug = false))
+        assertTrue(FeatureFlags(mapOf("voice_save_on" to "true")).isOn(Flag.VoiceSave, debug = false))
+        assertTrue(FeatureFlags.Defaults.isOn(Flag.VoiceSave, debug = true))
+    }
+
+    @Test
     fun `every other switch ships on and Remote Config can turn each off`() {
-        (Flag.entries - Flag.ThaiSlips - Flag.GeminiSave).forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
+        (Flag.entries - Flag.ThaiSlips - Flag.GeminiSave - Flag.VoiceSave).forEach { assertTrue(FeatureFlags.Defaults.isOn(it, debug = false), it.key) }
         assertFalse(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.V2, debug = false))
         assertTrue(FeatureFlags(mapOf("v2_on" to "false")).isOn(Flag.Later, debug = false))
     }

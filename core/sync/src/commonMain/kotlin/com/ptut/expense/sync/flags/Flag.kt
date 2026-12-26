@@ -29,6 +29,9 @@ enum class Flag(val key: String, val default: Boolean) {
 
     /** A clear expense said to Gemini is saved at once. Off, it only fills the Add sheet. */
     GeminiSave("gemini_save_on", default = false),
+
+    /** A clear expense said to the quick settings tile is saved at once. Off, it only fills the Add sheet. */
+    VoiceSave("voice_save_on", default = false),
 }
 
 /**

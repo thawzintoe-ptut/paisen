@@ -6,4 +6,5 @@
     <string name="shortcut_scan_short">စလစ် စကင်ဖတ်</string>
     <string name="shortcut_scan_long">စလစ်အသစ်များ စကင်ဖတ်ရန်</string>
     <string name="shortcut_disabled">PaiSeN ကို အရင်ဖွင့်ပါ</string>
+    <string name="tile_say_expense">အသုံးစရိတ် ပြောမယ်</string>
 </resources>

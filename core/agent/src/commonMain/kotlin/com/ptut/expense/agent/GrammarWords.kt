@@ -10,8 +10,8 @@ package com.ptut.expense.agent
 object GrammarWords {
 
     /** Longest first where one contains another: เมื่อวานซืน holds เมื่อวาน. */
-    val twoDaysAgo = listOf("day before yesterday", "เมื่อวานซืน", "တမြန်နေ့က", "တမြန်နေ့")
-    val yesterday = listOf("yesterday", "last night", "เมื่อวานนี้", "เมื่อวาน", "เมื่อคืน", "မနေ့ည", "မနေ့က", "မနေ့")
+    val twoDaysAgo = listOf("day before yesterday", "เมื่อวานซืน", "วานซืน", "တမြန်မနေ့က", "တမြန်မနေ့", "တမြန်နေ့က", "တမြန်နေ့")
+    val yesterday = listOf("yesterday", "last night", "เมื่อวานนี้", "เมื่อวาน", "วานนี้", "เมื่อคืน", "မနေ့ည", "မနေ့က", "မနေ့")
     val today = listOf("today", "tonight", "this morning", "วันนี้", "คืนนี้", "เช้านี้", "ဒီနေ့", "ယနေ့", "ဒီည", "ဒီမနက်")
 
     /** Only the "this …" forms in Thai and Burmese: เดือน alone is inside เงินเดือน, a salary. */
@@ -30,8 +30,19 @@ object GrammarWords {
     /** A shared group's expense rather than your own. A group's name alone is not enough. */
     val share = listOf("split", "share", "shared", "group", "หาร", "แชร์", "ခွဲ", "မျှ")
 
+    /**
+     * Words that change nothing about "coffee 60", for [KnownWords]. Burmese မယ်, will, stays out: "will buy" is not
+     * spent. A word missing here only costs a look at the sheet.
+     */
+    val plain = listOf(
+        "i", "my", "a", "an", "the", "for", "on", "of", "spent", "spend", "paid", "pay", "bought", "buy", "cost", "had",
+        "add", "new", "expense", "please", "just", "now",
+        "ซื้อ", "จ่าย", "ใช้ไป", "ใช้", "กิน", "เติม", "ค่า", "เพิ่ม", "รายจ่าย", "ผม", "ฉัน", "แล้ว", "เมื่อกี้", "ตอนนี้", "ครับ", "ค่ะ", "คะ", "นะ", "ไป",
+        "သုံး", "ဝယ်", "သောက်", "ပေး", "ဖိုး", "အတွက်", "ခဲ့", "တယ်", "ပြီ", "ပါ", "လိုက်", "က", "ခုနက", "အခု", "အသုံးစရိတ်", "ထည့်မယ်", "ထည့်",
+    )
+
     /** Numbers inside a shop's name, kept out of the amount. */
-    val numberedNames = listOf("7-eleven", "7-11", "7/11", "เซเว่น")
+    val numberedNames = listOf("7-eleven", "7 eleven", "7-11", "7/11", "เซเว่น")
 
     /** Seed category ids to their words. A category the reader made is matched by its own name. */
     val categories: Map<String, List<String>> = mapOf(
@@ -42,7 +53,7 @@ object GrammarWords {
             "စား", "ထမင်း", "ကော်ဖီ", "လက်ဖက်ရည်", "မုန့်", "ညစာ", "နေ့လည်စာ", "မနက်စာ", "ခေါက်ဆွဲ", "ဘီယာ",
         ),
         "groceries" to listOf(
-            "groceries", "grocery", "supermarket", "market", "7-eleven", "7-11", "lotus", "lotuss", "big c", "makro",
+            "groceries", "grocery", "supermarket", "market", "7-eleven", "7 eleven", "7-11", "7/11", "lotus", "lotuss", "big c", "makro",
             "ซูเปอร์", "ตลาด", "เซเว่น", "โลตัส", "บิ๊กซี", "แม็คโคร", "ของใช้",
             "ဈေး", "ကုန်စုံ", "စူပါမားကတ်",
         ),

@@ -6,6 +6,8 @@
     <string name="shortcut_scan_short">Scan slips</string>
     <string name="shortcut_scan_long">Scan for new slips</string>
     <string name="shortcut_disabled">Open PaiSeN to use this</string>
+    <!-- The quick settings tile, 18 characters at most. -->
+    <string name="tile_say_expense">Say expense</string>
 
     <!-- What Assistant matches to each shortcut (App Actions inline inventory). -->
     <string-array name="add_expense_synonyms">

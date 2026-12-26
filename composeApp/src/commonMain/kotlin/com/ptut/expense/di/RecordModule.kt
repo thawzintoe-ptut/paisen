@@ -5,12 +5,15 @@ import com.ptut.expense.add.RecentAdd
 import com.ptut.expense.add.recentAdds
 import com.ptut.expense.add.recentGroup
 import com.ptut.expense.agent.AgentLoop
+import com.ptut.expense.agent.NormaliserSource
 import com.ptut.expense.agent.SpeechInput
 import com.ptut.expense.confirm.ConfirmSlipViewModel
 import com.ptut.expense.detail.TransactionDetailViewModel
 import com.ptut.expense.domain.agent.InterpretQuickAddUseCase
+import com.ptut.expense.domain.agent.ReadSpokenSentenceUseCase
 import com.ptut.expense.domain.agent.SaveSpokenExpenseUseCase
 import com.ptut.expense.domain.agent.UndoSpokenExpenseUseCase
+import com.ptut.expense.domain.categories.CategoryRepository
 import com.ptut.expense.domain.categories.categoryUsage
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.ledger.LedgerRepository
@@ -191,6 +194,10 @@ val recordModule: Module = module {
             answerQuestion = get(),
             // #116: voice add is v2; without a speech input the sheet draws no mic.
             speech = getOrNull<SpeechInput>().takeIf { v2On() },
+            readSpoken = getOrNull<NormaliserSource>()?.let { normaliser ->
+                val saves = flagOn(Flag.VoiceSave)
+                ReadSpokenSentenceUseCase(normaliser, stored = get<CategoryRepository>()::stored, savesDirectly = { saves })
+            },
             offersCurrencies = currenciesOn(),
             getLastRate = get(),
             recordTransaction = get(),

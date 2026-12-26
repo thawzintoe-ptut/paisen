@@ -15,17 +15,22 @@ import com.ptut.expense.domain.Category
 import com.ptut.expense.domain.Direction
 import com.ptut.expense.domain.ForeignAmount
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.Satang
+import com.ptut.expense.domain.Separators
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.agent.AnswerQuickAddQuestionUseCase
 import com.ptut.expense.domain.agent.InterpretQuickAddUseCase
 import com.ptut.expense.domain.agent.QuickAddReading
 import com.ptut.expense.domain.agent.QuickAnswer
+import com.ptut.expense.domain.agent.ReadSpokenSentenceUseCase
 import com.ptut.expense.domain.agent.TransactionPicks
 import com.ptut.expense.domain.agent.mergeProposedTransaction
 import com.ptut.expense.domain.categories.CategoryChips
 import com.ptut.expense.domain.categories.chips
+import com.ptut.expense.domain.dateIn
+import com.ptut.expense.domain.dayLabel
 import com.ptut.expense.domain.filedUnder
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.format
@@ -189,8 +194,14 @@ data class AddUiState(
     val offersSplit: Boolean get() = kind == Direction.Expense
 
     /** #214: something typed or picked that closing the sheet would lose, so closing asks first. */
-    val changed: Boolean
-        get() = !entry.isEmpty || (category != null && !categorySuggested) || memo != null || occurredAtEpochMillis != null || askText.isNotBlank()
+    val changed: Boolean get() = filled || askText.isNotBlank()
+
+    /** [changed], or a sheet the person is in the middle of: another currency, Income, a note half typed. */
+    val touched: Boolean get() = changed || !currency.isHome || kind != Direction.Expense || overlay != AddOverlay.None
+
+    /** The row has something in it, beyond words waiting in Quick add. */
+    val filled: Boolean
+        get() = !entry.isEmpty || (category != null && !categorySuggested) || memo != null || occurredAtEpochMillis != null
 }
 
 /**
@@ -292,6 +303,8 @@ class AddViewModel(
     private val answerQuestion: AnswerQuickAddQuestionUseCase = AnswerQuickAddQuestionUseCase(),
     /** #212: on-device speech for Quick add. Null in a graph that binds none. */
     private val speech: SpeechInput? = null,
+    /** Finds the sentences clear enough to save as they were said to the tile. Null in a graph with no tile. */
+    private val readSpoken: ReadSpokenSentenceUseCase? = null,
     /** Debug builds first: the amount can be typed in any of [Currencies.all]. */
     private val offersCurrencies: Boolean = false,
     /** The last rate saved for a currency, shared with slips and groups. */
@@ -422,6 +435,10 @@ class AddViewModel(
     }
 
     private var listening: Job? = null
+
+    /** From the tile until the first words, or until the person taps the mic: a clear sentence then needs no SAVE. */
+    private var savesClearWords = false
+    private var opensMic = false
 
     fun reset() {
         idsBeforeCategories = null
@@ -607,8 +624,24 @@ class AddViewModel(
                     online = languages.online,
                 )
             }
-            state.update { it.copy(voice = voice) }
+            state.update { it.copy(voice = voice?.copy(listening = it.voice?.listening == true)) }
+            if (opensMic) {
+                opensMic = false
+                if (voice?.canListen == false) note(AskNote(voice.language.unavailableNote, problem = true))
+                startListening()
+            }
         }
+    }
+
+    /** The quick settings tile: a cleared sheet that listens at once, and saves a clear expense without SAVE. */
+    fun sayExpense() {
+        if (savesClearWords && state.value.voice?.listening == true) return
+        closeVoice()
+        reset()
+        state.update { it.copy(source = UsageSource.TileSheet) }
+        savesClearWords = true
+        opensMic = true
+        openVoice()
     }
 
     /** The phone fetches the pack itself. Whatever it answers, the switch then shows the phone as it is. */
@@ -640,6 +673,11 @@ class AddViewModel(
 
     /** The words land in the field and are read as typed words are. Nothing saves without SAVE. */
     fun listen() {
+        savesClearWords = false
+        startListening()
+    }
+
+    private fun startListening() {
         val input = speech ?: return
         val voice = state.value.voice ?: return
         if (voice.listening || !voice.canListen || state.value.reading) return
@@ -653,7 +691,7 @@ class AddViewModel(
             val heard = if (voice.usesOnline) input.listenOnline(voice.language) else input.listen(voice.language)
             state.update { it.copy(voice = it.voice?.copy(listening = false)) }
             when (heard) {
-                is Heard.Words -> quickAdd(heard.text)
+                is Heard.Words -> if (!savedAtOnce(heard.text)) quickAdd(heard.text)
 
                 // #216: one line on both phones, so silence never looks like a mic that broke.
                 Heard.Nothing -> note(AskNote(AppText.copy.add.didNotCatch, problem = true))
@@ -662,7 +700,20 @@ class AddViewModel(
 
                 is Heard.Failed -> note(AskNote(heard.reason, problem = true))
             }
+            savesClearWords = false
         }
+    }
+
+    private suspend fun savedAtOnce(words: String): Boolean {
+        val action = if (savesClearWords) readSpoken?.invoke(words) else null
+        if (action == null || state.value.touched) return false
+        fill(action)
+        // A category this sheet does not offer yet keeps its suggested one, which nobody said.
+        if (state.value.category?.id == action.categoryId) {
+            state.update { it.copy(source = UsageSource.Tile) }
+            save()
+        }
+        return true
     }
 
     /** Yes to [AddUiState.askingOnline]: kept for that language on this phone, and the mic opens. */
@@ -670,7 +721,7 @@ class AddViewModel(
         val language = state.value.askingOnline ?: return
         speech?.agreeOnline(language)
         state.update { it.copy(overlay = AddOverlay.None) }
-        listen()
+        startListening()
     }
 
     /** Type instead: nothing is kept, so the next tap on the mic asks again. */
@@ -685,10 +736,17 @@ class AddViewModel(
     fun closeVoice() {
         listening?.cancel()
         listening = null
+        savesClearWords = false
+        opensMic = false
         state.update { current ->
             val closed = current.copy(voice = current.voice?.copy(listening = false))
             if (current.askingOnline != null) closed.copy(overlay = AddOverlay.None) else closed
         }
+    }
+
+    /** The tile's words save by themselves, so it stops hearing once nobody can see what it heard. */
+    fun leftTheScreen() {
+        if (savesClearWords) closeVoice()
     }
 
     private fun QuickAnswer.words(): String = when (this) {
@@ -808,10 +866,17 @@ class AddViewModel(
             // `฿485.00` in a sentence reads as a machine reporting rather than a receipt.
             if (filled != null || first) haptics.milestone() else haptics.saved()
             usageLog.log(UsageEvent.ExpenseAdded, current.source?.let { mapOf(UsageKey.Source to it) }.orEmpty())
+            // Nobody looked before the tile saved, so its line always has Undo, and the day when that is not today.
+            val unseen = current.source == UsageSource.Tile
             toasts.show(
                 if (filled != null) {
-                    ToastMessage(AppText.copy.add.jarFull(filled.name), tone = ToastTone.Milestone, celebration = Celebration.JarFull(filled.name, filled.target))
-                } else if (first) {
+                    ToastMessage(
+                        text = AppText.copy.add.jarFull(filled.name),
+                        tone = ToastTone.Milestone,
+                        action = if (unseen) toasts.undo { undoRecord(rowId) } else null,
+                        celebration = Celebration.JarFull(filled.name, filled.target),
+                    )
+                } else if (first && !unseen) {
                     val text = AppText.copy.add
                     ToastMessage(
                         text = text.firstSaved(amount.formatCompact(), category.name),
@@ -819,7 +884,9 @@ class AddViewModel(
                         action = ToastAction(text.addAnother) { addAnother.send(Unit) },
                     )
                 } else {
-                    ToastMessage(AppText.copy.add.saved(amount.formatCompact(), category.name), action = toasts.undo { undoRecord(rowId) })
+                    val day = current.occurredAtEpochMillis?.takeIf { unseen }?.dateIn(HomeTime)?.dayLabel()
+                    val saved = AppText.copy.add.saved(amount.formatCompact(), category.name)
+                    ToastMessage(listOfNotNull(saved, day).joinToString(Separators.DOT), action = toasts.undo { undoRecord(rowId) })
                 },
             )
             state.update { it.copy(saving = false, saved = true) }

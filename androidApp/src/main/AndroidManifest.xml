@@ -116,6 +116,18 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- The quick settings tile that opens Quick add's mic. Exported for the system alone, by its permission. -->
+        <service
+            android:name="com.ptut.expense.platform.tile.SayExpenseTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_say_expense"
+            android:label="@string/tile_say_expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!--
           Shared-group push: data-only messages, so the app chooses between a silent sync and a
           notification. Started only in a build whose firebase.properties names a push Worker.

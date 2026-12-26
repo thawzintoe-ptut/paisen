@@ -9,6 +9,7 @@ import com.ptut.expense.domain.HomeTime
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.TransactionDraft
 import com.ptut.expense.domain.categories.CategoryRepository
+import com.ptut.expense.domain.categories.StoredCategories
 import com.ptut.expense.domain.isEdited
 import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.RecordTransactionUseCase
@@ -130,10 +131,27 @@ class SaveSpokenExpenseUseCase(
     private class Answered(val spoken: SpokenExpense, val said: Said?, val result: SpokenExpenseResult, val at: Instant)
 
     private companion object {
-        val CATEGORIES_WAIT = 3.seconds
         val REPEAT_WITHIN = 10.seconds
     }
 }
+
+/** A sentence said to the quick settings tile, as the row to save. Null when a person should see it in the sheet first. */
+class ReadSpokenSentenceUseCase(
+    private val normaliser: NormaliserSource,
+    private val stored: suspend () -> StoredCategories,
+    private val savesDirectly: () -> Boolean,
+    private val now: () -> Instant = Clock.System::now,
+    private val reader: SpokenExpenseReader = SpokenExpenseReader(),
+) {
+    suspend operator fun invoke(sentence: String): ProposedAction.AddTransaction? {
+        if (!savesDirectly()) return null
+        val mine = withTimeoutOrNull(CATEGORIES_WAIT) { runSuspendCatching { stored() }.getOrNull() } ?: return null
+        return reader.readSentence(sentence, normaliser.get(), mine.categories, mine.subCategories, now())
+    }
+}
+
+/** A process that has only just started may still be opening the table. */
+private val CATEGORIES_WAIT = 3.seconds
 
 enum class SpokenUndo {
     Removed,

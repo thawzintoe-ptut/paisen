@@ -122,6 +122,30 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
     /** Money coming in, "coffee refund", which a save nobody confirms must not take for spending. */
     fun saysIncome(text: String): Boolean = words.income.any { text.has(it) }
 
+    /**
+     * The one number of a sentence from a mic, for a save nobody confirms, and the words around it. Null when it may
+     * not be a price: "2 coffee 120", "lunch for 12", "12:30". [MONEY_MARK] stands where home money was named.
+     */
+    fun priceIn(text: String): HeardPrice? {
+        val searched = words.numberedNames.fold(text) { left, name -> left.replace(name, " ".repeat(name.length), ignoreCase = true) }
+        val number = NUMBER.findAll(searched).singleOrNull()?.takeIf { searched.isPriceAt(it.range) } ?: return null
+        return HeardPrice(number.value, rest = text.replaceRange(number.range, " ").replace(MONEY_MARK, ' '))
+    }
+
+    private fun String.isPriceAt(range: IntRange): Boolean {
+        if (getOrNull(range.first - 1).joinsNumber() || getOrNull(range.last + 1)?.takeUnless { it in SENTENCE_MARKS }.joinsNumber()) return false
+        val before = take(range.first).trimEnd()
+        val saysMoney = before.endsWith(MONEY_MARK) || drop(range.last + 1).trimStart().startsWith(MONEY_MARK)
+        // Money named away from the number belongs to a price said in words: "2 cups sixty baht".
+        if (count { it == MONEY_MARK } != if (saysMoney) 1 else 0) return false
+        // With no money named, "2" may be a count, "12.30" a time and "for 12" the people at the table.
+        val large = range.count() > 1 && '.' !in substring(range)
+        return saysMoney || (large && !before.endsWith(" for", ignoreCase = true))
+    }
+
+    /** Thai and Burmese put no space beside a number, so only their letters may touch it. */
+    private fun Char?.joinsNumber(): Boolean = this != null && code < ASCII_LIMIT && this != ' '
+
     /** The amount as Siri or a form typed it, "120" or "1,250.50", in a currency with [digits] decimals. */
     fun amountOf(text: String, digits: Int = Home.money.digits): Satang? = amountIn(text, digits)?.value
 
@@ -257,19 +281,24 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
         }
     }
 
-    private fun Char?.isAsciiWordChar(): Boolean = this != null && (this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9')
-
     private class Found(val value: Satang, val range: IntRange)
 
-    private companion object {
-        val NUMBER = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?""")
+    companion object {
+        /** Put where home money is named, since [TextNormaliser] takes its words out. */
+        const val MONEY_MARK = '¤'
+        private const val SENTENCE_MARKS = ".,!?"
+        private val NUMBER = Regex("""\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?""")
 
         /** The Thai calendar's year is this many ahead. */
-        const val BUDDHIST_ERA = 543
+        private const val BUDDHIST_ERA = 543
 
         /** Ten digits of money is more than anyone types, and keeps the minor units inside a Long. */
-        const val MAX_WHOLE_DIGITS = 10
-        const val MIN_NAME = 2
-        const val ASCII_LIMIT = 128
+        private const val MAX_WHOLE_DIGITS = 10
+        private const val MIN_NAME = 2
+        private const val ASCII_LIMIT = 128
     }
 }
+
+class HeardPrice(val amount: String, val rest: String)
+
+internal fun Char?.isAsciiWordChar(): Boolean = this != null && (this in 'a'..'z' || this in 'A'..'Z' || this in '0'..'9')

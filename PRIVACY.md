@@ -1,6 +1,6 @@
 # PaiSeN privacy policy
 
-Last updated: 18 December 2026
+Last updated: 26 December 2026
 
 PaiSeN is an expense tracker made by Thaw Zin Toe. This policy explains what the app does with
 your data. The short version: your own spending stays on your phone. Shared groups use the
@@ -59,7 +59,7 @@ photo access can see it.
 | Permission | Why the app asks |
 |---|---|
 | Photos | To read payment slips from the folders or album you choose. Slips are read on the phone. |
-| Microphone and speech recognition | To turn what you say in Quick add into an expense. On iPhone, recognition runs on the phone and nothing is recorded or uploaded. On Android, a language with an offline pack is recognised on the phone. A language without one, such as Burmese, goes to the phone's speech service, usually Google, which sends your voice to its servers and returns the words. Quick add says so before you speak, and PaiSeN keeps no audio. If you tap Download for a voice language, Android fetches it from Google. |
+| Microphone and speech recognition | To turn what you say in Quick add into an expense. On Android, the Say expense tile in quick settings opens the same microphone, and only when you tap it. On iPhone, recognition runs on the phone and nothing is recorded or uploaded. On Android, a language with an offline pack is recognised on the phone. A language without one, such as Burmese, goes to the phone's speech service, usually Google, which sends your voice to its servers and returns the words. Quick add says so before you speak, and PaiSeN keeps no audio. If you tap Download for a voice language, Android fetches it from Google. |
 | Notifications | To tell you when someone changes a shared group, and the day before a repeating shared expense adds itself. |
 | Internet | For shared groups, and to check which app features are on (see Feature switches). Online voice is sent by Android's speech service, not by PaiSeN. |
 

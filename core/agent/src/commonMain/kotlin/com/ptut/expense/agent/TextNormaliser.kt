@@ -34,8 +34,9 @@ class TextNormaliser(private val zawgyi: ZawgyiDetector?) {
         else -> null
     }
 
-    /** People type the letter ဝ for ၀, so ၁ဝဝ is 100. Only beside a digit, so ဝယ် (buy) stays a word. */
+    /** People type the letter ဝ for ၀, so ၁ဝဝ is 100. Only beside a digit, and never in ဝယ်, buy: ၆၀ဝယ်တယ် is 60. */
     private fun zeroAt(text: String, at: Int, before: Char?): Char? {
+        if (text.startsWith("ဝယ်", at)) return null
         if (text[at] != MYANMAR_WA || text.getOrNull(at + 1)?.let { it in MYANMAR_SIGNS } == true) return null
         val after = (at + 1 until text.length).firstOrNull { text[it] != MYANMAR_WA }?.let(text::get)
         val besideDigit = before?.isAsciiDigit() == true || after?.let { it.isAsciiDigit() || asciiDigit(it) != null } == true
