@@ -75,6 +75,13 @@ class ProposedGroupExpenseTest {
         assertEquals(null, dinner.toBill().currency)
     }
 
+    @Test
+    fun aBillSaidInDollarsOpensInDollars() {
+        assertEquals("USD", dinner.copy(currency = "USD").toBill().currency)
+        assertEquals("USD", dinner.copy(groupId = null, currency = "USD").toBill().currency)
+        assertFalse(dinner.toBill().isSameAs(dinner.copy(currency = "USD").toBill()))
+    }
+
     private companion object {
         /** 25 December 2025, 12:00 in Bangkok. */
         const val YESTERDAY = 1_766_638_800_000

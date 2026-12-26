@@ -56,6 +56,7 @@ internal fun Context.openFilledSheetIntent(action: ProposedAction.AddGroupExpens
         putExtra(EXTRA_GROUP, action.groupId)
         action.amount?.let { putExtra(EXTRA_AMOUNT, it.toMinorUnits()) }
         action.amountDigits?.let { putExtra(EXTRA_DIGITS, it) }
+        putExtra(EXTRA_CURRENCY, action.currency)
         putExtra(EXTRA_NOTE, action.description)
         action.occurredAtEpochMillis?.let { putExtra(EXTRA_TIME, it) }
         putExtra(EXTRA_SOURCE, action.source?.wire)
@@ -73,7 +74,15 @@ private fun Intent.filledSheet(): ProposedAction? {
     val source = UsageSource.entries.firstOrNull { it.wire == getStringExtra(EXTRA_SOURCE) }
     if (getBooleanExtra(EXTRA_FOR_GROUP, false)) {
         val digits = getIntExtra(EXTRA_DIGITS, NO_DIGITS).takeIf { digits -> Currencies.all.any { it.digits == digits } }
-        return ProposedAction.AddGroupExpense(getStringExtra(EXTRA_GROUP), amount, getStringExtra(EXTRA_NOTE), digits, occurredAt, source)
+        return ProposedAction.AddGroupExpense(
+            groupId = getStringExtra(EXTRA_GROUP),
+            amount = amount,
+            description = getStringExtra(EXTRA_NOTE),
+            amountDigits = digits,
+            currency = getStringExtra(EXTRA_CURRENCY)?.takeIf { code -> Currencies.all.any { it.code == code } },
+            occurredAtEpochMillis = occurredAt,
+            source = source,
+        )
     }
     return ProposedAction.AddTransaction(
         amount = amount,
@@ -99,6 +108,7 @@ private const val EXTRA_GROUP = "add-group"
 private const val EXTRA_AMOUNT = "add-amount"
 private const val EXTRA_DIGITS = "add-digits"
 private const val NO_DIGITS = -1
+private const val EXTRA_CURRENCY = "add-currency"
 private const val EXTRA_CATEGORY = "add-category"
 private const val EXTRA_SUB_CATEGORY = "add-sub-category"
 private const val EXTRA_NOTE = "add-note"

@@ -131,12 +131,12 @@ fun NavController.openProposed(action: ProposedAction, offersRepeat: Boolean = t
     }
 }
 
-/** The bill a group's sheet opens with. With no group yet it is in the home money, and the group picked for it may count in another. */
+/** The bill a group's sheet opens with. With no group yet it names its money, as the group picked for it may count in another. */
 internal fun ProposedAction.AddGroupExpense.toBill() = PtutRoute.AddSharedExpense(
     groupId = groupId.orEmpty(),
     amount = amount?.let { AmountEntry.of(it, amountDigits ?: Home.money.digits).typed },
     description = description,
-    currency = Home.money.code.takeIf { groupId == null && amount != null },
+    currency = currency ?: Home.money.code.takeIf { groupId == null && amount != null },
     occurredAt = occurredAtEpochMillis?.toString(),
 )
 

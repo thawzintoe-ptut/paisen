@@ -87,11 +87,13 @@ private fun Context.openApp(): PendingIntent? = packageManager.getLaunchIntentFo
 }
 
 /** Leaves the action in `AgentInbox`; the shell opens the sheet that saves it, or asks who the bill is with when no group has that name. */
-suspend fun Context.receiveAddSharedExpense(spoken: SpokenGroupExpense): Unit = withContext(NonCancellable) {
-    val action = entry()?.sharedExpense(spoken)?.copy(source = UsageSource.GeminiSheet) ?: return@withContext
+suspend fun Context.receiveAddSharedExpense(spoken: SpokenGroupExpense): SpokenReply = withContext(NonCancellable) {
+    val action = entry()?.sharedExpense(spoken)?.copy(source = UsageSource.GeminiSheet)
+        ?: return@withContext SpokenReply(saved = false, recoveryCopy().title, openApp())
     val app = applicationContext
     val notice = app.postGroupUnfinished(spoken, action)
     AgentInbox.offer(action) { app.cancelSpokenNotice(notice) }
+    SpokenReply(saved = false, AppText.copy.add.spokenNotSaved, openApp())
 }
 
 /** [period] is `today`, `week` or `month`; the answer is the amount the way a sentence shows it, `฿1,250`, or why there is none. */

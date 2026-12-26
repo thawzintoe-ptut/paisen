@@ -89,14 +89,30 @@ class AddSharedExpenseTest {
         for (amount in listOf("1.5k", "1,50", "50 dollars", "$50", "2 x 450", "-450", "450 kyats")) {
             assertNull(entry.sharedExpense(SpokenGroupExpense("Couple", amount)).amount, amount)
         }
-        for (currency in listOf("USD", "dollars", "MMK")) {
+        for (currency in listOf("XAU", "dollars", "THB or USD")) {
             assertNull(entry.sharedExpense(SpokenGroupExpense("Couple", "50", currency = currency)).amount, currency)
         }
         for (amount in listOf("450", "450.00", "450 baht", "฿450", "၄၅၀")) {
             assertEquals(Satang.ofMinorUnits(45_000), entry.sharedExpense(SpokenGroupExpense("Couple", amount, currency = "THB")).amount, amount)
         }
         assertEquals(Satang.ofMinorUnits(5_000), entry.sharedExpense(SpokenGroupExpense("Yangon", "5,000 kyats", currency = "MMK")).amount)
-        assertNull(entry.sharedExpense(SpokenGroupExpense("Yangon", "500", currency = "THB")).amount)
+    }
+
+    @Test
+    fun anAmountSaidInAnotherCurrencyKeepsThatCurrency() = runTest {
+        snapshot.value = SharedSnapshot.Empty.copy(groups = listOf(couple, couple.copy(id = "trip", name = "Yangon", currency = "MMK")))
+        suspend fun read(group: String, amount: String, currency: String?) =
+            entry.sharedExpense(SpokenGroupExpense(group, amount, currency = currency)).let { Triple(it.amount?.toMinorUnits(), it.amountDigits, it.currency) }
+
+        assertEquals(Triple(5_000L, 2, "USD"), read("Couple", "50", "USD"))
+        assertEquals(Triple(5_000L, 2, "USD"), read("Couple", "$50", "usd"))
+        assertEquals(Triple(5_000L, 0, "JPY"), read("Couple", "5,000", "JPY"))
+        assertEquals(Triple(50_000L, 2, "THB"), read("Yangon", "500", "THB"))
+        assertEquals(Triple(5_000L, 2, "USD"), read("Office", "50", "USD"))
+        assertEquals(Triple(45_000L, 2, null), read("Couple", "450", "THB"))
+        assertEquals(Triple(45_000L, 2, null), read("Couple", "450", null))
+        assertNull(read("Couple", "50 baht", "USD").first)
+        assertNull(read("Couple", "1.5k", "USD").third)
     }
 
     @Test

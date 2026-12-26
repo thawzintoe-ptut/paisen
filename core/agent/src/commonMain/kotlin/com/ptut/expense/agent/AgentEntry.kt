@@ -6,6 +6,7 @@ import com.ptut.expense.domain.Home
 import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.forDirection
+import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.moneyFormat
 import kotlin.time.Clock
@@ -60,13 +61,16 @@ class AgentEntry(
         val all = groups()
         val match = all.firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?: all.firstOrNull { name.isNotEmpty() && it.name.contains(name, ignoreCase = true) }
-        val money = match?.moneyFormat() ?: Home.money
+        val own = match?.moneyFormat() ?: Home.money
+        val money = Currencies.all.firstOrNull { it.code.equals(spoken.currency?.trim(), ignoreCase = true) }?.toHomeMoney() ?: own
+        val amount = grammar.saidAmount(spoken.amount, spoken.currency, money, text)
         val at = now()
         return ProposedAction.AddGroupExpense(
             groupId = match?.id,
-            amount = grammar.saidAmount(spoken.amount, spoken.currency, money, text),
+            amount = amount,
             description = spoken.description?.let(text::normalise)?.ifEmpty { null },
             amountDigits = money.digits,
+            currency = money.code.takeIf { amount != null && it != own.code },
             occurredAtEpochMillis = grammar.saidDay(spoken.day, text, at)?.asRowTime(at),
         )
     }

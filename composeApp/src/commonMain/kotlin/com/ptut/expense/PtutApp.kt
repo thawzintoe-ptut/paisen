@@ -33,11 +33,12 @@ import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.systemAllowsFrost
 import com.ptut.expense.di.ReleaseSwitches
 import com.ptut.expense.domain.Home
-import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.domain.settings.ReviewAsks
+import com.ptut.expense.domain.shared.Currencies
+import com.ptut.expense.domain.shared.formatMinorCompact
 import com.ptut.expense.domain.slip.SlipPictures
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageKey
@@ -385,7 +386,7 @@ private fun LedgerShell() {
 
                     // With no such group it asks who the bill is with, as Split a bill does, so what was said is kept.
                     action.groupId == null && (bill.amount != null || bill.description != null) ->
-                        splitDraft = SplitDraft(bill, amount = action.amount?.formatCompact())
+                        splitDraft = SplitDraft(bill, amount = action.amountShown(bill))
 
                     else -> navController.openProposed(action)
                 }
@@ -495,6 +496,10 @@ private fun LedgerShell() {
         SignedOutElsewhereSheet(onDismiss = { sharedSync?.acknowledgeSignedOutElsewhere() })
     }
 }
+
+/** "$50" or "฿300", for the "who with" sheet's title. */
+private fun ProposedAction.AddGroupExpense.amountShown(bill: PtutRoute.AddSharedExpense): String? =
+    amount?.let { formatMinorCompact(it.toMinorUnits(), Currencies.of(bill.currency ?: Home.money.code)) }
 
 /** What Quick add holds, as Split a bill opens with it. */
 private fun TypedBill.route(groupId: String) = PtutRoute.AddSharedExpense(

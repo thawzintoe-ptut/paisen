@@ -1,7 +1,6 @@
 package com.ptut.expense.appfunctions
 
 import android.app.PendingIntent
-import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.appfunctions.AppFunctionDeclaration
@@ -9,7 +8,7 @@ import androidx.appfunctions.AppFunctionSerializable
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
 import androidx.appfunctions.AppFunctionStringValueConstraint
-import com.ptut.expense.MainActivity
+import com.ptut.expense.SpokenReply
 import com.ptut.expense.addSpokenExpense
 import com.ptut.expense.agent.SpokenExpense
 import com.ptut.expense.agent.SpokenGroupExpense
@@ -55,10 +54,7 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
         note: String? = null,
         day: String? = null,
         currency: String? = null,
-    ): AddedExpense {
-        val reply = addSpokenExpense(SpokenExpense(amount, category, note, day, currency))
-        return AddedExpense(saved = reply.saved, message = reply.message, intentToOpen = reply.sheet)
-    }
+    ): AddedExpense = addSpokenExpense(SpokenExpense(amount, category, note, day, currency)).toAddedExpense()
 
     /**
      * Says how much the person spent. Read only: nothing in the app changes.
@@ -82,7 +78,7 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
      * @param day "yesterday", or the day as yyyy-MM-dd when the person named another one. Leave out for today.
      * @param currency The ISO 4217 code of the currency the person named, for example "THB" for baht or
      * "USD" for dollars. Always send it when they named one. Leave out only when they named none.
-     * @return The filled shared-expense sheet to open.
+     * @return That it is not saved yet, a sentence to tell the person, and the filled sheet to open.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
     suspend fun addGroupExpense(
@@ -91,22 +87,9 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
         description: String? = null,
         day: String? = null,
         currency: String? = null,
-    ): SheetToOpen {
-        receiveAddSharedExpense(SpokenGroupExpense(group, amount, description, day, currency))
-        return SheetToOpen(intentToOpen = openApp())
-    }
+    ): AddedExpense = receiveAddSharedExpense(SpokenGroupExpense(group, amount, description, day, currency)).toAddedExpense()
 
-    /** The shell opens whatever `AgentInbox` holds once it has drawn, as it does for Siri. */
-    private fun openApp(): PendingIntent = PendingIntent.getActivity(
-        this,
-        OPEN_SHEET_REQUEST,
-        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-
-    private companion object {
-        const val OPEN_SHEET_REQUEST = 213
-    }
+    private fun SpokenReply.toAddedExpense() = AddedExpense(saved = saved, message = message, intentToOpen = sheet)
 }
 
 /** What happened to the expense. */
@@ -118,13 +101,6 @@ data class AddedExpense(
     val message: String,
     /** Opens the filled sheet when the expense was not saved. */
     val intentToOpen: PendingIntent?,
-)
-
-/** A sheet in PaiSeN, filled in and waiting for the person to check it and tap Save. */
-@AppFunctionSerializable(isDescribedByKDoc = true)
-data class SheetToOpen(
-    /** Opens PaiSeN on the filled sheet. */
-    val intentToOpen: PendingIntent,
 )
 
 /** What the person spent in one period. */
