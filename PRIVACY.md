@@ -20,7 +20,8 @@ These are stored in the app's private storage and are never sent anywhere:
 - your reports and settings
 
 On iPhone, if you ask Siri or a Shortcut for your spending, the app gives the total to Siri or
-that Shortcut on your phone, after the phone is unlocked.
+that Shortcut on your phone, after the phone is unlocked. With **App lock** on, it gives no total,
+and its notifications show no amounts, shop names or people's names.
 
 The app has no ads. It does not sell or share your data.
 
@@ -47,9 +48,14 @@ the fact that it crashed is counted.
 
 The app also turns off Android cloud backup, Android phone-to-phone transfer and iCloud backup for
 its ledger. To move your ledger to a new phone, use **Settings › Export** and **Import**. The export
-file goes only where you choose to put it. On iPhone, the account name the app learns from your own
-slips stays out of backups too. The app's other settings are still part of an iCloud or computer
-backup of the phone if you have one turned on.
+file goes only where you choose to put it. It is locked with a password you choose, unless you pick
+**Save without a password**; a file saved that way can be read by anyone who gets it. PaiSeN never
+stores the password, so it cannot open a locked file for you if you forget it. If your ledger ever
+fails to open, the app can share that file too, for someone who helps you. It always has a password.
+If you start fresh after that, the old ledger stays on this phone until you delete it in
+**Settings › Safety and privacy › Old ledger**.
+On iPhone, the account name the app learns from your own slips stays out of backups too. The app's
+other settings are still part of an iCloud or computer backup of the phone if you have one turned on.
 
 If you save a "Pay me" picture, it goes to your phone's Pictures folder, where your other apps with
 photo access can see it.
@@ -122,8 +128,8 @@ Cloudflare keeps error logs for a few days.
 
 - Data on your phone stays until you delete it or uninstall the app.
 - Shared-group data stays while the group exists. When a group's creator deletes it for everyone,
-  the group is closed and leaves every member's phone, but its data is not yet erased from Firebase:
-  people who were members can still be given it by the server. To have a group's data erased, email
+  the group leaves every member's phone, and the server stops giving out its expenses, payments and
+  members' names. About 30 days later its data is erased from Firebase. To have it erased sooner, email
   the address below.
 - When you **delete your account** in Settings, the app deletes your Firebase account and removes
   you from every group. The expenses and payments you added stay in each group's history, so the

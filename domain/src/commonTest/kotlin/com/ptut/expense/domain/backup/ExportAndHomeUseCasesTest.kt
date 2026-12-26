@@ -10,6 +10,8 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -26,9 +28,25 @@ class ExportAndHomeUseCasesTest {
             override fun now(): Instant = Instant.parse("2026-11-20T17:15:00Z")
         }
 
-        val export = BuildLedgerExportUseCase(FixedArchive("{\"rows\":[]}"), GetHomeTodayUseCase(clock))()
+        val export = BuildLedgerExportUseCase(FixedArchive("{\"rows\":[]}"), GetHomeTodayUseCase(clock))(password = null)
 
         assertEquals(LedgerExport("ptut-ledger-2026-11-21.json", "{\"rows\":[]}"), export)
+    }
+
+    @Test
+    fun aPasswordLocksWhatTheArchiveWrites() = runTest {
+        val export = BuildLedgerExportUseCase(FixedArchive("{\"rows\":[]}"))(password = "correct horse")
+
+        assertFalse("rows" in export.contents)
+        assertEquals("{\"rows\":[]}", SealedBackup.of(export.contents)?.open("correct horse"))
+    }
+
+    /** Import stops at a size, and a locked file is a third bigger than what went in. */
+    @Test
+    fun aLockedFileTooBigToImportIsNotOffered() = runTest {
+        val build = BuildLedgerExportUseCase(FixedArchive("{\"rows\":[]}"), mostBytes = 100)
+
+        assertFailsWith<IllegalStateException> { build(password = "correct horse") }
     }
 
     @Test

@@ -139,7 +139,7 @@ data class SettingsCopy(
     val oldestDaysLeft: (Int) -> String = { days -> if (days == 1) "The oldest has 1 day left" else "The oldest has $days days left" },
     val exportIntro: String = "Your transactions and their notes, your categories, sub-categories and shop rules, and the " +
         "groups kept only on this phone, in one backup file you choose the home for. Groups you share online come back " +
-        "when you sign in. It is plain JSON, so it opens on any computer and does not need this app to be readable.",
+        "when you sign in.",
     val savedAs: (String) -> String = { fileName -> "Saved as $fileName" },
     val exportEmpty: String = "There will be a file to keep as soon as your history has something in it.",
     val saveACopy: String = "Save a copy",
@@ -341,7 +341,7 @@ val BurmeseSettings = SettingsCopy(
     oldestDaysLeft = { days -> "အဟောင်းဆုံး စလစ်မှာ ${days.inMyanmarDigits()} ရက် ကျန်တယ်" },
     exportIntro = "ငွေစာရင်းတွေနဲ့ သူတို့ရဲ့ မှတ်ချက်၊ အမျိုးအစား၊ အမျိုးအစားခွဲ၊ ဆိုင်စည်းမျဉ်းတွေနဲ့ ဒီဖုန်းထဲမှာပဲ ရှိတဲ့ " +
         "အဖွဲ့တွေကို သင်ရွေးတဲ့နေရာမှာ backup ဖိုင်တစ်ခုအဖြစ် ရေးမယ်။ အွန်လိုင်း Shared group တွေကတော့ အကောင့် ပြန်ဝင်ရင် " +
-        "ပြန်ရောက်လာမယ်။ ရိုးရိုး JSON မို့ ဘယ်ကွန်ပျူတာမှာမဆို ဖွင့်လို့ရတယ်၊ ဖတ်ဖို့ ဒီအက်ပ် မလိုဘူး။",
+        "ပြန်ရောက်လာမယ်။",
     savedAs = { fileName -> "$fileName အဖြစ် သိမ်းမယ်" },
     exportEmpty = "မှတ်တမ်းထဲမှာ တစ်ခုခု ရှိလာတာနဲ့ သိမ်းစရာ ဖိုင် ရှိလာမယ်။",
     saveACopy = "မိတ္တူ သိမ်းမယ်",
@@ -530,8 +530,7 @@ val ThaiSettings = SettingsCopy(
     oldestLosesImageToday = "สลิปที่เก่าที่สุดจะลบรูปวันนี้",
     oldestDaysLeft = { days -> "สลิปที่เก่าที่สุดเหลืออีก $days วัน" },
     exportIntro = "รายการและโน้ต หมวดหมู่ หมวดหมู่ย่อย กฎของร้าน และกลุ่มที่อยู่ในโทรศัพท์เครื่องนี้เท่านั้น " +
-        "รวมอยู่ในไฟล์สำรองไฟล์เดียวที่คุณเลือกที่เก็บเอง กลุ่มที่แชร์ออนไลน์จะกลับมาเมื่อคุณลงชื่อเข้าใช้ " +
-        "ไฟล์เป็น JSON ธรรมดา เปิดได้บนคอมพิวเตอร์ทุกเครื่องโดยไม่ต้องใช้แอปนี้",
+        "รวมอยู่ในไฟล์สำรองไฟล์เดียวที่คุณเลือกที่เก็บเอง กลุ่มที่แชร์ออนไลน์จะกลับมาเมื่อคุณลงชื่อเข้าใช้",
     savedAs = { fileName -> "บันทึกเป็น $fileName" },
     exportEmpty = "จะมีไฟล์ให้เก็บทันทีที่ประวัติของคุณมีรายการ",
     saveACopy = "บันทึกสำเนา",

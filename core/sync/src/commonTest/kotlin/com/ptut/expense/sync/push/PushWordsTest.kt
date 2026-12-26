@@ -115,6 +115,25 @@ class PushWordsTest {
     }
 
     @Test
+    fun `under App lock a notice says only that something is new in the group and still fetches it`() = runTest {
+        val held = MutableStateFlow(snapshot(group(mali, cara)))
+        val reader = PushReader(held, sync = { held.value = snapshot(group(mali, cara), listOf(version("v1"))) }, hidesDetails = { true })
+
+        val words = reader.words(push("expenseAdded", "about" to "v1", "amount" to "32000", "currency" to "THB"), english)
+
+        assertEquals(PushWords("Trip", english.home.newSince(1)), words)
+        assertEquals(1, held.value.expenseVersions.size)
+    }
+
+    @Test
+    fun `under App lock an old build sentence is not shown`() = runTest {
+        val old = ReceivedPush.from(mapOf("groupId" to "g1", "uid" to "uid-cara", "title" to "Trip", "body" to "Mali added Rice"))!!
+        val reader = PushReader(MutableStateFlow(SharedSnapshot.Empty), sync = {}, hidesDetails = { true })
+
+        assertEquals(PushWords("Trip", english.home.newSince(1)), reader.words(old, english))
+    }
+
+    @Test
     fun `each phone words the same notice in its own language`() = runTest {
         val reader = PushReader(MutableStateFlow(snapshot(group(mali, cara))), sync = {})
 

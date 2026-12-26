@@ -23,6 +23,7 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageNotice
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.platform.notify.hideDetailsWhenLocked
 import com.ptut.expense.platform.notify.notificationsAllowed
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -38,7 +39,8 @@ internal fun Context.postSpokenSaved(saved: SpokenExpenseResult.Saved) {
         .putExtra(EXTRA_ROW, saved.transactionId)
         .putExtra(EXTRA_NOTICE, id)
     val onUndo = PendingIntent.getBroadcast(this, id, undo, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    show(id, savedNotice(id, saved.transactionId, "${saved.amount.formatCompact()} · ${saved.filedUnder()}").addAction(0, AppText.copy.common.undo, onUndo))
+    val body = "${saved.amount.formatCompact()} · ${saved.filedUnder()}".takeUnless { appLockIsOn() }
+    show(id, savedNotice(id, saved.transactionId, body).addAction(0, AppText.copy.common.undo, onUndo))
     usageLog().log(UsageEvent.NoticeShown, mapOf(UsageKey.Kind to UsageNotice.Gemini))
 }
 
@@ -66,7 +68,7 @@ private fun Context.postUnfinished(id: Int, sheet: Intent?, said: String): Pendi
     val open = PendingIntent.getActivity(this, id, sheet, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     if (notificationsAllowed()) {
         // Not auto-cancelled: Android groups several of these, and a tap on the group would clear them all unopened.
-        show(id, notice(AppText.copy.add.spokenFinish, said, open))
+        show(id, notice(AppText.copy.add.spokenFinish, said.takeUnless { appLockIsOn() }, open))
         // With the app open the sheet usually takes it down before it is seen.
         if (!inForeground()) usageLog().log(UsageEvent.NoticeShown, mapOf(UsageKey.Kind to UsageNotice.Gemini))
     }
@@ -111,10 +113,10 @@ private suspend fun Context.undoSpoken(row: String, id: Int) {
     }
 }
 
-private fun Context.savedNotice(id: Int, row: String, body: String): NotificationCompat.Builder =
+private fun Context.savedNotice(id: Int, row: String, body: String?): NotificationCompat.Builder =
     notice(AppText.copy.add.spokenSaved, body, open(OPEN_FIX, id, UsageNotice.Gemini, row)).setAutoCancel(true).setTimeoutAfter(SAVED_STAYS.inWholeMilliseconds)
 
-private fun Context.notice(title: String, body: String, onTap: PendingIntent?): NotificationCompat.Builder {
+private fun Context.notice(title: String, body: String?, onTap: PendingIntent?): NotificationCompat.Builder {
     getSystemService(NotificationManager::class.java)
         .createNotificationChannel(NotificationChannel(CHANNEL, AppText.copy.add.spokenChannel, NotificationManager.IMPORTANCE_LOW))
     return NotificationCompat.Builder(this, CHANNEL)

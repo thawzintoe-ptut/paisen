@@ -18,6 +18,8 @@ import com.ptut.expense.data.local.LedgerOpen
 import com.ptut.expense.domain.runSuspendCatching
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.platform.lock.AppLock
+import com.ptut.expense.platform.notify.hideDetailsWhenLocked
 import com.ptut.expense.platform.notify.notificationsAllowed
 import com.ptut.expense.sync.FirebaseConfig
 import com.ptut.expense.sync.SharedSync
@@ -124,6 +126,7 @@ class PaisenMessagingService : FirebaseMessagingService() {
             .setStyle(NotificationCompat.BigTextStyle().bigText(words.body))
             .setContentIntent(open)
             .setAutoCancel(true)
+            .hideDetailsWhenLocked(this, CHANNEL, words.title)
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(this).notify((message.messageId ?: "$groupId${words.body}").hashCode(), notification)
@@ -131,9 +134,11 @@ class PaisenMessagingService : FirebaseMessagingService() {
 
     /** Blocks this service's own worker thread, for no longer than the reader's short sync. */
     private fun wordsFor(push: ReceivedPush): PushWords {
-        val repository = sharedRepository() ?: return PushWords(push.title.orEmpty(), push.body.orEmpty())
-        val sync = GlobalContext.getOrNull()?.getOrNull<SharedSync>()
-        val reader = PushReader(repository.snapshot, sync = { sync?.syncAll() })
+        val koin = GlobalContext.get()
+        val appLock = koin.get<AppLock>()
+        val repository = sharedRepository() ?: return push.asSent(appLock.isOn, AppText.copy.shared)
+        val sync = koin.getOrNull<SharedSync>()
+        val reader = PushReader(repository.snapshot, sync = { sync?.syncAll() }, hidesDetails = { appLock.isOn })
         return runBlocking { reader.words(push, AppText.copy.shared) }
     }
 }

@@ -16,3 +16,6 @@ interface LedgerFileStore {
 
     suspend fun read(): String?
 }
+
+/** Years of a ledger are a few megabytes. Past this the file is not one, and reading it could end the process. */
+const val MAX_BACKUP_BYTES: Int = 50 * 1024 * 1024

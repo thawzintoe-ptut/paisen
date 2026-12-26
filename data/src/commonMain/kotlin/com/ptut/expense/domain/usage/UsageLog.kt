@@ -132,7 +132,14 @@ class UsageCount(count: Int) : UsageValue {
     override fun toString() = "UsageCount($wire)"
 }
 
-enum class UsageStep(override val wire: String) : UsageValue { Promise("promise"), Slips("slips"), Goal("goal") }
+enum class UsageStep(override val wire: String) : UsageValue {
+    Promise("promise"),
+    Slips("slips"),
+    Goal("goal"),
+
+    /** The App lock offer, right after first run. */
+    Lock("lock"),
+}
 
 enum class UsageAnswer(override val wire: String) : UsageValue { Granted("granted"), Denied("denied"), Skipped("skipped") }
 

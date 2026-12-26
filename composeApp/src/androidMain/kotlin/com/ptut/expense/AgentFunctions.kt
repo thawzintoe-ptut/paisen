@@ -14,6 +14,7 @@ import com.ptut.expense.domain.agent.UndoSpokenExpenseUseCase
 import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.appLockCopy
 import com.ptut.expense.locale.recoveryCopy
 import com.ptut.expense.platform.notify.notificationsAllowed
 import com.ptut.expense.platform.work.cancelSpokenNotice
@@ -93,8 +94,11 @@ suspend fun Context.receiveAddSharedExpense(spoken: SpokenGroupExpense): Unit = 
     AgentInbox.offer(action) { app.cancelSpokenNotice(notice) }
 }
 
-/** [period] is `today`, `week` or `month`; the answer is the amount the way a sentence shows it, `฿1,250`, or that the ledger did not open. */
-suspend fun spentIn(period: String): String = entry()?.spent(period)?.formatCompact() ?: recoveryCopy().title
+/** [period] is `today`, `week` or `month`; the answer is the amount the way a sentence shows it, `฿1,250`, or why there is none. */
+suspend fun spentIn(period: String): String {
+    val entry = entry() ?: return recoveryCopy().title
+    return entry.spent(period)?.formatCompact() ?: appLockCopy().spendingHidden
+}
 
 /** Null when Room refused the ledger file, which the app then opens on its recovery screen for. */
 private fun entry(): AgentEntry? = GlobalContext.get().let { if (it.ledgerOpened()) it.get() else null }

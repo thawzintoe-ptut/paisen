@@ -13,8 +13,11 @@ import com.ptut.expense.domain.play.PlayBook
 import com.ptut.expense.domain.play.SaveGoalUseCase
 import com.ptut.expense.domain.shared.Currencies
 import com.ptut.expense.domain.usage.UsageLog
+import com.ptut.expense.onboarding.LockOfferViewModel
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingViewModel
+import com.ptut.expense.platform.lock.AppLock
+import com.ptut.expense.platform.lock.DeviceAuth
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -26,7 +29,12 @@ val onboardingModule: Module = module {
      * same answer and one of them writes it — the shell picks the screen, [OnboardingViewModel]
      * finishes first run, and each platform's import trigger waits for it before raising FR-2's dialog.
      */
-    single { Onboarding(flag = get()) }
+    single {
+        // getOrNull: a screen test's graph may have no phone check; App lock is then not offered.
+        Onboarding(flag = get(), canOfferLock = { getOrNull<DeviceAuth>()?.isAvailable() == true && !get<AppLock>().isOn })
+    }
+
+    viewModel { LockOfferViewModel(onboarding = get(), enableAppLock = get(), usage = getOrNull() ?: UsageLog.None) }
 
     viewModel {
         OnboardingViewModel(

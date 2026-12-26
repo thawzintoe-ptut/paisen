@@ -43,19 +43,24 @@ data class ReceivedPush(
 /** What a notification shows. */
 data class PushWords(val title: String, val body: String)
 
+/** The push's own words, for one this phone cannot word itself. [hideDetails] keeps the group and says "1 new". */
+internal fun ReceivedPush.asSent(hideDetails: Boolean, copy: SharedCopy): PushWords =
+    PushWords(title.orEmpty(), if (hideDetails) copy.home.newSince(1) else body.orEmpty())
+
 /**
  * M6: words a push on the phone that got it, in [copy]'s language, from records this phone holds:
  * never an amount, a name or a party the push itself carries. When the record the notice names is
  * not here yet, it syncs first, for at most [wait] in all. A record still missing, or one another
- * member wrote, gets the generic "1 new".
+ * member wrote, gets the generic "1 new", and so does every notice while [hidesDetails] is true, for App lock.
  */
 class PushReader(
     private val snapshot: StateFlow<SharedSnapshot>,
     private val sync: suspend () -> Unit,
+    private val hidesDetails: () -> Boolean = { false },
     private val wait: Duration = SYNC_WAIT,
 ) {
     suspend fun words(push: ReceivedPush, copy: SharedCopy): PushWords {
-        val notice = push.notice ?: return PushWords(push.title.orEmpty(), push.body.orEmpty())
+        val notice = push.notice ?: return push.asSent(hidesDetails(), copy)
         var before: SharedSnapshot? = null
         withTimeoutOrNull(wait) {
             val held = snapshot.first { it !== SharedSnapshot.Empty }
@@ -71,7 +76,7 @@ class PushReader(
         // Leaving and deleting let the sender's claim go right after the push, so before the sync first.
         val sender = before?.group(push.groupId)?.claimedBy(push.by) ?: group?.claimedBy(push.by)
         val title = push.title?.takeIf { it.isNotBlank() } ?: group?.name.orEmpty()
-        val sentence = group?.takeIf { after.wroteIt(notice, it, sender?.id) }
+        val sentence = group?.takeIf { !hidesDetails() && after.wroteIt(notice, it, sender?.id) }
             ?.let { pushSentence(notice, it.members, after, sender?.name, push.title, copy, it.moneyFormat()) }
         return PushWords(title, sentence ?: copy.home.newSince(1))
     }

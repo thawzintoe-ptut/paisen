@@ -47,6 +47,7 @@ import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.appLockCopy
 import com.ptut.expense.nav.BarDestination
 import com.ptut.expense.nav.PtutNavHost
 import com.ptut.expense.nav.PtutRoute
@@ -67,9 +68,13 @@ import com.ptut.expense.nav.todayRoutes
 import com.ptut.expense.nav.usageScreen
 import com.ptut.expense.nav.waitsFor
 import com.ptut.expense.notify.SummaryOnResume
+import com.ptut.expense.onboarding.LockOfferView
+import com.ptut.expense.onboarding.LockOfferViewModel
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingView
 import com.ptut.expense.onboarding.OnboardingViewModel
+import com.ptut.expense.platform.lock.AppLock
+import com.ptut.expense.platform.lock.DeviceAuth
 import com.ptut.expense.platform.review.rememberReviewAsk
 import com.ptut.expense.recovery.RestoreAfterRecovery
 import com.ptut.expense.shared.SignedOutElsewhereSheet
@@ -107,13 +112,18 @@ fun PtutApp() {
     PtutTheme {
         val onboarding = koinInject<Onboarding>()
         val firstRunAnswered by onboarding.isFinished.collectAsStateWithLifecycle()
+        val offersLock by onboarding.offersLock.collectAsStateWithLifecycle()
 
         // The money crew is play: one switch, read here, hides it on every screen.
         val playOn = koinInject<ObservePlayOnUseCase>()
         val crewOn by remember(playOn) { playOn.crew() }.collectAsStateWithLifecycle(initialValue = false)
 
         CompositionLocalProvider(LocalSlipPictures provides koinInject<SlipPictures>(), LocalMoneyCrew provides crewOn) {
-            if (firstRunAnswered) AppLockGate { LedgerShell() } else FirstRun()
+            when {
+                !firstRunAnswered -> FirstRun()
+                offersLock -> LockOffer()
+                else -> AppLockGate { LedgerShell() }
+            }
         }
     }
 }
@@ -124,6 +134,7 @@ private fun FirstRun() {
     val restoring by viewModel.isRestoring.collectAsStateWithLifecycle()
     val problem by viewModel.restoreProblem.collectAsStateWithLifecycle()
     val preview by viewModel.restorePreview.collectAsStateWithLifecycle()
+    val needsPassword by viewModel.needsPassword.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     // Access granted in the phone's settings shows when the reader comes back.
     LifecycleResumeEffect(Unit) {
@@ -143,12 +154,26 @@ private fun FirstRun() {
         restoreProblem = problem,
         restorePreview = preview,
         onConfirmRestore = viewModel::confirmRestore,
+        needsPassword = needsPassword,
+        onUnlockRestore = viewModel::unlockRestore,
         onCancelRestore = viewModel::cancelRestore,
         onBack = viewModel::back,
         onChooseGoal = viewModel::chooseGoal,
         onGoalAmount = viewModel::setGoalAmount,
         onGoalName = viewModel::setGoalName,
         onStartJar = viewModel::startJar,
+    )
+}
+
+/** App lock, offered once between first run and the ledger. */
+@Composable
+private fun LockOffer() {
+    val viewModel = koinViewModel<LockOfferViewModel>()
+    val auth = koinInject<DeviceAuth>()
+    val lock = koinInject<AppLock>()
+    LockOfferView(
+        onTurnOn = { viewModel.turnOn(authenticate = { auth.authenticate(appLockCopy().offerTurnOn) }, onTurnedOn = lock::unlock) },
+        onNotNow = viewModel::notNow,
     )
 }
 

@@ -124,6 +124,10 @@ sealed interface PtutRoute {
     @Serializable
     data object ImportData : PtutRoute
 
+    /** The ledgers Room refused, to share or delete. Settings links here only while one is kept. */
+    @Serializable
+    data object OldLedgers : PtutRoute
+
     /**
      * FR-19's day boundary. It offers no picker and never will — every total in the app is bucketed
      * against Asia/Bangkok — so the screen shows the boundary against today's date instead.

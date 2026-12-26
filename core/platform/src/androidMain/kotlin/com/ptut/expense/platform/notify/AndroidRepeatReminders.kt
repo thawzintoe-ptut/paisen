@@ -23,6 +23,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.ptut.expense.data.local.PtutDatabaseContext
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.locale.appLockCopy
 import kotlinx.coroutines.CompletableDeferred
 import java.util.concurrent.TimeUnit
 
@@ -67,12 +68,15 @@ class RepeatReminderWorker(context: Context, parameters: WorkerParameters) : Cor
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
         }
         val id = inputData.getString(KEY_ID).orEmpty()
+        val title = inputData.getString(KEY_TITLE)
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(context.applicationInfo.icon)
-            .setContentTitle(inputData.getString(KEY_TITLE))
+            .setContentTitle(title)
             .setContentText(inputData.getString(KEY_BODY))
             .setContentIntent(open)
             .setAutoCancel(true)
+            // A repeat's own title names what it is for, "Rent repeats tomorrow".
+            .hideDetailsWhenLocked(context, channel, if (kind == ReminderKind.Play) title.orEmpty() else appLockCopy().repeatTomorrow)
             .build()
         @Suppress("MissingPermission")
         NotificationManagerCompat.from(context).notify(id.hashCode(), notification)

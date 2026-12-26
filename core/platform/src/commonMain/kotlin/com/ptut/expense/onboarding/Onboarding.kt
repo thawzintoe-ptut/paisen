@@ -33,11 +33,27 @@ interface OnboardingFlag {
  * Answered means answered, whichever way. Allowing and declining both end first run, because the
  * screen's promise is that expenses can still be added by hand.
  */
-class Onboarding(private val flag: OnboardingFlag) {
+class Onboarding(
+    private val flag: OnboardingFlag,
+    /** App lock can be turned on here: the phone has a screen lock, and the switch is still off. */
+    private val canOfferLock: () -> Boolean = { false },
+) {
 
     private val finished = MutableStateFlow(flag.hasFinished())
 
     val isFinished: StateFlow<Boolean> = finished.asStateFlow()
+
+    private val lockOffer = MutableStateFlow(false)
+
+    /**
+     * True from the end of first run until the reader answers the App lock offer. Kept in memory: an
+     * app closed on the offer opens on Today, and Settings still has the switch.
+     */
+    val offersLock: StateFlow<Boolean> = lockOffer.asStateFlow()
+
+    fun lockAnswered() {
+        lockOffer.value = false
+    }
 
     /** Set by a first run that ended with an empty ledger and no slips coming, and read once by the shell that opens after it. */
     private var firstEntryDue = false
@@ -52,6 +68,8 @@ class Onboarding(private val flag: OnboardingFlag) {
     fun finish(restored: Boolean = false, slipsAllowed: Boolean = false) {
         if (finished.value) return
         firstEntryDue = !restored && !slipsAllowed
+        // Before finished, or the ledger would show for a moment ahead of the offer.
+        lockOffer.value = canOfferLock()
         // Written before it is announced. If the process dies between the two the reader answers
         // first run once more, which is the harmless way round — landing on a Today they never
         // agreed to is not.

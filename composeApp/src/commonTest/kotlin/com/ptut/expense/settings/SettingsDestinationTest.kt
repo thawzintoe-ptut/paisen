@@ -46,6 +46,7 @@ class SettingsDestinationTest {
                 PtutRoute.Language,
                 PtutRoute.ExportData,
                 PtutRoute.ImportData,
+                PtutRoute.OldLedgers,
                 PtutRoute.Timezone,
                 PtutRoute.HomeCurrency,
                 PtutRoute.AssistantModel,

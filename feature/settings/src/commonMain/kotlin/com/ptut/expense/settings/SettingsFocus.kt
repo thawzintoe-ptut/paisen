@@ -32,6 +32,7 @@ fun SettingsAction.opensScreen(): Boolean = when (this) {
     SettingsAction.ShopRules,
     SettingsAction.ExportLedger,
     SettingsAction.ImportLedger,
+    SettingsAction.OldLedger,
     SettingsAction.Timezone,
     SettingsAction.HomeCurrency,
     SettingsAction.Language,

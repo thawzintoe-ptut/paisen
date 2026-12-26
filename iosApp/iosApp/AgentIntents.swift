@@ -75,12 +75,11 @@ struct SpendSummaryIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
-        let amount = await withCheckedContinuation { done in
-            AgentIntentsKt.spendSummary(period: period.rawValue) { done.resume(returning: $0) }
+        let (amount, refusal) = await withCheckedContinuation { done in
+            AgentIntentsKt.spendSummary(period: period.rawValue) { done.resume(returning: ($0, $1)) }
         }
         guard let amount else {
-            let unopened = AgentIntentsKt.ledgerUnopenedLine()
-            return .result(value: unopened, dialog: IntentDialog(stringLiteral: unopened))
+            return .result(value: refusal, dialog: IntentDialog(stringLiteral: refusal))
         }
         let sentence: String
         switch period {

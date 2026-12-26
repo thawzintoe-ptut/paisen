@@ -32,7 +32,7 @@ data class LedgerBackupUiState(
     val holding: String,
     /** The name the picker opens with, shown so the reader knows what to look for afterwards. */
     val fileName: String,
-    /** True while a picker is open, so neither screen can start a second one. */
+    /** True while a picker is open or a password is at work, so neither screen can start a second one. */
     val busy: Boolean,
     /**
      * False while the ledger is unanswered and on one holding nothing. Export is offered against
@@ -40,6 +40,10 @@ data class LedgerBackupUiState(
      * reader would open to find empty — and importing it back would be a no-op they had to chase.
      */
     val exportable: Boolean,
+    /** True while a password locks the file, which takes a second or more before the picker opens. */
+    val locking: Boolean = false,
+    /** The chosen file is locked and waits for its password. Nothing else is known about it yet. */
+    val needsPassword: RestoreStep.NeedsPassword? = null,
     /**
      * #220: what the chosen file holds, "412 transactions, back to 3 Jun · 2 shared groups". Null
      * until a file is chosen, and again once it is imported or let go. Nothing is merged before Import.
@@ -69,6 +73,8 @@ class LedgerBackupViewModel(
     private val toasts: ToastMessages,
     private val homeToday: GetHomeTodayUseCase,
     private val buildExport: BuildLedgerExportUseCase,
+    /** The phone's own check while App lock is on: the file holds the whole ledger. True when nothing has to be asked. */
+    private val ownerPresent: suspend () -> Boolean,
     /** #112: the Backup row says when the last copy was saved. Null where no settings are bound. */
     private val markExported: MarkExportedUseCase? = null,
 ) : ViewModel() {
@@ -80,6 +86,8 @@ class LedgerBackupViewModel(
      */
     private val busy = MutableStateFlow(false)
 
+    private val locking = MutableStateFlow(false)
+
     private val lastMerge = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<LedgerBackupUiState> = combine(
@@ -87,16 +95,29 @@ class LedgerBackupViewModel(
         busy,
         restoring.step,
         lastMerge,
-    ) { holding, working, step, merged -> state(holding, working, step.preview(), step.refusal()).copy(merged = merged) }
+        locking,
+    ) { holding, working, step, merged, lock ->
+        state(holding, working, step.preview(), step.refusal())
+            .copy(merged = merged, locking = lock, needsPassword = step as? RestoreStep.NeedsPassword)
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(SUBSCRIPTION_STOP_MILLIS),
             initialValue = state(holding = null, working = false, preview = null, refused = null),
         )
 
-    /** FR-22 out. Nothing is said when the picker is cancelled — backing out is not a failure. */
-    fun export() = whileFree {
-        val export = buildExport()
+    /**
+     * FR-22 out. Nothing is said when the picker is cancelled — backing out is not a failure.
+     * [password] locks the file; null is the reader's own choice to save one anyone can read.
+     */
+    fun export(password: String?) = whileFree {
+        if (!ownerPresent()) return@whileFree
+        locking.value = password != null
+        val export = try {
+            buildExport(password)
+        } finally {
+            locking.value = false
+        }
         val landedAt = files.write(export.fileName, export.contents)
         landedAt?.let {
             markExported?.invoke(homeToday().toString())
@@ -115,6 +136,9 @@ class LedgerBackupViewModel(
         restoring.read(text)
     }
 
+    /** Tries [password] on the chosen file. A wrong one asks again, with the file still chosen. */
+    fun unlock(password: String) = whileFree { restoring.unlock(password) }
+
     /**
      * FR-22 in. A merge, never a replace: the rows already here are not what was asked about.
      * #46: a file an empty ledger takes its home from rebuilds the shell, which comes back here.
@@ -129,7 +153,7 @@ class LedgerBackupViewModel(
         toasts.show(ToastMessage(line))
     }
 
-    /** Cancel on the preview: the file is let go and nothing has changed. */
+    /** Cancel on the password or the preview: the file is let go and nothing has changed. */
     fun cancelRestore() = restoring.cancel()
 
     private fun whileFree(work: suspend () -> Unit) {

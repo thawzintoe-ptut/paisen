@@ -4,6 +4,7 @@ import androidx.room.RoomDatabase
 import androidx.room.useReaderConnection
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import com.ptut.expense.domain.Category
 import kotlinx.coroutines.runBlocking
 import kotlin.coroutines.CoroutineContext
@@ -73,9 +74,11 @@ expect fun ledgerFiles(): LedgerFiles
  * Room opens lazily, so a refused file would otherwise surface as a crash on the first query from
  * whichever screen asked. One read here moves that open to launch, where it can be caught.
  */
-fun PtutDatabaseContext.ptutLedgerGate(now: () -> Long): LedgerGate<PtutDatabase> =
-    LedgerGate(path = ptutDatabasePath(), files = ledgerFiles(), now = now) {
-        val database = ptutDatabaseBuilder().openPtutDatabase()
+fun PtutDatabaseContext.ptutLedgerGate(now: () -> Long): LedgerGate<PtutDatabase> = ledgerGate(ptutDatabasePath(), now) { ptutDatabaseBuilder() }
+
+internal fun ledgerGate(path: String, now: () -> Long, builder: () -> RoomDatabase.Builder<PtutDatabase>): LedgerGate<PtutDatabase> =
+    LedgerGate(path = path, files = ledgerFiles(), now = now, mergeChanges = ::mergeWal) {
+        val database = builder().openPtutDatabase()
         try {
             runBlocking { database.useReaderConnection { it.usePrepared("SELECT 1") { statement -> statement.step() } } }
         } catch (refused: Exception) {
@@ -84,3 +87,13 @@ fun PtutDatabaseContext.ptutLedgerGate(now: () -> Long): LedgerGate<PtutDatabase
         }
         database
     }
+
+/** Without Room, which refused this file and would refuse it again. */
+private fun mergeWal(path: String) {
+    val connection = BundledSQLiteDriver().open(path)
+    try {
+        connection.execSQL("PRAGMA wal_checkpoint(TRUNCATE)")
+    } finally {
+        connection.close()
+    }
+}

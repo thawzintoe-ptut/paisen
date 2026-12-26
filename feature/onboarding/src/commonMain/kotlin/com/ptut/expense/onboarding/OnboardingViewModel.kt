@@ -329,6 +329,10 @@ class OnboardingViewModel(
     val restorePreview: StateFlow<String?> = step.map { (it as? RestoreStep.Preview)?.holds?.phrase() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /** The chosen file is locked and waits for its password. Null while none does. */
+    val needsPassword: StateFlow<RestoreStep.NeedsPassword?> = step.map { it as? RestoreStep.NeedsPassword }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /**
      * RESTORE (#171, S5), first half: read the file and say what it holds (#220), as Import my data
      * does. Backing out of the picker stays on first run and says nothing.
@@ -340,6 +344,12 @@ class OnboardingViewModel(
             val text = files.read() ?: return@whileRestoring
             restoreSteps.read(text)
         }
+    }
+
+    /** Tries [password] on the chosen file. A wrong one asks again, with the file still chosen. */
+    fun unlockRestore(password: String) {
+        val restoreSteps = restoreSteps ?: return
+        whileRestoring { restoreSteps.unlock(password) }
     }
 
     /**
@@ -364,7 +374,7 @@ class OnboardingViewModel(
         }
     }
 
-    /** Cancel on the preview: the file is let go and nothing has changed. */
+    /** Cancel on the password or the preview: the file is let go and nothing has changed. */
     fun cancelRestore() {
         restoreSteps?.cancel()
     }

@@ -40,9 +40,11 @@ import com.ptut.expense.domain.usage.UsageSetting
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.NoteTone
 import com.ptut.expense.locale.SettingsCopy
+import com.ptut.expense.locale.appLockCopy
 import com.ptut.expense.locale.currencyCopy
 import com.ptut.expense.locale.incomeSlipCopy
 import com.ptut.expense.locale.noteCopy
+import com.ptut.expense.locale.recoveryCopy
 import com.ptut.expense.ui.elapsedPhrase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -56,7 +58,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 
 /** Which row. It is the row's identity as well as the destination it opens. */
-enum class SettingsAction { Slips, Notifications, Money, Goals, Safety, Advanced, GoalJar, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, SlipNotices, EveningSummary, EveningTime, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
+enum class SettingsAction { Slips, Notifications, Money, Goals, Safety, Advanced, GoalJar, SlipSource, BackgroundImport, KeepFailedSlips, SlipOwner, Activity, Categories, ShopRules, MoodByTimeOfDay, WeeklyCheckIn, SlipNotices, EveningSummary, EveningTime, NoteTone, Transparency, AppLock, ShareUsage, Language, ExportLedger, ImportLedger, OldLedger, Timezone, HomeCurrency, Assistant, Feedback, RateApp, ShareApp, Licences, Play, SharedAccount, Help }
 
 /** Where Send feedback writes to. The same address PRIVACY.md and SECURITY.md give. */
 const val FEEDBACK_ADDRESS = "developer.ptut@gmail.com"
@@ -154,7 +156,7 @@ class SettingsViewModel(
     observeAssistant: ObserveAssistantModelUseCase = ObserveAssistantModelUseCase(),
     /** A debug build shows the assistant row before any build can offer the model. */
     private val showAssistant: Boolean = false,
-    /** #25: the phone can ask for a fingerprint, face or PIN. Android 8 cannot, so it draws no row. */
+    /** #25: the phone can ask for a fingerprint, face or PIN. Android 8 and 9 cannot, so it draws no row. */
     private val canLock: Boolean = false,
     /** #22: the weekly note's tone row, in debug builds until the note has been tried. */
     private val showNoteTone: Boolean = false,
@@ -174,6 +176,8 @@ class SettingsViewModel(
     observeGoals: Flow<List<Goal>> = flowOf(emptyList()),
     /** The day every row was added ([filedDays]), so the Backup row can say how many no file holds. */
     observeRowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
+    /** True while a ledger that would not open is still on the phone. */
+    observeOldLedger: Flow<Boolean> = flowOf(false),
     private val usage: UsageLog = UsageLog.None,
 ) : ViewModel() {
 
@@ -187,20 +191,15 @@ class SettingsViewModel(
     fun setTransparency(on: Boolean) = saveTransparency(on)
 
     /**
-     * #25: on only after the phone's own check passes, so a failed check cannot lock anyone out.
-     * [onTurnedOn] runs once the lock is on, so the open session is not locked straight away.
+     * #25: on only after the phone's own check passes, so a failed check cannot lock anyone out, and
+     * off after it too. [onTurnedOn] runs once the lock is on, so the open session is not locked straight away.
      */
     fun setAppLock(on: Boolean, authenticate: suspend () -> Boolean, onTurnedOn: () -> Unit = {}) {
-        if (!on) {
-            disableAppLock()
-            counted(UsageSetting.AppLock, on = false)
-            return
-        }
         viewModelScope.launch {
-            if (enableAppLock(authenticate)) {
-                counted(UsageSetting.AppLock, on = true)
-                onTurnedOn()
-            }
+            val changed = if (on) enableAppLock(authenticate) else disableAppLock(authenticate)
+            if (!changed) return@launch
+            counted(UsageSetting.AppLock, on)
+            if (on) onTurnedOn()
         }
     }
 
@@ -248,6 +247,7 @@ class SettingsViewModel(
         ::Inputs,
     ).combine(observeGoals) { inputs, goals -> inputs to goals.firstOrNull { it.archivedAtEpochMillis == null } }
         .combine(noticesAllowed) { (inputs, goal), allowed -> inputs.copy(noticesAllowed = allowed) to goal }
+        .combine(observeOldLedger) { (inputs, goal), kept -> inputs.copy(oldLedger = kept) to goal }
         .combine(observeRowDays) { (inputs, goal), days -> state(inputs, goal, days) }
         .stateIn(
             scope = viewModelScope,
@@ -266,10 +266,11 @@ class SettingsViewModel(
         val counts: CategoryCounts,
         val model: ModelState,
         val noticesAllowed: Boolean = true,
+        val oldLedger: Boolean = false,
     )
 
     private fun state(inputs: Inputs, goal: Goal?, rowDays: List<LocalDate>, text: SettingsCopy = AppText.copy.settings): SettingsUiState {
-        val (since, choices, watched, counts, model, noticesAllowed) = inputs
+        val (since, choices, watched, counts, model, noticesAllowed, oldLedger) = inputs
         val lastExport = choices.lastExportOn?.let(LocalDate::parse)
         val pages = mapOf(
             SettingsAction.Slips to listOf(
@@ -280,7 +281,7 @@ class SettingsViewModel(
             SettingsAction.Money to listOf(SettingsGroupUiModel(moneyRows(counts, text))),
             SettingsAction.Goals to listOf(SettingsGroupUiModel(goalRows(choices, goal, text))),
             SettingsAction.Safety to listOf(
-                SettingsGroupUiModel(backupRows(lastExport, rowDays, text)),
+                SettingsGroupUiModel(backupRows(lastExport, rowDays, oldLedger, text)),
                 SettingsGroupUiModel(privacyRows(choices, text)),
             ),
             SettingsAction.Advanced to listOf(
@@ -358,7 +359,7 @@ class SettingsViewModel(
         ),
     )
 
-    private fun backupRows(lastExport: LocalDate?, rowDays: List<LocalDate>, text: SettingsCopy) = listOf(
+    private fun backupRows(lastExport: LocalDate?, rowDays: List<LocalDate>, oldLedger: Boolean, text: SettingsCopy) = listOfNotNull(
         // "Backup file", not "CSV or backup file": export is JSON only in v1 (#147, S7).
         SettingsRowUiModel(
             id = SettingsAction.ExportLedger,
@@ -372,17 +373,23 @@ class SettingsViewModel(
             value = text.importValue,
             icon = "upload",
         ),
+        SettingsRowUiModel(
+            id = SettingsAction.OldLedger,
+            name = recoveryCopy().oldLedger,
+            value = recoveryCopy().oldLedgerValue,
+            icon = "history",
+        ).takeIf { oldLedger },
     )
 
     private fun privacyRows(choices: AppChoices, text: SettingsCopy) = listOfNotNull(
-        // #25: turning it on asks for the fingerprint, face or PIN first, so a failed check cannot lock anyone out.
+        // #25: the switch asks for the fingerprint, face or PIN both ways. On, it stays in reach on a phone that can no longer ask.
         SettingsRowUiModel(
             id = SettingsAction.AppLock,
             name = text.appLock,
-            value = text.appLockValue,
+            value = appLockCopy().rowValue,
             icon = "lock",
             switchedOn = choices.appLock,
-        ).takeIf { canLock },
+        ).takeIf { canLock || choices.appLock },
         // #115: counts like slips filed, never amounts or names; on until the reader turns it off.
         SettingsRowUiModel(
             id = SettingsAction.ShareUsage,

@@ -71,10 +71,12 @@ import com.ptut.expense.design.ptutType
 import com.ptut.expense.design.skyGround
 import com.ptut.expense.design.tappable
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.backup.RestoreStep
 import com.ptut.expense.domain.folders.DeviceFolder
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.locale.inAppDigits
 import com.ptut.expense.ui.AppDigits
+import com.ptut.expense.ui.BackupPasswordSheet
 import com.ptut.expense.ui.sky.CappedFontScale
 import com.ptut.expense.ui.sky.SkyBottomSheet
 import com.ptut.expense.ui.sky.SkyButton
@@ -107,6 +109,9 @@ fun OnboardingView(
     /** #220: what the chosen file holds, shown before it merges. Null while no file waits. */
     restorePreview: String? = null,
     onConfirmRestore: () -> Unit = {},
+    /** The chosen file is locked and waits for its password. Null while none does. */
+    needsPassword: RestoreStep.NeedsPassword? = null,
+    onUnlockRestore: (String) -> Unit = {},
     onCancelRestore: () -> Unit = {},
     onBack: () -> Unit = {},
     onChooseGoal: (GoalPreset) -> Unit = {},
@@ -177,6 +182,7 @@ fun OnboardingView(
             }
         }
     }
+    needsPassword?.let { asked -> BackupPasswordSheet(asked, working = restoring, onOpen = onUnlockRestore, onCancel = onCancelRestore) }
     restorePreview?.let { holds -> RestorePreviewSheet(holds, working = restoring, onImport = onConfirmRestore, onCancel = onCancelRestore) }
 }
 
@@ -219,7 +225,7 @@ private fun StepBar(state: OnboardingUiState, onSkip: () -> Unit) {
 }
 
 @Composable
-private fun StepTitle(title: String) {
+internal fun StepTitle(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.headlineLarge,
@@ -229,7 +235,7 @@ private fun StepTitle(title: String) {
 }
 
 @Composable
-private fun StepText(text: String, modifier: Modifier = Modifier) {
+internal fun StepText(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyLarge,
@@ -269,9 +275,9 @@ private fun PromiseRow(icon: PtutIcon, line: String, modifier: Modifier = Modifi
 
 /** `.sk-row__circle`: a white disc with the glyph in ink. */
 @Composable
-private fun IconCircle(icon: PtutIcon) {
+internal fun IconCircle(icon: PtutIcon, modifier: Modifier = Modifier) {
     Box(
-        modifier = Modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.ptut.raised),
+        modifier = modifier.size(SkySizes.rowCircle).clip(CircleShape).background(MaterialTheme.ptut.raised),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.rowGlyph))
@@ -553,7 +559,7 @@ private fun RestorePreviewSheet(holds: String, working: Boolean, onImport: () ->
 
 /** A step's block fading and rising in after [wait] ms, the motion page's arrive; still with reduce motion. */
 @Composable
-private fun Modifier.stepArrive(wait: Int): Modifier {
+internal fun Modifier.stepArrive(wait: Int): Modifier {
     val motion = MaterialTheme.ptutMotion
     val still = ptutReduceMotion
     val shown = remember { Animatable(if (still) 1f else 0f) }
@@ -569,4 +575,4 @@ private fun Modifier.stepArrive(wait: Int): Modifier {
     }
 }
 
-private const val ACTIONS_WAIT = 80
+internal const val ACTIONS_WAIT = 80

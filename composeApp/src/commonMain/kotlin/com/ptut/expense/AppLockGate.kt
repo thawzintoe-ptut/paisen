@@ -21,6 +21,7 @@ import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.locale.LocalCopy
 import com.ptut.expense.platform.lock.AppLock
 import com.ptut.expense.platform.lock.DeviceAuth
+import com.ptut.expense.platform.lock.passes
 import com.ptut.expense.ui.sky.SkyEmptyState
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -50,7 +51,7 @@ internal fun AppLockGate(content: @Composable () -> Unit) {
     HideFromAppSwitcher(hidden = choices.appLock)
 
     suspend fun tryUnlock() {
-        if (!auth.isAvailable() || auth.authenticate(text.unlockReason)) lock.unlock()
+        if (auth.passes(text.unlockReason)) lock.unlock()
     }
 
     LaunchedEffect(locked) { if (locked) tryUnlock() }
@@ -83,7 +84,8 @@ private const val LEDGER_KEY = "ledger"
 
 /**
  * #25: no picture of the ledger in the app switcher while App lock is on. Android 13 and later
- * leave the preview out and still allow screenshots. iOS draws its cover in `ContentView.swift`.
+ * leave the preview out and still allow screenshots; older ones block both. iOS draws its cover in
+ * `ContentView.swift`.
  */
 @Composable
 internal expect fun HideFromAppSwitcher(hidden: Boolean)

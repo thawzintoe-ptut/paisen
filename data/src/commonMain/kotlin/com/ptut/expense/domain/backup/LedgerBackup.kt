@@ -43,7 +43,7 @@ data class LedgerBackup(
     val homeCode: String get() = homeCurrency ?: HomeMoney.Baht.code
 
     companion object {
-        /** Format 9: settings, rates and seen accounts; an older build refuses the file by name. */
+        /** Format 9: settings, rates and seen accounts; an older build refuses the file by name. 10 is [SealedBackup.FORMAT], so the next is 11. */
         const val FORMAT: Int = 9
 
         /** Formats 1 to 8 are format 9 with fewer fields, so all nine still import. */

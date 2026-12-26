@@ -6,11 +6,11 @@ import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.importer.ImportSummary
 import com.ptut.expense.locale.AppText
 
-/** #141: one notification about a run. [fixId] is the one slip a Fix opens; null for several. */
-data class SlipNotice(val title: String, val body: String, val fixId: String? = null)
+/** #141: one notification about a run. [body] is null when App lock hides it. [fixId] is the one slip a Fix opens; null for several. */
+data class SlipNotice(val title: String, val body: String?, val fixId: String? = null)
 
-/** What a run filed: one slip by name, several as a count and a total; null when it filed none. */
-fun ImportSummary.filedNotice(categories: List<Category>): SlipNotice? {
+/** What a run filed: one slip by name, several as a count and a total; null when it filed none. [hideDetails] keeps the title alone. */
+fun ImportSummary.filedNotice(categories: List<Category>, hideDetails: Boolean): SlipNotice? {
     val text = AppText.copy.slips
     val one = filedSlips.singleOrNull()
     return when {
@@ -19,13 +19,14 @@ fun ImportSummary.filedNotice(categories: List<Category>): SlipNotice? {
         one != null -> SlipNotice(
             title = text.noticeOneTitle,
             body = listOfNotNull(one.amount.formatCompact(), one.counterparty.trim(), categories.firstOrNull { it.id == one.categoryId }?.name)
-                .joinToString(" · "),
+                .joinToString(" · ")
+                .takeUnless { hideDetails },
             fixId = one.transactionId,
         )
 
         else -> SlipNotice(
             title = text.noticeManyTitle(filedSlips.size),
-            body = text.noticeManyBody(filedSlips.fold(Satang(0L)) { sum, slip -> sum + slip.amount }.formatCompact()),
+            body = text.noticeManyBody(filedSlips.fold(Satang(0L)) { sum, slip -> sum + slip.amount }.formatCompact()).takeUnless { hideDetails },
         )
     }
 }

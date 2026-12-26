@@ -8,6 +8,7 @@ import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.moneyFormat
 import com.ptut.expense.graphStarted
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.platform.lock.AppLock
 import com.ptut.expense.shared.displayName
 import com.ptut.expense.sync.SharedSync
 import com.ptut.expense.sync.SyncHealth
@@ -57,7 +58,7 @@ fun runSharedRefresh(done: () -> Unit) {
             val before = repository.snapshot.first { it !== SharedSnapshot.Empty }
             runSuspendCatching { sync.syncAll() }
             val after = repository.snapshot.value
-            notifyNew(before, after, account.uid)
+            notifyNew(before, after, account.uid, hideDetails = koin.get<AppLock>().isOn)
         } finally {
             done()
         }
@@ -92,7 +93,7 @@ fun runPushSync(userInfo: Map<Any?, *>, done: (PushSyncResult) -> Unit) {
         var result = PushSyncResult.Failed
         try {
             val before = repository.snapshot.first { it !== SharedSnapshot.Empty }.entryIds()
-            val words = PushReader(repository.snapshot, sync = { sync.syncAll() }).words(push, AppText.copy.shared)
+            val words = PushReader(repository.snapshot, sync = { sync.syncAll() }, hidesDetails = { koin.get<AppLock>().isOn }).words(push, AppText.copy.shared)
             val pulled = runSuspendCatching { sync.syncAll() }
             val offline = sync.overallStatus().first().health == SyncHealth.Offline
             val fresh = repository.snapshot.value.entryIds() != before || pulled.getOrDefault(false)
@@ -101,7 +102,7 @@ fun runPushSync(userInfo: Map<Any?, *>, done: (PushSyncResult) -> Unit) {
                 fresh -> PushSyncResult.NewData
                 else -> PushSyncResult.NoData
             }
-            val subject = push.notice?.let { "${it.kind.wire}-${it.about}" } ?: words.body
+            val subject = push.notice?.let { "${it.kind.wire}-${it.about}" } ?: push.body
             post(words.title, push.groupId, account.uid, "push-${push.groupId}-${subject.hashCode()}", words.body)
         } finally {
             done(result)
@@ -119,13 +120,14 @@ fun cancelSharedRefresh() {
     running = null
 }
 
-/** Rows the pull brought in, written by someone else, in groups this phone already held. */
-private fun notifyNew(before: SharedSnapshot, after: SharedSnapshot, uid: String) {
+/** Rows the pull brought in, written by someone else, in groups this phone already held. [hideDetails] says only how many. */
+private fun notifyNew(before: SharedSnapshot, after: SharedSnapshot, uid: String, hideDetails: Boolean) {
     val known = before.entryIds()
     after.groups.filter { group -> before.group(group.id) != null }.forEach { group ->
         val fresh = after.newIn(group, known)
         when {
             fresh.isEmpty() -> Unit
+            hideDetails -> post(group.name, group.id, uid, "summary-${group.id}", AppText.copy.shared.home.newSince(fresh.size))
             fresh.size > SINGLE_NOTICES -> post(group.name, group.id, uid, "summary-${group.id}", summary(group, fresh.map { it.author }))
             else -> fresh.forEach { post(group.name, group.id, uid, "shared-${it.id}", it.sentence) }
         }

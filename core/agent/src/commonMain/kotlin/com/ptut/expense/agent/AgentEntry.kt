@@ -16,7 +16,7 @@ import kotlin.time.Instant
  * they go through the same normaliser and grammar a typed sentence does, and each one ends as a
  * [ProposedAction] in [AgentInbox]. Nothing saves here: the sheet that opens does, after Confirm.
  *
- * [categories], [subCategories] and [groups] are read on each call, because a Shortcut can run long
+ * [categories], [subCategories], [groups] and [hidesTotals] are read on each call, because a Shortcut can run long
  * after launch.
  */
 class AgentEntry(
@@ -25,6 +25,8 @@ class AgentEntry(
     private val categories: () -> List<Category>,
     private val subCategories: () -> List<SubCategory>,
     private val groups: suspend () -> List<SharedGroup>,
+    /** True while App lock is on: whoever holds the open phone could ask for the total. */
+    private val hidesTotals: () -> Boolean,
     private val now: () -> Instant = Clock.System::now,
     private val grammar: CommandGrammar = CommandGrammar(),
 ) {
@@ -69,10 +71,10 @@ class AgentEntry(
         )
     }
 
-    /** "How much did I spend": answered in place, read only, with no sheet. */
-    suspend fun spent(window: SpendWindow): Satang = reader.spent(window)
-
-    /** The same, with the period as Siri and Gemini say it: `today`, `week` or `month`. Anything else is today. */
-    suspend fun spent(period: String): Satang =
-        spent(SpendWindow.entries.firstOrNull { it.name.equals(period, ignoreCase = true) } ?: SpendWindow.Today)
+    /**
+     * "How much did I spend": answered in place, read only, with no sheet. [period] is what Siri and Gemini say:
+     * `today`, `week` or `month`, and anything else is today. Null while App lock hides it.
+     */
+    suspend fun spent(period: String): Satang? =
+        if (hidesTotals()) null else reader.spent(SpendWindow.entries.firstOrNull { it.name.equals(period, ignoreCase = true) } ?: SpendWindow.Today)
 }

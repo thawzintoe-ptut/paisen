@@ -20,7 +20,7 @@ class SlipNoticeTest {
 
     @Test
     fun oneFiledSlipIsNamedAndCanBeFixed() {
-        val notice = summary(listOf(slip("t1", 60))).filedNotice(listOf(food))
+        val notice = summary(listOf(slip("t1", 60))).filedNotice(listOf(food), hideDetails = false)
 
         assertEquals("฿60 · KOPI BAR · Food & drink", notice?.body)
         assertEquals("t1", notice?.fixId)
@@ -28,7 +28,7 @@ class SlipNoticeTest {
 
     @Test
     fun severalFiledSlipsAreACountAndATotal() {
-        val notice = summary(listOf(slip("t1", 60), slip("t2", 352))).filedNotice(listOf(food))
+        val notice = summary(listOf(slip("t1", 60), slip("t2", 352))).filedNotice(listOf(food), hideDetails = false)
 
         assertEquals("2 slips filed", notice?.title)
         assertEquals("฿412 in all", notice?.body)
@@ -36,8 +36,17 @@ class SlipNoticeTest {
     }
 
     @Test
+    fun underAppLockAFiledSlipKeepsItsFixAndNamesNoMoneyOrShop() {
+        val one = summary(listOf(slip("t1", 60))).filedNotice(listOf(food), hideDetails = true)
+        val several = summary(listOf(slip("t1", 60), slip("t2", 352))).filedNotice(listOf(food), hideDetails = true)
+
+        assertEquals(SlipNotice("Slip filed", body = null, fixId = "t1"), one)
+        assertEquals(SlipNotice("2 slips filed", body = null), several)
+    }
+
+    @Test
     fun aRunThatOnlyQueuedSaysHowManyWait() {
-        assertNull(summary(queued = 1).filedNotice(listOf(food)))
+        assertNull(summary(queued = 1).filedNotice(listOf(food), hideDetails = false))
         assertEquals("1 slip to check", summary(queued = 1).toCheckNotice()?.title)
         assertNull(summary().toCheckNotice())
     }

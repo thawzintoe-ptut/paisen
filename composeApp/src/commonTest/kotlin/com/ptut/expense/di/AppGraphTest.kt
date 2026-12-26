@@ -5,6 +5,8 @@ import com.ptut.expense.ViewModelTest
 import com.ptut.expense.agent.LanguageModelPort
 import com.ptut.expense.agent.UnavailableLanguageModel
 import com.ptut.expense.agent.agentModule
+import com.ptut.expense.data.local.LedgerFiles
+import com.ptut.expense.data.local.LedgerGate
 import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.data.local.PtutDatabaseConstructor
 import com.ptut.expense.domain.Category
@@ -191,6 +193,7 @@ private val platformStandIns = module {
     // Room's own constructor, which makes the object without opening a file. Nothing below runs
     // a query through it, and no definition here would be found any better if one could.
     single<PtutDatabase> { PtutDatabaseConstructor.initialize() }
+    single { LedgerGate<PtutDatabase>("ledger.db", NoLedgerFiles, now = { 0L }) { get() } }
 
     single<LedgerFileStore> { NoFiles }
     single<AppSettingsStore> { FakeAppSettingsStore() }
@@ -294,6 +297,20 @@ private object NoShared : SharedRepository {
     override suspend fun lastRate(currency: String, into: String): Rate? = null
 
     override suspend fun markSeen(groupId: String, atEpochMillis: Long) = Unit
+}
+
+private object NoLedgerFiles : LedgerFiles {
+    override fun exists(path: String) = false
+
+    override fun namesBeside(path: String) = emptyList<String>()
+
+    override fun copy(from: String, to: String) = Unit
+
+    override fun move(from: String, to: String) = Unit
+
+    override fun read(path: String) = ByteArray(0)
+
+    override fun delete(path: String) = Unit
 }
 
 private object NoFiles : LedgerFileStore {

@@ -32,6 +32,7 @@ class AddSharedExpenseTest {
         categories = { emptyList() },
         subCategories = { emptyList() },
         groups = { snapshot.loadedGroups() },
+        hidesTotals = { false },
         now = { Instant.parse("2026-12-26T05:00:00Z") },
     )
 

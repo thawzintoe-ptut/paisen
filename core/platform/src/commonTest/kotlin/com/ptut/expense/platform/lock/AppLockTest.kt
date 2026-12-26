@@ -46,6 +46,28 @@ class AppLockTest {
     }
 
     @Test
+    fun `setting the phone's clock back does not keep the app open`() {
+        val lock = lock().apply { unlock() }
+
+        lock.movedToBackground()
+        now -= 3_600_000
+        lock.movedToForeground()
+
+        assertTrue(lock.locked.value)
+    }
+
+    @Test
+    fun `the switch is read live and not from when the app was last on screen`() {
+        on = false
+        val lock = lock()
+
+        on = true
+
+        assertTrue(lock.isOn)
+        assertFalse(lock.locked.value)
+    }
+
+    @Test
     fun `with the switch off a long time away never locks`() {
         on = false
         val lock = lock()

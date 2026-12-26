@@ -34,6 +34,14 @@ Choices to check in this area:
 | PaiSeN is locked | PaiSeN ล็อกอยู่ | SettingsCopy.kt `lockedTitle` |
 | Unlock to see your spending. | ปลดล็อกเพื่อดูการใช้จ่ายของคุณ | SettingsCopy.kt `lockedText` |
 | Unlock | ปลดล็อก | SettingsCopy.kt `unlock` |
+| Fingerprint, face or phone PIN. Also hides amounts in notifications. | ลายนิ้วมือ ใบหน้า หรือ PIN ของโทรศัพท์ และซ่อนยอดเงินในการแจ้งเตือนด้วย | `AppLockCopy` rowValue |
+| Turn off App lock | ปิดล็อกแอป | `AppLockCopy` turnOffReason |
+| Save a copy of your ledger | บันทึกสำเนาข้อมูลของคุณ | `AppLockCopy` exportReason |
+| App lock is on. Open PaiSeN to see your spending. | ล็อกแอปเปิดอยู่ เปิด PaiSeN เพื่อดูการใช้จ่ายของคุณ | `AppLockCopy` spendingHidden |
+| A repeat is due tomorrow | มีรายการประจำที่จะถึงกำหนดพรุ่งนี้ | `AppLockCopy` repeatTomorrow |
+| Lock PaiSeN? | ล็อก PaiSeN ไหม | `AppLockCopy` offerTitle |
+| Ask for your fingerprint, face or phone PIN when PaiSeN opens. It also hides amounts in notifications. You can change this in Settings. | ขอลายนิ้วมือ ใบหน้า หรือ PIN ของโทรศัพท์เมื่อเปิด PaiSeN และซ่อนยอดเงินในการแจ้งเตือนด้วย เปลี่ยนได้ในการตั้งค่า | `AppLockCopy` offerText |
+| Turn on App lock | เปิดล็อกแอป | `AppLockCopy` offerTurnOn |
 | Unlock PaiSeN (the phone's prompt) | ปลดล็อก PaiSeN | SettingsCopy.kt `unlockReason` |
 | Timezone | เขตเวลา | SettingsCopy.kt `timezone` |
 | Asia/Bangkok · day ends midnight | Asia/Bangkok · วันสิ้นสุดตอนเที่ยงคืน | SettingsCopy.kt `timezoneValue` |
@@ -79,7 +87,7 @@ Choices to check in this area:
 | There is no option to keep them for ever. A slip picture carries the account number this app promises never to store, so it always has an end. | ไม่มีตัวเลือกให้เก็บไว้ตลอดไป รูปสลิปมีเลขบัญชีที่แอปนี้สัญญาว่าจะไม่เก็บ จึงต้องมีวันหมดอายุเสมอ | SettingsCopy.kt `noForever` |
 | The oldest loses its image today | สลิปที่เก่าที่สุดจะลบรูปวันนี้ | SettingsCopy.kt `oldestLosesImageToday` |
 | The oldest has {n} days left | สลิปที่เก่าที่สุดเหลืออีก {n} วัน | SettingsCopy.kt `oldestDaysLeft` |
-| Your transactions and their notes, your categories, sub-categories and shop rules, and the groups kept only on this phone, in one backup file you choose the home for. Groups you share online come back when you sign in. It is plain JSON, so it opens on any computer and does not need this app to be readable. | รายการและโน้ต หมวดหมู่ หมวดหมู่ย่อย กฎของร้าน และกลุ่มที่อยู่ในโทรศัพท์เครื่องนี้เท่านั้น รวมอยู่ในไฟล์สำรองไฟล์เดียวที่คุณเลือกที่เก็บเอง กลุ่มที่แชร์ออนไลน์จะกลับมาเมื่อคุณลงชื่อเข้าใช้ ไฟล์เป็น JSON ธรรมดา เปิดได้บนคอมพิวเตอร์ทุกเครื่องโดยไม่ต้องใช้แอปนี้ | SettingsCopy.kt `exportIntro` |
+| Your transactions and their notes, your categories, sub-categories and shop rules, and the groups kept only on this phone, in one backup file you choose the home for. Groups you share online come back when you sign in. | รายการและโน้ต หมวดหมู่ หมวดหมู่ย่อย กฎของร้าน และกลุ่มที่อยู่ในโทรศัพท์เครื่องนี้เท่านั้น รวมอยู่ในไฟล์สำรองไฟล์เดียวที่คุณเลือกที่เก็บเอง กลุ่มที่แชร์ออนไลน์จะกลับมาเมื่อคุณลงชื่อเข้าใช้ | SettingsCopy.kt `exportIntro` |
 | Saved as {file} | บันทึกเป็น {file} | SettingsCopy.kt `savedAs` |
 | There will be a file to keep as soon as your history has something in it. | จะมีไฟล์ให้เก็บทันทีที่ประวัติของคุณมีรายการ | SettingsCopy.kt `exportEmpty` |
 | Save a copy | บันทึกสำเนา | SettingsCopy.kt `saveACopy` |
@@ -269,3 +277,19 @@ Each topic's row on Settings says how it is set now. {folders} and {goal} are na
 | Shows what scrolls under it | เห็นสิ่งที่เลื่อนอยู่ข้างใต้ | `SettingsCopy` transparencyValue (was "Frosted nav bar") |
 | Weekly note tone | น้ำเสียงของบันทึกรายสัปดาห์ | `NoteCopy` toneTitle (was "Note tone") |
 | Not signed in | ยังไม่ได้ลงชื่อเข้าใช้ | `SharedAccountCopy` signedOut |
+| Password | รหัสผ่าน | `BackupPasswordCopy` password |
+| Type it again | พิมพ์อีกครั้ง | `BackupPasswordCopy` again |
+| Show | แสดง | `BackupPasswordCopy` show |
+| Hide | ซ่อน | `BackupPasswordCopy` hide |
+| 8 or more English letters, numbers or symbols, so any phone can type it. | ตัวอักษรอังกฤษ ตัวเลข หรือสัญลักษณ์ 8 ตัวขึ้นไป เพื่อให้พิมพ์ได้บนโทรศัพท์ทุกเครื่อง | `BackupPasswordCopy` rule |
+| The two passwords are not the same. | รหัสผ่านสองช่องไม่ตรงกัน | `BackupPasswordCopy` differ |
+| Keep this password safe. | จำรหัสผ่านนี้ไว้ให้ดี | `BackupPasswordCopy` keepTitle |
+| If you forget it, nobody can open this file. PaiSeN cannot either. | ถ้าลืม จะไม่มีใครเปิดไฟล์นี้ได้ แม้แต่ PaiSeN | `BackupPasswordCopy` keepText |
+| Save without a password | บันทึกโดยไม่ใช้รหัสผ่าน | `BackupPasswordCopy` saveWithout |
+| Anyone who gets this file can read it, with every amount and note. It opens on any computer, without this app. | ใครก็ตามที่ได้ไฟล์นี้จะอ่านยอดเงินและโน้ตได้ทั้งหมด ไฟล์เปิดได้บนคอมพิวเตอร์ทุกเครื่องโดยไม่ต้องใช้แอปนี้ | `BackupPasswordCopy` withoutText |
+| Locking your file… | กำลังล็อกไฟล์… | `BackupPasswordCopy` locking |
+| This file has a password | ไฟล์นี้มีรหัสผ่าน | `BackupPasswordCopy` neededTitle |
+| Type the password you chose when you saved it. | พิมพ์รหัสผ่านที่คุณตั้งไว้ตอนบันทึก | `BackupPasswordCopy` neededText |
+| That password did not open this file. | รหัสผ่านนี้เปิดไฟล์ไม่ได้ | `BackupPasswordCopy` wrong |
+| Open | เปิด | `BackupPasswordCopy` open |
+| Opening… | กำลังเปิด… | `BackupPasswordCopy` opening |

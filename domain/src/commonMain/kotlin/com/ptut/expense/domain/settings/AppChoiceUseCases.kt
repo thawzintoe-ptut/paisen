@@ -55,7 +55,11 @@ class EnableAppLockUseCase(private val settings: AppSettings) {
     }
 }
 
-/** #25: off at once and with no check, since turning it off cannot lock anyone out. */
+/** Off only after the same check, or whoever holds the open phone could take the lock away. True once it is off. */
 class DisableAppLockUseCase(private val settings: AppSettings) {
-    operator fun invoke() = settings.setAppLock(false)
+    suspend operator fun invoke(authenticate: suspend () -> Boolean): Boolean {
+        if (!authenticate()) return false
+        settings.setAppLock(false)
+        return true
+    }
 }

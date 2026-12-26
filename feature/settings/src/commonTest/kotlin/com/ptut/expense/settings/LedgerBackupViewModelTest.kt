@@ -15,6 +15,8 @@ import com.ptut.expense.domain.backup.LedgerBackup
 import com.ptut.expense.domain.backup.MergeReport
 import com.ptut.expense.domain.backup.ObserveLedgerHoldingUseCase
 import com.ptut.expense.domain.backup.RestoreDriver
+import com.ptut.expense.domain.backup.RestoreStep
+import com.ptut.expense.domain.backup.SealedBackup
 import com.ptut.expense.domain.ledger.FakeLedger
 import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.settings.AppSettings
@@ -26,6 +28,8 @@ import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.ui.ToastMessages
 import com.ptut.expense.ui.ToastTone
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -52,7 +56,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
         val backup = viewModel(files = files)
 
         toasts.messages.test {
-            backup.export()
+            backup.export(password = null)
             runCurrent()
 
             assertEquals("the ledger as json", files.written)
@@ -67,7 +71,7 @@ class LedgerBackupViewModelTest : ViewModelTest() {
         val backup = viewModel(files = RecordingFiles(writeLandsAt = null))
 
         toasts.messages.test {
-            backup.export()
+            backup.export(password = null)
             runCurrent()
 
             expectNoEvents()
@@ -96,12 +100,12 @@ class LedgerBackupViewModelTest : ViewModelTest() {
     fun `a saved copy records its day and a cancelled picker records none`() = runTest {
         val settings = appSettings()
         val saved = viewModel(files = RecordingFiles(writeLandsAt = "Downloads/ptut-ledger.json"), settings = settings)
-        saved.export()
+        saved.export(password = null)
         runCurrent()
         assertEquals("2026-08-24", settings.choices.value.lastExportOn)
 
         val untouched = appSettings()
-        viewModel(files = RecordingFiles(writeLandsAt = null), settings = untouched).export()
+        viewModel(files = RecordingFiles(writeLandsAt = null), settings = untouched).export(password = null)
         runCurrent()
         assertNull(untouched.choices.value.lastExportOn)
     }
@@ -280,11 +284,138 @@ class LedgerBackupViewModelTest : ViewModelTest() {
         val files = RecordingFiles(writeLandsAt = "somewhere.json")
         val backup = viewModel(files = files)
 
-        backup.export()
-        backup.export()
+        backup.export(password = null)
+        backup.export(password = null)
         runCurrent()
 
         assertEquals(1, files.writes)
+    }
+
+    @Test
+    fun `a failed phone check saves nothing and says nothing`() = runTest {
+        val files = RecordingFiles()
+        val backup = viewModel(files = files, ownerPresent = { false })
+
+        toasts.messages.test {
+            backup.export(password = null)
+            runCurrent()
+            backup.export(password = PASSWORD)
+            runCurrent()
+
+            expectNoEvents()
+        }
+        assertEquals(0, files.writes)
+    }
+
+    @Test
+    fun `the screen does not say a file is being locked while the phone asks who is there`() = runTest {
+        val answer = CompletableDeferred<Boolean>()
+        val backup = viewModel(ownerPresent = { answer.await() })
+        val state = collected(backup)
+
+        backup.export(password = PASSWORD)
+        runCurrent()
+
+        assertTrue(state.value.busy)
+        assertFalse(state.value.locking)
+        answer.complete(false)
+        runCurrent()
+        assertFalse(state.value.busy)
+    }
+
+    @Test
+    fun `a password locks the file that is saved`() = runTest {
+        val files = RecordingFiles()
+        val backup = viewModel(files = files)
+
+        backup.export(password = PASSWORD)
+        runCurrent()
+
+        assertEquals("the ledger as json", SealedBackup.of(files.written.orEmpty())?.open(PASSWORD))
+    }
+
+    @Test
+    fun `the screen says a file is being locked and stops saying it once the picker is up`() = runTest {
+        val writingLedger = CompletableDeferred<Unit>()
+        val pickerOpen = CompletableDeferred<Unit>()
+        val archive = object : LedgerArchive by FakeArchive() {
+            override suspend fun export(): String = "the ledger as json".also { writingLedger.await() }
+        }
+        val files = object : LedgerFileStore by RecordingFiles() {
+            override suspend fun write(suggestedName: String, contents: String): String? = null.also { pickerOpen.await() }
+        }
+        val backup = viewModel(files = files, archive = archive)
+        val state = collected(backup)
+
+        backup.export(password = PASSWORD)
+        runCurrent()
+        assertTrue(state.value.locking)
+
+        writingLedger.complete(Unit)
+        runCurrent()
+        assertFalse(state.value.locking)
+        assertTrue(state.value.busy)
+
+        pickerOpen.complete(Unit)
+        runCurrent()
+        assertFalse(state.value.busy)
+    }
+
+    @Test
+    fun `a second tap while the file is being locked saves one file`() = runTest {
+        val files = RecordingFiles()
+        val backup = viewModel(files = files)
+
+        backup.export(password = PASSWORD)
+        backup.export(password = PASSWORD)
+        runCurrent()
+
+        assertEquals(1, files.writes)
+    }
+
+    @Test
+    fun `a locked file asks for its password and says nothing else about itself`() = runTest {
+        val backup = viewModel(files = RecordingFiles(reads = locked))
+        val state = collected(backup)
+
+        backup.chooseFile()
+        runCurrent()
+
+        assertEquals(RestoreStep.NeedsPassword(), state.value.needsPassword)
+        assertNull(state.value.preview)
+        assertNull(state.value.refused)
+        assertFalse(state.value.busy)
+    }
+
+    @Test
+    fun `a wrong password can be tried again without choosing the file again`() = runTest {
+        val backup = viewModel(files = RecordingFiles(reads = locked))
+        val state = collected(backup)
+        backup.chooseFile()
+        runCurrent()
+
+        backup.unlock("not the password")
+        runCurrent()
+        assertEquals(RestoreStep.NeedsPassword(refused = true), state.value.needsPassword)
+
+        backup.unlock(PASSWORD)
+        runCurrent()
+        assertNull(state.value.needsPassword)
+        assertEquals("No transactions", state.value.preview)
+    }
+
+    @Test
+    fun `cancel on the password puts the screen back`() = runTest {
+        val backup = viewModel(files = RecordingFiles(reads = locked))
+        val state = collected(backup)
+        backup.chooseFile()
+        runCurrent()
+
+        backup.cancelRestore()
+        runCurrent()
+
+        assertNull(state.value.needsPassword)
+        assertNull(state.value.preview)
     }
 
     /**
@@ -318,15 +449,17 @@ class LedgerBackupViewModelTest : ViewModelTest() {
         files: LedgerFileStore = RecordingFiles(),
         archive: LedgerArchive = FakeArchive(),
         settings: AppSettings? = null,
+        ownerPresent: suspend () -> Boolean = { true },
     ): LedgerBackupViewModel {
         val homeToday = GetHomeTodayUseCase(FixedClock(now))
         return LedgerBackupViewModel(
             observeHolding = ObserveLedgerHoldingUseCase(ledger),
-            restoring = RestoreDriver(archive),
+            restoring = RestoreDriver(archive, work = Dispatchers.Main),
             files = files,
             toasts = toasts,
             homeToday = homeToday,
-            buildExport = BuildLedgerExportUseCase(archive, homeToday),
+            buildExport = BuildLedgerExportUseCase(archive, homeToday, work = Dispatchers.Main),
+            ownerPresent = ownerPresent,
             markExported = settings?.let(::MarkExportedUseCase),
         )
     }
@@ -336,6 +469,8 @@ class LedgerBackupViewModelTest : ViewModelTest() {
     }
 
     private companion object {
+        const val PASSWORD = "correct horse"
+        val locked = SealedBackup.seal("the ledger as json", PASSWORD, rounds = 100_000)
         const val NEWER_FORMAT = "It was made by a newer version of PaiSeN. Update the app, then try again."
     }
 }

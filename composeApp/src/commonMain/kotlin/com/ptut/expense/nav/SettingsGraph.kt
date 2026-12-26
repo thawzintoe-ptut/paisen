@@ -33,10 +33,13 @@ import com.ptut.expense.domain.settings.AppSettings
 import com.ptut.expense.folders.PhotoFoldersView
 import com.ptut.expense.folders.PhotoFoldersViewModel
 import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.appLockCopy
 import com.ptut.expense.platform.lock.AppLock
 import com.ptut.expense.platform.lock.DeviceAuth
+import com.ptut.expense.platform.lock.passes
 import com.ptut.expense.platform.notify.rememberNotificationAsk
 import com.ptut.expense.platform.share.rememberShareSheet
+import com.ptut.expense.recovery.OldLedgersScreen
 import com.ptut.expense.settings.AssistantModelView
 import com.ptut.expense.settings.AssistantModelViewModel
 import com.ptut.expense.settings.BackgroundImportView
@@ -141,10 +144,13 @@ internal fun NavGraphBuilder.settingsRoutes(nav: NavHostController) {
             uiState = state,
             onBack = { nav.popFrom(entry) },
             onChooseFile = backup::chooseFile,
+            onUnlock = backup::unlock,
             onImport = backup::restore,
             onCancel = backup::cancelRestore,
         )
     }
+
+    composable<PtutRoute.OldLedgers> { entry -> OldLedgersScreen(onBack = { nav.popFrom(entry) }) }
 
     composable<PtutRoute.Language> { entry ->
         val language = koinViewModel<LanguageViewModel>()
@@ -416,7 +422,7 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
 
             SettingsAction.AppLock -> settings.setAppLock(
                 on = on,
-                authenticate = { deviceAuth.authenticate(unlockReason) },
+                authenticate = { if (on) deviceAuth.authenticate(unlockReason) else deviceAuth.passes(appLockCopy().turnOffReason) },
                 onTurnedOn = appLock::unlock,
             )
 
@@ -426,7 +432,7 @@ private fun SettingsHost(nav: NavHostController, entry: NavBackStackEntry, focus
             SettingsAction.SlipSource, SettingsAction.KeepFailedSlips, SettingsAction.SlipOwner,
             SettingsAction.Activity, SettingsAction.Categories, SettingsAction.ShopRules, SettingsAction.NoteTone,
             SettingsAction.EveningTime, SettingsAction.Language, SettingsAction.ExportLedger, SettingsAction.ImportLedger,
-            SettingsAction.Timezone, SettingsAction.HomeCurrency,
+            SettingsAction.OldLedger, SettingsAction.Timezone, SettingsAction.HomeCurrency,
             SettingsAction.Assistant, SettingsAction.Feedback, SettingsAction.RateApp,
             SettingsAction.ShareApp, SettingsAction.Licences,
             SettingsAction.Play, SettingsAction.GoalJar,

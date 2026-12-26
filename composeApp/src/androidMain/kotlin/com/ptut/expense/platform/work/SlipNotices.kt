@@ -20,6 +20,8 @@ import com.ptut.expense.locale.AppText
 import com.ptut.expense.notify.SlipNotice
 import com.ptut.expense.notify.filedNotice
 import com.ptut.expense.notify.toCheckNotice
+import com.ptut.expense.platform.lock.AppLock
+import com.ptut.expense.platform.notify.hideDetailsWhenLocked
 import com.ptut.expense.platform.notify.notificationsAllowed
 import org.koin.mp.KoinPlatform
 
@@ -31,7 +33,7 @@ internal fun Context.postSlipNotices(summary: ImportSummary, categories: List<Ca
     if (!notificationsAllowed() || inForeground()) return
     val manager = getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, AppText.copy.slips.noticeChannel, NotificationManager.IMPORTANCE_LOW))
-    summary.filedNotice(categories)?.let { post(FILED_ID, it, UsageNotice.Filed, fix = it.fixId) }
+    summary.filedNotice(categories, hideDetails = appLockIsOn())?.let { post(FILED_ID, it, UsageNotice.Filed, fix = it.fixId) }
     summary.toCheckNotice(waiting)?.let { post(TO_CHECK_ID, it, UsageNotice.ToCheck, check = true) }
 }
 
@@ -69,14 +71,8 @@ internal fun Context.open(where: String, requestCode: Int, kind: UsageNotice, tr
         PendingIntent.getActivity(this, requestCode, launch, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
-/**
- * Amounts and shop names wait for the phone to unlock: the lock screen shows [title] alone, which
- * names no money. App lock promises the same privacy, and a notification must not break it.
- */
-internal fun NotificationCompat.Builder.hideDetailsWhenLocked(context: Context, channel: String, title: String): NotificationCompat.Builder =
-    setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
-        NotificationCompat.Builder(context, channel).setSmallIcon(context.applicationInfo.icon).setContentTitle(title).build(),
-    )
+/** True while no notice may name an amount, a shop or a person, even on a phone that is open. */
+internal fun appLockIsOn(): Boolean = KoinPlatform.getKoin().get<AppLock>().isOn
 
 /** #142: a tap that opens Today, for the evening summary too. */
 internal fun Context.openTodayIntent(requestCode: Int, kind: UsageNotice): PendingIntent? = open(OPEN_TODAY, requestCode, kind)

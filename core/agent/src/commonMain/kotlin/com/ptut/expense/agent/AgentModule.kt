@@ -11,6 +11,7 @@ import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedRepository
 import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.platform.lock.AppLock
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -36,6 +37,7 @@ val agentModule: Module = module {
             categories = { scope.agentCategories() },
             subCategories = { scope.agentSubCategories() },
             groups = { scope.getOrNull<SharedRepository>()?.snapshot?.loadedGroups().orEmpty() },
+            hidesTotals = { scope.get<AppLock>().isOn },
         )
     }
     single {

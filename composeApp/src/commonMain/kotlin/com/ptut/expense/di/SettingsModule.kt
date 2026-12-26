@@ -3,6 +3,8 @@ package com.ptut.expense.di
 import com.ptut.expense.agent.ModelState
 import com.ptut.expense.categories.CategoriesViewModel
 import com.ptut.expense.categories.EditCategoryViewModel
+import com.ptut.expense.data.local.LedgerGate
+import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.ledger.LedgerSpan
 import com.ptut.expense.domain.ledger.ObserveTransactionsUseCase
@@ -27,6 +29,7 @@ import com.ptut.expense.settings.TimezoneViewModel
 import com.ptut.expense.settings.filedDays
 import com.ptut.expense.settings.slipImportCadence
 import com.ptut.expense.sync.flags.Flag
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
@@ -70,6 +73,7 @@ val settingsModule: Module = module {
             showV2 = v2On(),
             observeGoals = get<PlayBook>().goals,
             observeRowDays = get<ObserveTransactionsUseCase>()(LedgerSpan.All).map(LedgerSnapshot::filedDays),
+            observeOldLedger = getOrNull<LedgerGate<PtutDatabase>>()?.oldLedgers?.map { it.isNotEmpty() } ?: flowOf(false),
             usage = getOrNull() ?: UsageLog.None,
         )
     }
@@ -93,6 +97,7 @@ val settingsModule: Module = module {
             toasts = get(),
             homeToday = get(),
             buildExport = get(),
+            ownerPresent = ownerCheck(),
             markExported = getOrNull(),
         )
     }

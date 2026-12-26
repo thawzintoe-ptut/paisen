@@ -47,7 +47,7 @@ Burmese for Settings, its sub-screens and Categories that the PaiSen Sky Screens
 | There is no option to keep them for ever. A slip picture carries the account number this app promises never to store, so it always has an end. | အမြဲတမ်း သိမ်းထားလို့ မရဘူး။ စလစ်ပုံမှာ ဒီအက်ပ်က ဘယ်တော့မှ မသိမ်းဘူးလို့ ကတိပေးထားတဲ့ အကောင့်နံပါတ် ပါတာမို့ အမြဲ ဖျက်ရမယ့်ရက် ရှိတယ်။ | locale/SettingsCopy.kt:177 |
 | The oldest loses its image today | အဟောင်းဆုံး စလစ်ရဲ့ ပုံကို ဒီနေ့ ဖျက်မယ် | locale/SettingsCopy.kt:179 |
 | The oldest has {days} days left | အဟောင်းဆုံး စလစ်မှာ {days} ရက် ကျန်တယ် | locale/SettingsCopy.kt:180 |
-| Your transactions and their notes, your categories, sub-categories and shop rules, and the groups kept only on this phone, in one backup file you choose the home for. Groups you share online come back when you sign in. It is plain JSON, so it opens on any computer and does not need this app to be readable. | ငွေစာရင်းတွေနဲ့ သူတို့ရဲ့ မှတ်ချက်၊ အမျိုးအစား၊ အမျိုးအစားခွဲ၊ ဆိုင်စည်းမျဉ်းတွေနဲ့ ဒီဖုန်းထဲမှာပဲ ရှိတဲ့ အဖွဲ့တွေကို သင်ရွေးတဲ့နေရာမှာ backup ဖိုင်တစ်ခုအဖြစ် ရေးမယ်။ အွန်လိုင်း Shared group တွေကတော့ အကောင့် ပြန်ဝင်ရင် ပြန်ရောက်လာမယ်။ ရိုးရိုး JSON မို့ ဘယ်ကွန်ပျူတာမှာမဆို ဖွင့်လို့ရတယ်၊ ဖတ်ဖို့ ဒီအက်ပ် မလိုဘူး။ (corrected by a native reader, 15 Oct) | locale/SettingsCopy.kt:185 |
+| Your transactions and their notes, your categories, sub-categories and shop rules, and the groups kept only on this phone, in one backup file you choose the home for. Groups you share online come back when you sign in. | ငွေစာရင်းတွေနဲ့ သူတို့ရဲ့ မှတ်ချက်၊ အမျိုးအစား၊ အမျိုးအစားခွဲ၊ ဆိုင်စည်းမျဉ်းတွေနဲ့ ဒီဖုန်းထဲမှာပဲ ရှိတဲ့ အဖွဲ့တွေကို သင်ရွေးတဲ့နေရာမှာ backup ဖိုင်တစ်ခုအဖြစ် ရေးမယ်။ အွန်လိုင်း Shared group တွေကတော့ အကောင့် ပြန်ဝင်ရင် ပြန်ရောက်လာမယ်။ (corrected by a native reader, 15 Oct) | locale/SettingsCopy.kt:185 |
 | Saved as {fileName} | {fileName} အဖြစ် သိမ်းမယ် | locale/SettingsCopy.kt:183 |
 | There will be a file to keep as soon as your history has something in it. | မှတ်တမ်းထဲမှာ တစ်ခုခု ရှိလာတာနဲ့ သိမ်းစရာ ဖိုင် ရှိလာမယ်။ | locale/SettingsCopy.kt:184 |
 | Save a copy | မိတ္တူ သိမ်းမယ် | locale/SettingsCopy.kt:185 |
@@ -137,6 +137,14 @@ Next steps on errors, Thai shop names, new rows in groups and Undo. Dates now us
 | Unlock to see your spending. | သင့်အသုံးစရိတ်ကို ကြည့်ဖို့ သော့ဖွင့်ပါ။ | locale/SettingsCopy.kt `lockedText` |
 | Unlock | သော့ဖွင့်မယ် | locale/SettingsCopy.kt `unlock` |
 | Unlock PaiSeN | PaiSeN ကို သော့ဖွင့်မယ် | locale/SettingsCopy.kt `unlockReason` |
+| Fingerprint, face or phone PIN. Also hides amounts in notifications. | လက်ဗွေ၊ မျက်နှာ ဒါမှမဟုတ် ဖုန်း PIN။ အသိပေးချက်တွေမှာလည်း ငွေပမာဏ မပြဘူး။ | `AppLockCopy` rowValue |
+| Turn off App lock | အက်ပ် သော့ခတ်တာကို ပိတ်မယ် | `AppLockCopy` turnOffReason |
+| Save a copy of your ledger | ငွေစာရင်း မိတ္တူ သိမ်းမယ် | `AppLockCopy` exportReason |
+| App lock is on. Open PaiSeN to see your spending. | အက်ပ် သော့ခတ်ထားတယ်။ သင့်အသုံးစရိတ်ကို ကြည့်ဖို့ PaiSeN ကို ဖွင့်ပါ။ | `AppLockCopy` spendingHidden |
+| A repeat is due tomorrow | ထပ်ခါထပ်ခါ စရိတ်တစ်ခု မနက်ဖြန် လာမယ် | `AppLockCopy` repeatTomorrow |
+| Lock PaiSeN? | PaiSeN ကို သော့ခတ်မလား။ | `AppLockCopy` offerTitle |
+| Ask for your fingerprint, face or phone PIN when PaiSeN opens. It also hides amounts in notifications. You can change this in Settings. | PaiSeN ဖွင့်တိုင်း လက်ဗွေ၊ မျက်နှာ ဒါမှမဟုတ် ဖုန်း PIN တောင်းမယ်။ အသိပေးချက်တွေမှာလည်း ငွေပမာဏ မပြဘူး။ ဆက်တင်မှာ ပြန်ပြောင်းလို့ရတယ်။ | `AppLockCopy` offerText |
+| Turn on App lock | အက်ပ် သော့ခတ်တာကို ဖွင့်မယ် | `AppLockCopy` offerTurnOn |
 
 ## Money in from slips (#26, new, 16 Nov)
 
@@ -225,3 +233,19 @@ Each topic's row on Settings says how it is set now. {folders} and {goal} are na
 | Shows what scrolls under it | အောက်မှာ ရွေ့နေတာတွေ မြင်ရတယ် | `SettingsCopy` transparencyValue (was "Frosted nav bar") |
 | Weekly note tone | အပတ်စဉ် မှတ်ချက် လေသံ | `NoteCopy` toneTitle (was "Note tone") |
 | Not signed in | အကောင့် မဝင်ရသေးဘူး | `SharedAccountCopy` signedOut |
+| Password | စကားဝှက် | `BackupPasswordCopy` password |
+| Type it again | ထပ်ရိုက်ပါ | `BackupPasswordCopy` again |
+| Show | ပြမယ် | `BackupPasswordCopy` show |
+| Hide | ဖျောက်မယ် | `BackupPasswordCopy` hide |
+| 8 or more English letters, numbers or symbols, so any phone can type it. | အင်္ဂလိပ်စာလုံး၊ ဂဏန်း၊ သင်္ကေတ ၈ လုံးနဲ့ အထက်။ ဒါမှ ဘယ်ဖုန်းမှာမဆို ရိုက်လို့ရမယ်။ | `BackupPasswordCopy` rule |
+| The two passwords are not the same. | စကားဝှက် နှစ်ခု မတူဘူး။ | `BackupPasswordCopy` differ |
+| Keep this password safe. | ဒီစကားဝှက်ကို မှတ်ထားပါ။ | `BackupPasswordCopy` keepTitle |
+| If you forget it, nobody can open this file. PaiSeN cannot either. | မေ့သွားရင် ဒီဖိုင်ကို ဘယ်သူမှ ဖွင့်လို့ မရတော့ဘူး။ PaiSeN လည်း မဖွင့်နိုင်ဘူး။ | `BackupPasswordCopy` keepText |
+| Save without a password | စကားဝှက်မပါဘဲ သိမ်းမယ် | `BackupPasswordCopy` saveWithout |
+| Anyone who gets this file can read it, with every amount and note. It opens on any computer, without this app. | ဒီဖိုင်ကို ရတဲ့သူတိုင်း ငွေပမာဏနဲ့ မှတ်ချက် အားလုံးကို ဖတ်လို့ရမယ်။ ဒီအက်ပ် မလိုဘဲ ဘယ်ကွန်ပျူတာမှာမဆို ဖွင့်လို့ရတယ်။ | `BackupPasswordCopy` withoutText |
+| Locking your file… | ဖိုင်ကို သော့ခတ်နေတယ်… | `BackupPasswordCopy` locking |
+| This file has a password | ဒီဖိုင်မှာ စကားဝှက် ရှိတယ် | `BackupPasswordCopy` neededTitle |
+| Type the password you chose when you saved it. | သိမ်းတုန်းက ရွေးခဲ့တဲ့ စကားဝှက်ကို ရိုက်ပါ။ | `BackupPasswordCopy` neededText |
+| That password did not open this file. | ဒီစကားဝှက်နဲ့ ဖိုင်ကို ဖွင့်လို့ မရဘူး။ | `BackupPasswordCopy` wrong |
+| Open | ဖွင့်မယ် | `BackupPasswordCopy` open |
+| Opening… | ဖွင့်နေတယ်… | `BackupPasswordCopy` opening |

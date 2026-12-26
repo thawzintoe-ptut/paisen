@@ -3,6 +3,7 @@ package com.ptut.expense
 import com.ptut.expense.agent.AgentEntry
 import com.ptut.expense.di.ledgerOpened
 import com.ptut.expense.domain.formatCompact
+import com.ptut.expense.locale.appLockCopy
 import com.ptut.expense.locale.recoveryCopy
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
@@ -30,15 +31,13 @@ fun receiveAddSharedExpense(group: String?, amount: String?, description: String
 
 /**
  * "How much did I spend": answered without opening the app. [period] is `today`, `week` or `month`;
- * [completion] gets the amount the way a sentence shows it, `฿1,250`. Swift writes the sentence
- * around it in the phone's language. Null when the ledger did not open: [ledgerUnopenedLine] says so.
+ * [completion] gets the amount the way a sentence shows it, `฿1,250`, and Swift writes the sentence
+ * around it in the phone's language. With no amount to give, it gets the whole line to say in its place.
  */
-fun spendSummary(period: String, completion: (String?) -> Unit) {
-    val entry = entry() ?: return completion(null)
-    intentScope.launch { completion(entry.spent(period).formatCompact()) }
+fun spendSummary(period: String, completion: (amount: String?, refusal: String) -> Unit) {
+    val entry = entry() ?: return completion(null, recoveryCopy().title)
+    intentScope.launch { completion(entry.spent(period)?.formatCompact(), appLockCopy().spendingHidden) }
 }
-
-fun ledgerUnopenedLine(): String = recoveryCopy().title
 
 /** Null when Room refused the ledger file: the app then opens on its recovery screen, with nothing to add to. */
 private fun entry(): AgentEntry? {

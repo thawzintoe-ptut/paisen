@@ -32,7 +32,7 @@ fun List<Transaction>.eveningSummary(today: LocalDate, categories: List<Category
     return SummaryWords(text.summaryDayTitle, text.summaryDay(spent.formatCompact(), usualDay(today)?.differencePhrase()))
 }
 
-/** The words iOS schedules ahead, when nothing can be added up at the time (#142). */
+/** The words iOS schedules ahead, when nothing can be added up at the time (#142), and Android's while App lock is on. */
 fun summaryLater(day: LocalDate): SummaryWords {
     val text = AppText.copy.home
     return if (day.dayOfWeek == DayOfWeek.SUNDAY) {

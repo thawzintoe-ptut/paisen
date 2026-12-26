@@ -101,6 +101,7 @@ class PtutAppTest {
         firstRunAnswered: Boolean = true,
         debug: Boolean = false,
         v2: Boolean = debug,
+        deviceAuth: DeviceAuth = NoDeviceAuth,
     ) = KoinApplication(
         configuration = koinConfiguration {
             modules(
@@ -131,7 +132,7 @@ class PtutAppTest {
                     // #118: the shell provides slip pictures; these screens never load one.
                     single { SlipPictures { null } }
                     // #25: the shell asks for the lock. Off here, and no phone check to ask.
-                    single<DeviceAuth> { NoDeviceAuth }
+                    single<DeviceAuth> { deviceAuth }
                     single<PlayBook> { FakePlayBook() }
                     single { AppLock(enabled = { false }, nowMillis = { 0L }) }
                     // The shell sweeps evidence on start, so the graph has to answer for an
@@ -173,6 +174,30 @@ class PtutAppTest {
 
         onNode(pillSlot("Reports")).assertIsDisplayed()
         onNodeWithContentDescription("Add an expense by hand").assertIsDisplayed()
+    }
+
+    /** A phone with a screen lock is offered App lock once, between first run and the ledger. */
+    @Test
+    fun firstRunOffersAppLockAndNotNowOpensTheLedger() = runComposeUiTest {
+        val phoneWithLock = object : DeviceAuth {
+            override fun isAvailable() = true
+
+            override suspend fun authenticate(reason: String) = false
+        }
+        setContent { TestApp(firstRunAnswered = false, deviceAuth = phoneWithLock) }
+
+        onNodeWithText("I'll add expenses by hand").performClick()
+
+        onNodeWithText("Lock PaiSeN?").assertIsDisplayed()
+        onNode(pillSlot("Reports")).assertDoesNotExist()
+
+        // A check that did not pass leaves the offer where it was.
+        onNodeWithContentDescription("Turn on App lock").performClick()
+        onNodeWithText("Lock PaiSeN?").assertIsDisplayed()
+
+        onNodeWithText("Not now").performClick()
+
+        onNode(pillSlot("Reports")).assertIsDisplayed()
     }
 
     /** #156: step one's only exit past the photo ask is by hand, and step two opens without a jump. */

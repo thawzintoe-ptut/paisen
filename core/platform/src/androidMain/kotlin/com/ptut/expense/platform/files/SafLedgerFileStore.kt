@@ -13,9 +13,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
-/** Years of a ledger are a few megabytes. Past this the file is not one, and reading it could end the process. */
-internal const val MAX_BACKUP_BYTES = 50 * 1024 * 1024
-
 /** The whole stream, or null when it holds more than [cap] bytes. */
 internal fun InputStream.readUpTo(cap: Int): ByteArray? {
     val bytes = ByteArrayOutputStream()

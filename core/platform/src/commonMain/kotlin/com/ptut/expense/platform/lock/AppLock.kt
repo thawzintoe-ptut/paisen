@@ -24,6 +24,9 @@ class AppLock(
 
     val locked: StateFlow<Boolean> = isLocked.asStateFlow()
 
+    /** For what speaks outside the app, like a notification: [locked] moves only when the app comes back on screen. */
+    val isOn: Boolean get() = enabled()
+
     fun movedToBackground() {
         leftAtMillis = nowMillis()
     }
@@ -31,7 +34,9 @@ class AppLock(
     fun movedToForeground() {
         val leftAt = leftAtMillis ?: return
         leftAtMillis = null
-        if (enabled() && nowMillis() - leftAt >= grace.inWholeMilliseconds) isLocked.value = true
+        // Below zero when the phone's clock was set back, which must not keep the ledger open.
+        val away = nowMillis() - leftAt
+        if (enabled() && away !in 0 until grace.inWholeMilliseconds) isLocked.value = true
     }
 
     /** The person passed the phone's check, or switched the lock off. */

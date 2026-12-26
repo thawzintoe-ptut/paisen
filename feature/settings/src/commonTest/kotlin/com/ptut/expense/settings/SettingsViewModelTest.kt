@@ -94,7 +94,7 @@ class SettingsViewModelTest : ViewModelTest() {
     /** #101: no setting may be lost, or sit further than a topic and then its row. */
     @Test
     fun `every setting is on exactly one page`() = runTest {
-        val vm = viewModel(showPlay = true, canLock = true, showHomeCurrency = true, showNoteTone = true, showAssistant = true, showUsage = true, showStoreRows = true, shopRules = 4)
+        val vm = viewModel(showPlay = true, canLock = true, showHomeCurrency = true, showNoteTone = true, showAssistant = true, showUsage = true, showStoreRows = true, shopRules = 4, oldLedger = true)
         val state = loaded(vm).withAccount(account)
 
         assertEquals(SettingsAction.entries.sorted(), state.rows.map { it.id }.sorted())
@@ -460,18 +460,26 @@ class SettingsViewModelTest : ViewModelTest() {
     }
 
     @Test
-    fun `turning the app lock off asks for no check`() = runTest {
+    fun `the app lock turns off only after the phone check passes`() = runTest {
         val settings = appSettings(AppChoices(appLock = true))
-        var asked = false
 
-        viewModel(settings = settings).setAppLock(on = false, authenticate = {
-            asked = true
-            true
-        })
+        viewModel(settings = settings).setAppLock(on = false, authenticate = { false })
+        runCurrent()
+        assertEquals(true, settings.choices.value.appLock)
+
+        viewModel(settings = settings).setAppLock(on = false, authenticate = { true })
+        runCurrent()
+        assertEquals(false, settings.choices.value.appLock)
+    }
+
+    /** Its screen lock was removed after the switch went on, and only this row can turn it off. */
+    @Test
+    fun `a phone that can no longer ask keeps the app lock row while the lock is on`() = runTest {
+        val uiState = viewModel(settings = appSettings(AppChoices(appLock = true)), canLock = false).uiState
+        backgroundScope.launch { uiState.collect { } }
         runCurrent()
 
-        assertEquals(false, settings.choices.value.appLock)
-        assertEquals(false, asked)
+        assertEquals(true, uiState.value.rows.first { it.id == SettingsAction.AppLock }.switchedOn)
     }
 
     private fun TestScope.marked(sinceLastImport: Long?): List<String> =
@@ -560,6 +568,7 @@ class SettingsViewModelTest : ViewModelTest() {
         shopRules: Int = 0,
         folders: List<String> = emptyList(),
         rowDays: Flow<List<LocalDate>> = flowOf(emptyList()),
+        oldLedger: Boolean = false,
     ) = SettingsViewModel(
         observeLastImport = ObserveLastImportUseCase(FakeLedger(sinceLastImport = sinceLastImport)),
         observeChoices = ObserveAppChoicesUseCase(settings),
@@ -586,6 +595,7 @@ class SettingsViewModelTest : ViewModelTest() {
         showAssistant = showAssistant,
         showUsage = showUsage,
         observeRowDays = rowDays,
+        observeOldLedger = flowOf(oldLedger),
         homeToday = GetHomeTodayUseCase(FixedClock(Instant.parse("2026-12-25T05:00:00Z"))),
         observeFolders = ObserveWatchedFoldersUseCase(FakeFolders(folders.map { WatchedFolder(id = it, name = it, path = it, slipsRead = 0, checked = false) })),
         observeCategoryCounts = ObserveCategoryCountsUseCase(ShopRuleCount(shopRules).takeIf { shopRules > 0 }),

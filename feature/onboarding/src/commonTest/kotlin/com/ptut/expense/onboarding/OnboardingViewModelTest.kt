@@ -10,6 +10,8 @@ import com.ptut.expense.domain.backup.BackupUnreadable
 import com.ptut.expense.domain.backup.LedgerArchive
 import com.ptut.expense.domain.backup.MergeReport
 import com.ptut.expense.domain.backup.RestoreDriver
+import com.ptut.expense.domain.backup.RestoreStep
+import com.ptut.expense.domain.backup.SealedBackup
 import com.ptut.expense.domain.folders.ApplyWatchedFoldersUseCase
 import com.ptut.expense.domain.folders.DeviceFolder
 import com.ptut.expense.domain.folders.FakeFolders
@@ -34,6 +36,7 @@ import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.Language
 import com.ptut.expense.platform.files.LedgerFileStore
 import com.ptut.expense.platform.photos.PhotoAccessRequest
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalDateTime
@@ -42,6 +45,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -358,6 +362,56 @@ class OnboardingViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a locked file asks for its password and the right one brings its preview`() = runTest {
+        val viewModel = lockedRestore()
+        viewModel.restore()
+        runCurrent()
+        assertEquals(RestoreStep.NeedsPassword(), viewModel.needsPassword.value)
+        assertNull(viewModel.restorePreview.value)
+
+        viewModel.unlockRestore("correct horse")
+        runCurrent()
+
+        assertNull(viewModel.needsPassword.value)
+        assertEquals("No transactions", viewModel.restorePreview.value)
+        assertFalse(onboarding.isFinished.value)
+    }
+
+    @Test
+    fun `a wrong password asks again and leaves no line under the buttons`() = runTest {
+        val viewModel = lockedRestore()
+        viewModel.restore()
+        runCurrent()
+
+        viewModel.unlockRestore("not the password")
+        runCurrent()
+
+        assertEquals(RestoreStep.NeedsPassword(refused = true), viewModel.needsPassword.value)
+        assertNull(viewModel.restoreProblem.value)
+        assertFalse(viewModel.isRestoring.value)
+    }
+
+    @Test
+    fun `cancel on the password goes back to first run`() = runTest {
+        val viewModel = lockedRestore()
+        viewModel.restore()
+        runCurrent()
+
+        viewModel.cancelRestore()
+        runCurrent()
+
+        assertNull(viewModel.needsPassword.value)
+        assertFalse(onboarding.isFinished.value)
+    }
+
+    private fun lockedRestore() = OnboardingViewModel(
+        onboarding,
+        photoAccess,
+        restoreSteps = RestoreDriver(FakeArchive(), work = Dispatchers.Main),
+        files = FakeFiles(SealedBackup.seal("{}", "correct horse", rounds = 100_000)),
+    )
+
+    @Test
     fun `a photo dialog that throws says so and lets the reader tap again`() = runTest {
         val flaky = FlakyPhotoAccess()
         val viewModel = OnboardingViewModel(onboarding, flaky)
@@ -397,10 +451,10 @@ class OnboardingViewModelTest : ViewModelTest() {
         }
     }
 
-    private class FakeFiles : LedgerFileStore {
+    private class FakeFiles(private val reads: String = "{}") : LedgerFileStore {
         override suspend fun write(suggestedName: String, contents: String): String? = null
 
-        override suspend fun read(): String = "{}"
+        override suspend fun read(): String = reads
     }
 
     @Test

@@ -19,7 +19,7 @@ import kotlin.coroutines.resume
 
 /**
  * The platform's own BiometricPrompt, not androidx.biometric: no new library, and no move to a
- * FragmentActivity. It needs Android 9, so Android 8 reports the lock as unavailable.
+ * FragmentActivity. Asking for the PIN in it needs Android 10; older versions report the lock as unavailable.
  *
  * The prompt draws over an Activity, so this keeps a weak hold on the resumed one rather than
  * asking MainActivity to register itself.
@@ -54,8 +54,7 @@ class BiometricDeviceAuth(context: Context) : DeviceAuth {
         )
     }
 
-    override fun isAvailable(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && keyguard?.isDeviceSecure == true
+    override fun isAvailable(): Boolean = canAskPhoneLock(Build.VERSION.SDK_INT, keyguard?.isDeviceSecure == true)
 
     override suspend fun authenticate(reason: String): Boolean {
         if (!isAvailable()) return false
@@ -63,7 +62,7 @@ class BiometricDeviceAuth(context: Context) : DeviceAuth {
         return withContext(Dispatchers.Main) { prompt(activity, reason) }
     }
 
-    @RequiresApi(Build.VERSION_CODES.P)
+    @RequiresApi(Build.VERSION_CODES.Q)
     private suspend fun prompt(activity: Activity, reason: String): Boolean =
         suspendCancellableCoroutine { result ->
             val signal = CancellationSignal()
@@ -84,7 +83,7 @@ class BiometricDeviceAuth(context: Context) : DeviceAuth {
             )
         }
 
-    @RequiresApi(Build.VERSION_CODES.P)
+    @RequiresApi(Build.VERSION_CODES.Q)
     private fun builder(activity: Activity, reason: String): BiometricPrompt.Builder {
         val builder = BiometricPrompt.Builder(activity).setTitle(reason)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -95,3 +94,6 @@ class BiometricDeviceAuth(context: Context) : DeviceAuth {
         }
     }
 }
+
+/** Android 9 has the prompt but not setDeviceCredentialAllowed: calling it there closed the app. */
+internal fun canAskPhoneLock(sdk: Int, hasScreenLock: Boolean): Boolean = sdk >= Build.VERSION_CODES.Q && hasScreenLock

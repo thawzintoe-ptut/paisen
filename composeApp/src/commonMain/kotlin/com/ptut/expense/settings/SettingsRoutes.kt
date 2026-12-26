@@ -53,6 +53,8 @@ fun SettingsAction.destination(): PtutRoute? = when (this) {
 
     SettingsAction.ImportLedger -> PtutRoute.ImportData
 
+    SettingsAction.OldLedger -> PtutRoute.OldLedgers
+
     SettingsAction.Timezone -> PtutRoute.Timezone
 
     SettingsAction.HomeCurrency -> PtutRoute.HomeCurrency

@@ -101,9 +101,6 @@ class DocumentPickerLedgerFileStore : LedgerFileStore {
         presentedViewController?.topMost() ?: this
 }
 
-/** Years of a ledger are a few megabytes. Past this the file is not one, and reading it could end the process. */
-private const val MAX_BACKUP_BYTES = 50L * 1024 * 1024
-
 /** The file's size on disk, or 0 when it cannot be asked: the read that follows then says what is wrong. */
 @OptIn(ExperimentalForeignApi::class)
 private fun NSURL.fileBytes(): Long {

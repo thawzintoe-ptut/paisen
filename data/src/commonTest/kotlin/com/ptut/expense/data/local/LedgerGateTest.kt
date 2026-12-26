@@ -5,11 +5,13 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 
 class LedgerGateTest {
 
     private class MemoryFiles(val disk: MutableMap<String, ByteArray> = mutableMapOf()) : LedgerFiles {
         override fun exists(path: String) = path in disk
+        override fun namesBeside(path: String) = disk.keys.map { it.substringAfterLast('/') }.sorted()
         override fun copy(from: String, to: String) {
             disk[to] = disk.getValue(from).copyOf()
         }
@@ -17,6 +19,9 @@ class LedgerGateTest {
             disk[to] = disk.remove(from)!!
         }
         override fun read(path: String) = disk.getValue(path)
+        override fun delete(path: String) {
+            disk.remove(path)
+        }
     }
 
     private val files = MemoryFiles(mutableMapOf(DB to byteArrayOf(1), "$DB-wal" to byteArrayOf(2)))
@@ -36,7 +41,6 @@ class LedgerGateTest {
 
         assertEquals(LedgerOpen.Unopened("$DB.unopened-$NOW"), gate.state.value)
         assertEquals(setOf(DB, "$DB-wal", "$DB.unopened-$NOW", "$DB.unopened-$NOW-wal"), files.disk.keys)
-        assertContentEquals(byteArrayOf(1), gate.readKeptCopy())
         assertFailsWith<IllegalStateException> { gate.database() }
     }
 
@@ -49,11 +53,36 @@ class LedgerGateTest {
         gate.startFresh()
 
         assertIs<LedgerOpen.Ready<String>>(gate.state.value)
-        assertEquals(
-            setOf("$DB.unopened-$NOW", "$DB.unopened-$NOW-wal", "$DB.set-aside-$NOW", "$DB.set-aside-$NOW-wal"),
-            files.disk.keys,
-        )
+        assertEquals(setOf("$DB.set-aside-$NOW", "$DB.set-aside-$NOW-wal"), files.disk.keys)
     }
+
+    @Test
+    fun anExportMergesTheNewestChangesIntoACopyOfTheKeptFile() {
+        val gate = refusedGate { path -> files.disk[path] = files.disk.getValue(path) + files.disk.getValue("$path-wal") }
+        val before = files.disk.mapValues { it.value.toList() }
+
+        assertContentEquals(byteArrayOf(1, 2), gate.exportKeptCopy())
+        assertEquals(before, files.disk.mapValues { it.value.toList() })
+    }
+
+    @Test
+    fun aFileTooBrokenToMergeIsExportedAsItIs() {
+        val gate = refusedGate { path ->
+            files.disk[path] = byteArrayOf(9)
+            error("file is not a database")
+        }
+        val before = files.disk.mapValues { it.value.toList() }
+
+        assertContentEquals(byteArrayOf(1), gate.exportKeptCopy())
+        assertEquals(before, files.disk.mapValues { it.value.toList() })
+    }
+
+    @Test
+    fun aLedgerThatOpenedHasNothingToExport() {
+        assertNull(LedgerGate(DB, files, now = { NOW }) { "database" }.exportKeptCopy())
+    }
+
+    private fun refusedGate(merge: (String) -> Unit) = LedgerGate<String>(DB, files, now = { NOW }, mergeChanges = merge) { error("downgrade") }
 
     private companion object {
         const val DB = "/data/ptut-expense.db"

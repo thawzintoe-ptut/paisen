@@ -86,7 +86,7 @@ import kotlin.time.Duration
  * one reaching for the other.
  */
 val viewModelModule: Module = module {
-    includes(appScopeModule, onboardingModule, todayModule, recordModule, settingsModule, sharedModule, playModule)
+    includes(appScopeModule, onboardingModule, todayModule, recordModule, settingsModule, sharedModule, playModule, recoveryModule)
 
     single { ToastMessages() }
     // #114: raised where a save or delete lands, played by the shell like a toast.
@@ -274,7 +274,7 @@ fun dataModule(databaseContext: PtutDatabaseContext): Module = module {
     single<LanguageModelPort> { languageModel(databaseContext) }
     single { screenReader(databaseContext) }
     // A single: its lock keeps two runs from adding the same repeat twice.
-    single { RunDueRepeatsUseCase(repository = get(), reminders = get(), words = RepeatReminderWords) }
+    single { RunDueRepeatsUseCase(repository = get(), reminders = get(), words = RepeatReminderWords(hidesDetails = { get<AppLock>().isOn })) }
     // #83 (D15): its own set of reminders, so it and the repeats never cancel each other. A single for its lock.
     single {
         PlanPlayReminderUseCase(

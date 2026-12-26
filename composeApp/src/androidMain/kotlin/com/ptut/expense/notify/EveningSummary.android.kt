@@ -23,9 +23,11 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageNotice
 import com.ptut.expense.home.eveningSummary
+import com.ptut.expense.home.summaryLater
 import com.ptut.expense.locale.AppText
+import com.ptut.expense.platform.lock.AppLock
+import com.ptut.expense.platform.notify.hideDetailsWhenLocked
 import com.ptut.expense.platform.notify.notificationsAllowed
-import com.ptut.expense.platform.work.hideDetailsWhenLocked
 import com.ptut.expense.platform.work.openTodayIntent
 import com.ptut.expense.platform.work.usageLog
 import kotlinx.coroutines.flow.filterIsInstance
@@ -66,6 +68,7 @@ class EveningSummaryWorker(context: Context, parameters: WorkerParameters) : Cor
     private val transactions: ObserveTransactionsUseCase by inject()
     private val categories: ObserveCategoriesUseCase by inject()
     private val plan: PlanEveningSummaryUseCase by inject()
+    private val appLock: AppLock by inject()
 
     override suspend fun doWork(): Result {
         val context = applicationContext
@@ -76,7 +79,7 @@ class EveningSummaryWorker(context: Context, parameters: WorkerParameters) : Cor
             runSuspendCatching {
                 val rows = transactions(LedgerSpan.All).filterIsInstance<LedgerSnapshot.Rows>().first().transactions
                 val today = Clock.System.now().toLocalDateTime(HomeTime).date
-                val words = rows.eveningSummary(today, categories().value)
+                val words = if (appLock.isOn) summaryLater(today) else rows.eveningSummary(today, categories().value)
                 // A Sunday with no week to tell falls back to the day, so the title says which one went out.
                 val kind = if (words.title == AppText.copy.home.summaryWeekTitle) UsageNotice.Week else UsageNotice.Evening
                 val manager = context.getSystemService(NotificationManager::class.java)
