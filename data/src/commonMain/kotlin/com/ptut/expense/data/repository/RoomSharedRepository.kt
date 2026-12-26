@@ -9,9 +9,11 @@ import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
 import com.ptut.expense.data.local.entity.GroupMemberEntity
+import com.ptut.expense.data.local.entity.HiddenPersonEntity
 import com.ptut.expense.data.local.entity.PaymentReactionEntity
 import com.ptut.expense.data.local.entity.PaymentRemovalEntity
 import com.ptut.expense.data.local.entity.PersonEntity
+import com.ptut.expense.data.local.entity.PersonMatchEntity
 import com.ptut.expense.data.local.entity.SharedGroupEntity
 import com.ptut.expense.data.local.entity.SharedPaymentEntity
 import com.ptut.expense.data.local.entity.SyncOutboxEntity
@@ -33,6 +35,7 @@ import com.ptut.expense.domain.shared.GroupType
 import com.ptut.expense.domain.shared.NewMember
 import com.ptut.expense.domain.shared.PaymentDraft
 import com.ptut.expense.domain.shared.Person
+import com.ptut.expense.domain.shared.PersonMatch
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.domain.shared.ReactionKind
 import com.ptut.expense.domain.shared.RepeatRule
@@ -88,10 +91,13 @@ class RoomSharedRepository(
 ) : SharedRepository {
 
     override val snapshot: StateFlow<SharedSnapshot> = combine(
-        combine(dao.observeGroups().distinctUntilChanged(), dao.observeMembers().distinctUntilChanged(), dao.observePeople().distinctUntilChanged()) { groups, members, people ->
+        combine(dao.observeGroups().distinctUntilChanged(), dao.observeMembers().distinctUntilChanged()) { groups, members ->
             val byGroup = members.groupBy { it.groupId }
-            groups.map { it.toDomain(byGroup[it.id].orEmpty()) } to people.map { Person(it.id, it.name, it.archived) }
-        },
+            groups.map { it.toDomain(byGroup[it.id].orEmpty()) }
+        }.combine(
+            combine(dao.observePeople().distinctUntilChanged(), dao.observePersonMatches().distinctUntilChanged(), dao.observeHiddenPeople().distinctUntilChanged(), ::Triple),
+            ::Pair,
+        ),
         combine(dao.observeVersions().distinctUntilChanged(), dao.observeShares().distinctUntilChanged()) { versions, shares ->
             val byVersion = shares.groupBy { it.versionId }
             versions.mapNotNull { it.toDomain(byVersion[it.versionId].orEmpty()) }
@@ -99,16 +105,19 @@ class RoomSharedRepository(
         combine(dao.observePayments().distinctUntilChanged(), dao.observePaymentRemovals().distinctUntilChanged(), dao.observeReactions().distinctUntilChanged(), ::Triple),
         dao.observeLinks().distinctUntilChanged(),
         dao.observeRepeats().distinctUntilChanged(),
-    ) { (groups, people), versions, (payments, removals, reactions), links, repeats ->
+    ) { (groups, known), versions, (payments, removals, reactions), links, repeats ->
+        val (people, matches, hidden) = known
         SharedSnapshot(
             groups = groups,
-            people = people,
+            people = people.map { Person(it.id, it.name, it.archived) },
             expenseVersions = versions,
             payments = payments.mapNotNull { it.toDomain() },
             links = links.associate { it.expenseId to it.transactionId },
             repeats = repeats.mapNotNull { it.toDomain() },
             paymentRemovals = removals.map { it.toDomain() },
             reactions = reactions.mapNotNull { it.toDomain() },
+            personMatches = matches.map { PersonMatch(it.one, it.other, it.same) },
+            hiddenPeople = hidden.associate { it.id to it.hiddenAtEpochMillis },
         )
     }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, SharedSnapshot.Empty)
 
@@ -155,6 +164,14 @@ class RoomSharedRepository(
         dao.setMembersArchived(members.map { it.id }, archived)
         members.forEach { queueIfShared(it.groupId, KIND_MEMBER, it.id) }
     }
+
+    override suspend fun savePersonMatches(matches: List<PersonMatch>) = dao.savePersonMatches(
+        matches.map { match -> listOf(match.one, match.other).sorted().let { (one, other) -> PersonMatchEntity(one, other, match.same) } },
+    )
+
+    override suspend fun hidePerson(id: String) = dao.hidePerson(HiddenPersonEntity(id, clock.now().toEpochMilliseconds()))
+
+    override suspend fun showPeople(ids: List<String>) = dao.showPeople(ids)
 
     override suspend fun removeMember(groupId: String, memberId: String) = atomically {
         if (dao.group(groupId)?.meMemberId == memberId || !mayRemoveFrom(groupId)) return@atomically

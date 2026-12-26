@@ -46,7 +46,18 @@ val sharedModule: Module = module {
     viewModel {
         SplitWithViewModel(observeSnapshot = get(), createGroup = get(), createPersonGroup = get(), toasts = get(), usage = getOrNull() ?: UsageLog.None)
     }
-    viewModel { PeopleViewModel(observeSnapshot = get(), getPeopleBalances = get(), setPersonArchived = get(), createPersonGroup = get(), toasts = get()) }
+    viewModel {
+        PeopleViewModel(
+            observeSnapshot = get(),
+            getPeopleBalances = get(),
+            setPersonArchived = get(),
+            answerSame = get(),
+            separatePerson = get(),
+            setPersonHidden = get(),
+            createPersonGroup = get(),
+            toasts = get(),
+        )
+    }
     // Koin's parameters do not carry a null, so a new repeat travels as "".
     viewModel { (groupId: String, ruleId: String) ->
         RepeatExpenseViewModel(

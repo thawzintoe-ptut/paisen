@@ -49,6 +49,19 @@ class SplitWithViewModelTest : ViewModelTest() {
         assertEquals(listOf("tom", "tom"), opened)
     }
 
+    /** Tom typed here has a group of two; the Tom one account claims in two groups of two is offered once. */
+    @Test
+    fun `an account is offered once however many groups of two it is in`() = runTest {
+        val claimed = withTom.members.last().copy(personId = null, claimedByUid = "uid-1")
+        val second = withTom.copy(id = "tom2", meMemberId = "me9", members = listOf(withTom.members.first().copy(id = "me9", groupId = "tom2"), claimed.copy(id = "tom-again", groupId = "tom2")))
+        val repository = FakeSharedRepository()
+        repository.snapshot.value = repository.snapshot.value.copy(groups = listOf(withTom.copy(members = listOf(withTom.members.first(), claimed)), second))
+        val viewModel = viewModel(repository)
+        runCurrent()
+
+        assertEquals(listOf("Tom"), viewModel.uiState.value.people.map { it.name })
+    }
+
     @Test
     fun `a group shows up to three of the others and never you`() = runTest {
         val names = listOf("Aye", "Mali", "Ken", "Nok")

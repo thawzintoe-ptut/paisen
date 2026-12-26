@@ -151,10 +151,19 @@ data class BackupShared(
     val links: List<BackupLink> = emptyList(),
     /** #182's repeats, as their table holds them. */
     val repeats: List<BackupRepeat> = emptyList(),
+    /** People joined or hidden on this phone. A build that skips them shows more rows and no other amount, so the format stays 9. */
+    val personMatches: List<BackupPersonMatch> = emptyList(),
+    val hiddenPeople: List<BackupHiddenPerson> = emptyList(),
 )
 
 @Serializable
 data class BackupPerson(val id: String, val name: String, val archived: Boolean)
+
+@Serializable
+data class BackupPersonMatch(val one: String, val other: String, val same: Boolean)
+
+@Serializable
+data class BackupHiddenPerson(val id: String, val hiddenAtEpochMillis: Long)
 
 @Serializable
 data class BackupGroup(

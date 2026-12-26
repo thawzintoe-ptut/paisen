@@ -468,10 +468,10 @@ data class GroupManage(
 
 /**
  * One line of the group menu: Settings' row (p21) with its glyph in a white circle. [danger] is
- * the way out of the group, in the warning red and with no chevron, since it asks before it acts.
+ * the way out of the group, in the warning red and with no [chevron], since it asks before it acts.
  */
 @Composable
-private fun MenuRow(icon: PtutIcon, label: String, onClick: () -> Unit, value: String? = null, danger: Boolean = false) {
+internal fun MenuRow(icon: PtutIcon, label: String, onClick: () -> Unit, value: String? = null, danger: Boolean = false, chevron: Boolean = !danger) {
     val ink = if (danger) MaterialTheme.ptut.warnInk else MaterialTheme.colorScheme.onSurface
     Row(
         modifier = Modifier
@@ -495,7 +495,7 @@ private fun MenuRow(icon: PtutIcon, label: String, onClick: () -> Unit, value: S
             Text(label, style = MaterialTheme.typography.bodyLarge, color = ink)
             value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (!danger) {
+        if (chevron) {
             Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(Sizes.settingsTrailing))
         }
     }

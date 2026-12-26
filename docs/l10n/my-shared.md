@@ -408,3 +408,28 @@ A group counts in its own money, so "baht" and "THB" in these lines became the g
 | English | Burmese | Where |
 |---|---|---|
 | You owe as much as you're owed | ရမယ့်ငွေနဲ့ ပေးရမယ့်ငွေ ညီနေတယ် | `SharedCopy` evenOut |
+
+## Same person, hidden and not active (26 Dec), not reviewed yet
+
+| English | Burmese | Where |
+|---|---|---|
+| Not active ({n}) | မလှုပ်ရှားတော့တဲ့သူ ({n}) | `SharedPersonCopy` notActive |
+| Two people are called {name}. Same person? | {name} ဆိုတဲ့ နာမည်နဲ့ နှစ်ယောက် ရှိတယ်။ တစ်ယောက်တည်းလား။ | `SharedPersonCopy` samePerson |
+| Both are in {group}. | နှစ်ယောက်လုံး {group} ထဲမှာ ရှိတယ်။ | `SharedPersonCopy` bothIn |
+| One is in {one}, the other in {other}. | တစ်ယောက်က {one} ထဲမှာ၊ နောက်တစ်ယောက်က {other} ထဲမှာ ရှိတယ်။ | `SharedPersonCopy` inTwoGroups |
+| One is in {group}, the other in no group. | တစ်ယောက်က {group} ထဲမှာ ရှိတယ်၊ နောက်တစ်ယောက်က ဘယ်အဖွဲ့မှာမှ မရှိဘူး။ | `SharedPersonCopy` oneInNoGroup |
+| Neither is in a group now. | နှစ်ယောက်လုံး ဘယ်အဖွဲ့မှာမှ မရှိဘူး။ | `SharedPersonCopy` neitherInGroup |
+| Joining changes only this phone, and you can separate them again. | ပေါင်းလိုက်ရင် ဒီဖုန်းမှာပဲ ပြောင်းမယ်၊ ပြန်ခွဲလို့လည်း ရတယ်။ | `SharedPersonCopy` joinOnlyHere |
+| Yes, join them | ဟုတ်တယ်၊ ပေါင်းမယ် | `SharedPersonCopy` yesJoin |
+| No | မဟုတ်ဘူး | `SharedPersonCopy` notSame |
+| Joined here: {names} | ဒီမှာ ပေါင်းထားတယ်: {names} | `SharedPersonCopy` joinedHere |
+| Separate them | ပြန်ခွဲမယ် | `SharedPersonCopy` separate |
+| They become different people again on this phone. | ဒီဖုန်းမှာ လူ တစ်ယောက်စီ ပြန်ဖြစ်မယ်။ | `SharedPersonCopy` separateBody |
+| Same person as… | တစ်ယောက်တည်း ဖြစ်တဲ့သူ… | `SharedPersonCopy` samePersonAs |
+| When one person is here under two names. | လူတစ်ယောက်ကို နာမည်နှစ်ခုနဲ့ ထည့်ထားမိရင်။ | `SharedPersonCopy` samePersonAsBody |
+| Who is the same person as {name}? | {name} နဲ့ တစ်ယောက်တည်းက ဘယ်သူလဲ။ | `SharedPersonCopy` whoIsSame |
+| Hide | ဖျောက်ထားမယ် | `SharedPersonCopy` hide |
+| Moves to Not active until the next bill. Only on this phone. | နောက်ထပ် စရိတ် မရှိမချင်း မလှုပ်ရှားတော့တဲ့သူတွေထဲ ရောက်နေမယ်။ ဒီဖုန်းမှာပဲ။ | `SharedPersonCopy` hideBody |
+| Show again | ပြန်ပြမယ် | `SharedPersonCopy` showAgain |
+| Stops hiding {name} on this phone. | ဒီဖုန်းမှာ {name} ကို ပြန်ပြမယ်။ | `SharedPersonCopy` showAgainBody |
+| Hidden | ဖျောက်ထားတယ် | `SharedPersonCopy` hidden |

@@ -12,9 +12,11 @@ import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
 import com.ptut.expense.data.local.entity.GroupMemberEntity
+import com.ptut.expense.data.local.entity.HiddenPersonEntity
 import com.ptut.expense.data.local.entity.PaymentReactionEntity
 import com.ptut.expense.data.local.entity.PaymentRemovalEntity
 import com.ptut.expense.data.local.entity.PersonEntity
+import com.ptut.expense.data.local.entity.PersonMatchEntity
 import com.ptut.expense.data.local.entity.RefusedChangeEntity
 import com.ptut.expense.data.local.entity.RepeatRuleEntity
 import com.ptut.expense.data.local.entity.SharedGroupEntity
@@ -40,6 +42,12 @@ interface SharedDao {
 
     @Query("SELECT * FROM person ORDER BY name")
     fun observePeople(): Flow<List<PersonEntity>>
+
+    @Query("SELECT * FROM person_match")
+    fun observePersonMatches(): Flow<List<PersonMatchEntity>>
+
+    @Query("SELECT * FROM hidden_person")
+    fun observeHiddenPeople(): Flow<List<HiddenPersonEntity>>
 
     @Query("SELECT * FROM expense_version ORDER BY createdAtEpochMillis, versionId")
     fun observeVersions(): Flow<List<ExpenseVersionEntity>>
@@ -134,6 +142,15 @@ interface SharedDao {
 
     @Query("UPDATE shared_group SET name = :name, type = :type, icon = :icon WHERE id = :groupId")
     suspend fun editGroup(groupId: String, name: String, type: String, icon: String)
+
+    @Upsert
+    suspend fun savePersonMatches(matches: List<PersonMatchEntity>)
+
+    @Upsert
+    suspend fun hidePerson(person: HiddenPersonEntity)
+
+    @Query("DELETE FROM hidden_person WHERE id IN (:ids)")
+    suspend fun showPeople(ids: List<String>)
 
     @Query("UPDATE person SET archived = :archived WHERE id = :personId")
     suspend fun setPersonArchived(personId: String, archived: Boolean)
@@ -414,6 +431,12 @@ interface SharedDao {
     @Query("SELECT * FROM person")
     suspend fun people(): List<PersonEntity>
 
+    @Query("SELECT * FROM person_match")
+    suspend fun personMatches(): List<PersonMatchEntity>
+
+    @Query("SELECT * FROM hidden_person")
+    suspend fun hiddenPeople(): List<HiddenPersonEntity>
+
     @Query("SELECT * FROM shared_group WHERE remote = 0")
     suspend fun localGroups(): List<SharedGroupEntity>
 
@@ -437,6 +460,12 @@ interface SharedDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertPeopleIfNew(people: List<PersonEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPersonMatchesIfNew(matches: List<PersonMatchEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertHiddenPeopleIfNew(people: List<HiddenPersonEntity>)
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertGroupsIfNew(groups: List<SharedGroupEntity>): List<Long>
@@ -468,6 +497,8 @@ interface SharedDao {
         payments: List<SharedPaymentEntity>,
         links: List<ExpenseLinkEntity>,
         repeats: List<RepeatRuleEntity> = emptyList(),
+        personMatches: List<PersonMatchEntity> = emptyList(),
+        hiddenPeople: List<HiddenPersonEntity> = emptyList(),
     ): Int {
         val synced = remoteGroupIds()
         val open = groups.map { it.id }.toSet() - synced.toSet()
@@ -475,6 +506,8 @@ interface SharedDao {
         val placed = versions.filter { it.groupId in open && it.expenseId !in syncedExpenses }
 
         insertPeopleIfNew(people)
+        insertPersonMatchesIfNew(personMatches)
+        insertHiddenPeopleIfNew(hiddenPeople)
         val added = insertGroupsIfNew(groups).count { it != -1L }
         insertMembersIfNew(members.filter { it.groupId in open })
         // Shares follow a version this restore added. One already here keeps the split it has.

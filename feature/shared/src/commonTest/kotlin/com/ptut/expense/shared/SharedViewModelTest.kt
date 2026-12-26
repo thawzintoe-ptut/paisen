@@ -129,6 +129,19 @@ class SharedViewModelTest : ViewModelTest() {
     }
 
     @Test
+    fun `a settled person who has gone quiet leaves the people row until you search`() = runTest {
+        val viewModel = sharedViewModel(repository(expense("dinner", payer = "me", "me" to 30_000, "aye" to 30_000)), homeToday = GetHomeTodayUseCase())
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        runCurrent()
+        assertEquals(listOf("Aye"), assertIs<SharedUiState.Ready>(viewModel.uiState.value).people.map { it.name })
+
+        viewModel.search("mal")
+        runCurrent()
+
+        assertEquals(listOf("Mali"), assertIs<SharedUiState.Ready>(viewModel.uiState.value).people.map { it.name })
+    }
+
+    @Test
     fun `a person you never shared a bill with has no settled tick`() = runTest {
         val viewModel = sharedViewModel(repository())
         backgroundScope.launch { viewModel.uiState.collect {} }
@@ -312,11 +325,11 @@ class SharedViewModelTest : ViewModelTest() {
         it.snapshot.value = it.snapshot.value.copy(expenseVersions = expenses.toList())
     }
 
-    private fun sharedViewModel(repository: FakeSharedRepository, work: CoroutineDispatcher = Dispatchers.Main) = SharedViewModel(
+    private fun sharedViewModel(repository: FakeSharedRepository, work: CoroutineDispatcher = Dispatchers.Main, homeToday: GetHomeTodayUseCase = fixtureToday) = SharedViewModel(
         observeSnapshot = ObserveSharedSnapshotUseCase(repository),
         observeSyncStatus = ObserveSyncStatusUseCase(),
         pollSync = PollSyncUseCase(),
-        getSharedHome = GetSharedHomeUseCase(GetHomeTodayUseCase()),
+        getSharedHome = GetSharedHomeUseCase(homeToday),
         createGroupUseCase = CreateGroupUseCase(repository),
         createPersonGroup = CreatePersonGroupUseCase(repository),
         work = work,

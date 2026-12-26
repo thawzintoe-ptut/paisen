@@ -31,6 +31,7 @@ data class GroupSummary(
 /** p26: the Shared tab, every figure derived from the log (p36). */
 data class SharedHome(
     val groups: List<GroupSummary>,
+    /** Whoever is active, money first; a search finds the quiet ones too. */
     val people: List<PersonBalance>,
     /** One line per money, the home's first; one settled line in the home's money while nobody owes anybody (#48). */
     val overall: List<Overall>,
@@ -42,6 +43,8 @@ data class SharedHome(
 class GetSharedHomeUseCase(private val homeToday: GetHomeTodayUseCase) {
     operator fun invoke(snapshot: SharedSnapshot, query: String): SharedHome {
         val today = homeToday()
+        val people = snapshot.peopleBalances().openFirst()
+        val active = ActivePeople(snapshot, today)
         return SharedHome(
             groups = snapshot.groups.filter { it.name.matchesQuery(query) }.map { group ->
                 val net = snapshot.myNet(group.id)
@@ -56,9 +59,9 @@ class GetSharedHomeUseCase(private val homeToday: GetHomeTodayUseCase) {
                     newFrom = snapshot.newFromOthers(group),
                 )
             },
-            people = snapshot.peopleBalances().filter { it.name.matchesQuery(query) },
+            people = people.filter { person -> if (query.isBlank()) person in active else person.members.any { it.name.matchesQuery(query) } },
             overall = snapshot.overall().ifEmpty { listOf(Overall(Home.money.code, Satang.Zero, Satang.Zero, Satang.Zero)) },
-            knownPeople = snapshot.people.filterNot { it.archived },
+            knownPeople = snapshot.knownPeople(),
         )
     }
 }
@@ -68,39 +71,106 @@ sealed interface PersonSummary {
     val name: String
     val archived: Boolean
 
+    /** The people of this phone behind the row: two of them once one account claims both names. */
+    val people: List<Person>
+
+    /** The same on both rows of a person with two moneys open, see [SamePerson.keyOf]. */
+    val key: String
+
+    /** What a [PersonMatch] or a hide is saved under. */
+    val id: String
+
+    /** The names joined here by hand, this one's first; empty when nothing was. */
+    val joined: List<String> get() = emptyList()
+
+    val hidden: Boolean get() = false
+
+    val members: List<Member> get() = emptyList()
+
+    /** Found under any of the names they go by. */
+    fun matches(query: String): Boolean = (members.map { it.name } + people.map { it.name }).any { it.matchesQuery(query) }
+
     /** One balance in one money, matched as [peopleBalances] does, and the names of the groups behind it. */
-    data class InGroups(val balance: PersonBalance, val person: Person?, val groupNames: List<String>) : PersonSummary {
+    data class InGroups(
+        val balance: PersonBalance,
+        override val people: List<Person>,
+        override val archived: Boolean,
+        override val id: String,
+        val groupNames: List<String>,
+        override val joined: List<String> = emptyList(),
+        override val hidden: Boolean = false,
+    ) : PersonSummary {
         override val name: String get() = balance.name
-        override val archived: Boolean get() = person?.archived == true
+        override val key: String get() = balance.key
+        override val members: List<Member> get() = balance.members
     }
 
     /** #187: a person made in a group that was later forgotten still belongs in the list, settled. */
-    data class InNoGroup(val person: Person) : PersonSummary {
-        override val name: String get() = person.name
-        override val archived: Boolean get() = person.archived
+    data class InNoGroup(
+        override val key: String,
+        override val people: List<Person>,
+        override val archived: Boolean,
+        override val joined: List<String> = emptyList(),
+    ) : PersonSummary {
+        override val name: String get() = people.first().name
+        override val id: String get() = people.first().id
     }
 }
 
 data class PeopleOverview(
-    /** Archived people last (#56). */
+    /** Money first, archived people last (#56). */
     val rows: List<PersonSummary>,
+    /** Settled and quiet, see [ActivePeople]: kept for their old bills, out of the way. */
+    val inactive: List<PersonSummary>,
+    /** Each person once, whatever the search: who a row can be joined with. */
+    val everyone: List<PersonSummary>,
     /** The people a new split can take. */
     val knownPeople: List<Person>,
+    /** Two rows with one name nobody has answered for yet. */
+    val question: SamePersonQuestion? = null,
 )
 
-/** #141: everyone I split with whose name matches [query], one row per money their groups count in (#48). */
-class GetPeopleBalancesUseCase {
+/** #141: everyone I split with whose name matches [query], one row per money still open with them (#48). */
+class GetPeopleBalancesUseCase(private val homeToday: GetHomeTodayUseCase) {
     operator fun invoke(snapshot: SharedSnapshot, query: String): PeopleOverview {
-        val byId = snapshot.people.associateBy { it.id }
-        val balances = snapshot.peopleBalances()
+        val who = SamePerson(snapshot)
+        // The same people before anything was joined by hand, for the names behind a joined row.
+        val apart = SamePerson(snapshot, joinedByHand = false)
+        val archived = snapshot.archivedPeople(who, apart)
+        val people = snapshot.people.groupBy(who::keyOf)
+        val balances = snapshot.peopleBalances(who).openFirst()
+        val active = ActivePeople(snapshot, homeToday(), who)
         val inGroups = balances.map { balance ->
-            PersonSummary.InGroups(balance, byId[balance.key], balance.groupIds.mapNotNull { snapshot.group(it)?.name }.distinct())
+            val known = people[balance.key].orEmpty()
+            PersonSummary.InGroups(
+                balance = balance,
+                people = known,
+                archived = balance.key in archived,
+                id = who.idOf(balance.members),
+                groupNames = balance.groupIds.mapNotNull { snapshot.group(it)?.name }.distinct(),
+                joined = joinedNames(balance.members, known, apart),
+                hidden = active.isHidden(balance),
+            )
         }
-        val alone = snapshot.people.filter { person -> balances.none { it.key == person.id } }.map { PersonSummary.InNoGroup(it) }
+        val alone = (people - balances.map { it.key }.toSet()).map { (key, known) -> PersonSummary.InNoGroup(key, known, archived = key in archived, joined = joinedNames(emptyList(), known, apart)) }
+        // Two moneys give a person two rows, never two people.
+        val everyone = inGroups.groupBy { it.key }.values.map { it.oneRow() } + alone
+        val (rows, quiet) = inGroups.filter { it.matches(query) }.partition { it.balance in active && (it.balance.open || !it.archived) }
         return PeopleOverview(
-            rows = (inGroups + alone).filter { it.name.matchesQuery(query) }.sortedBy { it.archived },
-            knownPeople = snapshot.people.filterNot { it.archived },
+            rows = rows.sortedBy { it.archived },
+            inactive = (quiet + alone.filter { it.matches(query) }).sortedBy { it.archived },
+            everyone = everyone,
+            knownPeople = snapshot.knownPeople(who),
+            question = if (query.isBlank()) snapshot.samePersonQuestion(everyone, who) else null,
         )
+    }
+
+    private fun List<PersonSummary.InGroups>.oneRow(): PersonSummary.InGroups =
+        first().copy(balance = first().balance.copy(members = flatMap { it.members }), groupNames = flatMap { it.groupNames }.distinct())
+
+    private fun joinedNames(members: List<Member>, people: List<Person>, apart: SamePerson): List<String> {
+        val names = members.map { apart.keyOf(it) to it.name } + people.map { apart.keyOf(it) to it.name }
+        return names.distinctBy { it.first }.map { it.second }.takeIf { it.size > 1 }.orEmpty()
     }
 }
 

@@ -40,6 +40,32 @@ class SetPersonArchivedUseCase(private val repository: SharedRepository) {
     suspend operator fun invoke(personId: String, archived: Boolean) = repository.setPersonArchived(personId, archived)
 }
 
+/** The answer to "Same person?" for two rows of People, each by its [PersonSummary.id]. */
+class AnswerSamePersonUseCase(private val repository: SharedRepository) {
+    suspend operator fun invoke(one: String, other: String, same: Boolean) = repository.savePersonMatches(listOf(PersonMatch(one, other, same)))
+}
+
+/** Takes a joined person apart again. Every pair behind the row is answered "no", so none of them is asked straight back. */
+class SeparatePersonUseCase(private val repository: SharedRepository) {
+    suspend operator fun invoke(id: String) {
+        val snapshot = repository.snapshot.value
+        val who = SamePerson(snapshot)
+        val joins = snapshot.personMatches.filter { it.same && who.keyOf(it.one) == who.keyOf(id) }
+        val ids = joins.flatMap { listOf(it.one, it.other) }.distinct()
+        repository.savePersonMatches(ids.flatMapIndexed { index, one -> ids.drop(index + 1).map { PersonMatch(one, it, same = false) } })
+    }
+}
+
+/** Out of the way on this phone only, or back again. */
+class SetPersonHiddenUseCase(private val repository: SharedRepository) {
+    suspend operator fun invoke(id: String, hidden: Boolean) {
+        if (hidden) return repository.hidePerson(id)
+        val snapshot = repository.snapshot.value
+        val who = SamePerson(snapshot)
+        repository.showPeople(snapshot.hiddenPeople.keys.filter { who.keyOf(it) == who.keyOf(id) })
+    }
+}
+
 /** #184: settle in the fewest payments, or in the original pairings. */
 class SetSimplifyDebtsUseCase(private val repository: SharedRepository) {
     suspend operator fun invoke(groupId: String, on: Boolean) = repository.setSimplifyDebts(groupId, on)

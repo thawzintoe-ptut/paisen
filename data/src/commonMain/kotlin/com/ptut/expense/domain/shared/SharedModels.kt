@@ -29,6 +29,9 @@ data class PaymentReaction(val id: String, val groupId: String, val paymentId: S
 /** A name on this phone that can belong to no group or many (#56). */
 data class Person(val id: String, val name: String, val archived: Boolean = false)
 
+/** "These two are one person", or that they are not, by [SamePerson.idOf]. */
+data class PersonMatch(val one: String, val other: String, val same: Boolean)
+
 /** A name inside one group. [personId] ties it to the same [Person] in other groups. */
 data class Member(
     val id: String,
@@ -42,6 +45,7 @@ data class Member(
     val promptPayId: String? = null,
     /** D5: this member turned group stamps and awards off; their name never shows on an award. */
     val playOff: Boolean = false,
+    val createdAtEpochMillis: Long = 0,
 )
 
 data class SharedGroup(
@@ -179,6 +183,10 @@ data class SharedSnapshot(
     val paymentRemovals: List<PaymentRemoval> = emptyList(),
     /** #95: the words members left on payments. */
     val reactions: List<PaymentReaction> = emptyList(),
+    /** What was answered to "Same person?" here. Never synced. */
+    val personMatches: List<PersonMatch> = emptyList(),
+    /** When each person was hidden here, by [SamePerson.idOf]. Never synced. */
+    val hiddenPeople: Map<String, Long> = emptyMap(),
     /** False on [Empty] alone. A StateFlow drops an equal value, so a phone with no groups would never be told it was read. */
     val read: Boolean = true,
 ) {

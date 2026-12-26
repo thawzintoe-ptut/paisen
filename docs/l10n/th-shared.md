@@ -486,3 +486,28 @@ Choices to check in this area:
 | English | Thai | Where |
 |---|---|---|
 | You owe as much as you're owed | ยอดที่จะได้รับกับยอดที่ต้องจ่ายเท่ากัน | `SharedCopy` evenOut |
+
+## Same person, hidden and not active (26 Dec), not reviewed yet
+
+| English | Thai | Where |
+|---|---|---|
+| Not active ({n}) | ไม่ค่อยได้หารด้วยกัน ({n}) | `SharedPersonCopy` notActive |
+| Two people are called {name}. Same person? | มีคนชื่อ {name} สองคน เป็นคนเดียวกันไหม | `SharedPersonCopy` samePerson |
+| Both are in {group}. | ทั้งสองคนอยู่ใน {group} | `SharedPersonCopy` bothIn |
+| One is in {one}, the other in {other}. | คนหนึ่งอยู่ใน {one} อีกคนอยู่ใน {other} | `SharedPersonCopy` inTwoGroups |
+| One is in {group}, the other in no group. | คนหนึ่งอยู่ใน {group} อีกคนไม่อยู่ในกลุ่มใด | `SharedPersonCopy` oneInNoGroup |
+| Neither is in a group now. | ทั้งสองคนไม่อยู่ในกลุ่มใด | `SharedPersonCopy` neitherInGroup |
+| Joining changes only this phone, and you can separate them again. | การรวมมีผลแค่ในโทรศัพท์เครื่องนี้ และแยกกลับได้ | `SharedPersonCopy` joinOnlyHere |
+| Yes, join them | ใช่ รวมเลย | `SharedPersonCopy` yesJoin |
+| No | ไม่ใช่ | `SharedPersonCopy` notSame |
+| Joined here: {names} | รวมไว้ที่นี่: {names} | `SharedPersonCopy` joinedHere |
+| Separate them | แยกออกจากกัน | `SharedPersonCopy` separate |
+| They become different people again on this phone. | กลับเป็นคนละคนในโทรศัพท์เครื่องนี้ | `SharedPersonCopy` separateBody |
+| Same person as… | เป็นคนเดียวกับ… | `SharedPersonCopy` samePersonAs |
+| When one person is here under two names. | เมื่อคนเดียวกันอยู่ที่นี่สองชื่อ | `SharedPersonCopy` samePersonAsBody |
+| Who is the same person as {name}? | ใครคือคนเดียวกับ {name} | `SharedPersonCopy` whoIsSame |
+| Hide | ซ่อน | `SharedPersonCopy` hide |
+| Moves to Not active until the next bill. Only on this phone. | ย้ายไปอยู่กับคนที่ไม่ค่อยได้หารด้วยกันจนกว่าจะมีบิลใหม่ เฉพาะเครื่องนี้ | `SharedPersonCopy` hideBody |
+| Show again | แสดงอีกครั้ง | `SharedPersonCopy` showAgain |
+| Stops hiding {name} on this phone. | เลิกซ่อน {name} ในโทรศัพท์เครื่องนี้ | `SharedPersonCopy` showAgainBody |
+| Hidden | ซ่อนอยู่ | `SharedPersonCopy` hidden |

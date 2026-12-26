@@ -156,28 +156,47 @@ fun SharedSnapshot.withMe(groupId: String): Map<String, Satang> {
 }
 
 /**
- * p26's People: one balance per person and per money across every group, matched by person, then
- * by the account that claimed the name, else by name. A kyat group and a baht group with the same
- * person give two rows, since their amounts cannot be added (#48).
+ * p26's People: one balance per person and per money across every group, matched by [SamePerson]. A
+ * kyat group and a baht group with the same person give two rows, since their amounts cannot be added (#48).
  */
-data class PersonBalance(val key: String, val name: String, val amount: Satang, val groupIds: List<String>, val currency: String)
+data class PersonBalance(
+    val key: String,
+    val amount: Satang,
+    val currency: String,
+    /** Every name behind this row, in the order of the groups. */
+    val members: List<Member>,
+    /** Money is open in some group, even where two groups cancel out to a zero [amount]. */
+    val open: Boolean,
+) {
+    /** The name they go by now, over one taken out of its group. */
+    val name: String get() = (members.firstOrNull { !it.archived } ?: members.first()).name
 
-fun SharedSnapshot.peopleBalances(): List<PersonBalance> {
+    val groupIds: List<String> get() = members.map { it.groupId }.distinct()
+}
+
+fun SharedSnapshot.peopleBalances(who: SamePerson = SamePerson(this)): List<PersonBalance> {
     val rows = mutableMapOf<Pair<String, String>, PersonBalance>()
     groups.forEach { group ->
         val balances = withMe(group.id)
         group.members.filterNot { group.isMe(it.id) }.forEach { member ->
-            val key = member.balanceKey()
+            val key = who.keyOf(member)
             val amount = balances[member.id] ?: Satang.Zero
-            val row = rows[key to group.currency]
-            rows[key to group.currency] = if (row == null) {
-                PersonBalance(key, member.name, amount, listOf(group.id), group.currency)
-            } else {
-                row.copy(amount = row.amount + amount, groupIds = row.groupIds + group.id)
-            }
+            val row = rows[key to group.currency] ?: PersonBalance(key, Satang.Zero, group.currency, members = emptyList(), open = false)
+            rows[key to group.currency] = row.copy(amount = row.amount + amount, members = row.members + member, open = row.open || amount != Satang.Zero)
         }
     }
     return rows.values.sortedWith(compareByDescending<PersonBalance> { it.amount }.thenBy { it.name.lowercase() }.thenBy { it.currency })
+}
+
+/**
+ * Whoever has money open, then the settled ones. "Settled up" names no money, so a person is there
+ * once for it, with every group they are in, and only when square in every money.
+ */
+fun List<PersonBalance>.openFirst(): List<PersonBalance> {
+    val open = filter { it.amount != Satang.Zero }
+    val square = filter { row -> open.none { it.key == row.key } }.groupBy { it.key }.values
+        .map { rows -> rows.first().copy(members = rows.flatMap { it.members }, open = rows.any { it.open }) }
+    return open + square
 }
 
 /** p26's top for one money: the net, and the two totals it is made of. */
@@ -269,9 +288,3 @@ val LogOrder: Comparator<SharedExpense> = compareBy<SharedExpense>({ it.createdA
 
 /** #218: the same order for a payment's removal rows, so every phone agrees on the latest one. */
 val RemovalOrder: Comparator<PaymentRemoval> = compareBy<PaymentRemoval>({ it.createdAtEpochMillis }, { it.id })
-
-/**
- * Who a member is across groups. A name pulled from a shared group has no person here: the account that
- * claimed it is the same person in every group, where two "Tom"s in two groups may not be.
- */
-fun Member.balanceKey(): String = personId ?: claimedByUid?.let { "uid:$it" } ?: "name:${name.lowercase()}"

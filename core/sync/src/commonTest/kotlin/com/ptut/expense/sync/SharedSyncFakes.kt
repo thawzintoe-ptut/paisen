@@ -6,9 +6,11 @@ import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
 import com.ptut.expense.data.local.entity.GroupMemberEntity
+import com.ptut.expense.data.local.entity.HiddenPersonEntity
 import com.ptut.expense.data.local.entity.PaymentReactionEntity
 import com.ptut.expense.data.local.entity.PaymentRemovalEntity
 import com.ptut.expense.data.local.entity.PersonEntity
+import com.ptut.expense.data.local.entity.PersonMatchEntity
 import com.ptut.expense.data.local.entity.RefusedChangeEntity
 import com.ptut.expense.data.local.entity.RepeatRuleEntity
 import com.ptut.expense.data.local.entity.SharedGroupEntity
@@ -293,6 +295,24 @@ internal class FakeSharedDao : SharedDao {
     override fun observeMembers(): Flow<List<GroupMemberEntity>> = error("unused")
 
     override fun observePeople(): Flow<List<PersonEntity>> = error("unused")
+
+    override fun observePersonMatches(): Flow<List<PersonMatchEntity>> = error("unused")
+
+    override fun observeHiddenPeople(): Flow<List<HiddenPersonEntity>> = error("unused")
+
+    override suspend fun savePersonMatches(matches: List<PersonMatchEntity>) = error("unused")
+
+    override suspend fun hidePerson(person: HiddenPersonEntity) = error("unused")
+
+    override suspend fun showPeople(ids: List<String>) = error("unused")
+
+    override suspend fun personMatches(): List<PersonMatchEntity> = error("unused")
+
+    override suspend fun hiddenPeople(): List<HiddenPersonEntity> = error("unused")
+
+    override suspend fun insertPersonMatchesIfNew(matches: List<PersonMatchEntity>) = error("unused")
+
+    override suspend fun insertHiddenPeopleIfNew(people: List<HiddenPersonEntity>) = error("unused")
 
     override fun observeVersions(): Flow<List<ExpenseVersionEntity>> = error("unused")
 

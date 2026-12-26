@@ -7,6 +7,7 @@ import com.ptut.expense.domain.shared.GroupType
 import com.ptut.expense.domain.shared.Member
 import com.ptut.expense.domain.shared.NewMember
 import com.ptut.expense.domain.shared.PaymentDraft
+import com.ptut.expense.domain.shared.PersonMatch
 import com.ptut.expense.domain.shared.Rate
 import com.ptut.expense.domain.shared.RepeatRule
 import com.ptut.expense.domain.shared.Share
@@ -17,9 +18,19 @@ import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.domain.shared.SplitMode
 import com.ptut.expense.domain.shared.TitleChange
 import com.ptut.expense.domain.shared.TransactionSeed
+import com.ptut.expense.domain.today.GetHomeTodayUseCase
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.datetime.LocalDate
+import kotlin.time.Clock
+import kotlin.time.Instant
+
+/** The fixtures' own day: their rows are stamped 0, so nobody in them has gone quiet. */
+internal val fixtureToday = GetHomeTodayUseCase(
+    object : Clock {
+        override fun now(): Instant = Instant.fromEpochMilliseconds(0)
+    },
+)
 
 /** "Flat 12": this phone's member and Aye, nothing spent yet. */
 internal val flat12 = SharedGroup(
@@ -193,6 +204,20 @@ internal class FakeSharedRepository(group: SharedGroup = flat12) : SharedReposit
         if (!failNextArchive) notThisTest<Unit>()
         failNextArchive = false
         error("write failed")
+    }
+
+    /** As Room does: a pair answered again takes the new answer. */
+    override suspend fun savePersonMatches(matches: List<PersonMatch>) {
+        val answered = matches.map { setOf(it.one, it.other) }
+        snapshot.value = snapshot.value.let { it.copy(personMatches = it.personMatches.filterNot { old -> setOf(old.one, old.other) in answered } + matches) }
+    }
+
+    override suspend fun hidePerson(id: String) {
+        snapshot.value = snapshot.value.let { it.copy(hiddenPeople = it.hiddenPeople + (id to 0L)) }
+    }
+
+    override suspend fun showPeople(ids: List<String>) {
+        snapshot.value = snapshot.value.let { it.copy(hiddenPeople = it.hiddenPeople - ids.toSet()) }
     }
 
     val removedMembers = mutableListOf<String>()

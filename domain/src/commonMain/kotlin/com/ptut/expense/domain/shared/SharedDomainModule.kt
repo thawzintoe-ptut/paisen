@@ -7,7 +7,7 @@ import org.koin.dsl.module
 /** The use cases behind Shared groups, people, sign-in and sync screens. */
 val sharedUseCases: Module = module {
     factory { GetSharedHomeUseCase(get()) }
-    factory { GetPeopleBalancesUseCase() }
+    factory { GetPeopleBalancesUseCase(get()) }
     factory { GetGroupDetailUseCase(get()) }
     factory { GetActivityUseCase(get()) }
     factory { GetSettlementUseCase() }
@@ -22,6 +22,9 @@ val sharedUseCases: Module = module {
     factory { AddMembersUseCase(get()) }
     factory { RemoveMemberUseCase(get()) }
     factory { SetPersonArchivedUseCase(get()) }
+    factory { AnswerSamePersonUseCase(get()) }
+    factory { SeparatePersonUseCase(get()) }
+    factory { SetPersonHiddenUseCase(get()) }
     factory { SetSimplifyDebtsUseCase(get()) }
 
     factory { GetSyncAccessUseCase(getOrNull()) }

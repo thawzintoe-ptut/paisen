@@ -26,8 +26,8 @@ import com.ptut.expense.domain.shared.RepeatFrequency
 import com.ptut.expense.domain.shared.RepeatRule
 import com.ptut.expense.domain.shared.SharedHome
 import com.ptut.expense.domain.shared.SharedSnapshot
-import com.ptut.expense.domain.shared.balanceKey
 import com.ptut.expense.domain.shared.formatMinor
+import com.ptut.expense.domain.shared.knownPeople
 import com.ptut.expense.domain.shared.money
 import com.ptut.expense.domain.shared.moneyFormat
 import com.ptut.expense.domain.shared.typedText
@@ -169,7 +169,7 @@ class SharedViewModel(
         if (snapshot === SharedSnapshot.Empty) {
             SharedUiState.Loading
         } else if (snapshot.groups.isEmpty()) {
-            SharedUiState.Empty(snapshot.people, lost)
+            SharedUiState.Empty(snapshot.knownPeople(), lost)
         } else {
             getSharedHome(snapshot, query).ready(snapshot, query).copy(syncLine = status.line(), signedOut = status.health == SyncHealth.SignedOut, lost = lost)
         }
@@ -283,7 +283,7 @@ class SharedViewModel(
             overall = overall.map { it.uiModel() },
             groups = groupRows,
             knownPeople = knownPeople,
-            people = people.openFirst().map { it.uiModel(sharedBefore = it.key in sharedBefore) },
+            people = people.map { it.uiModel(sharedBefore = it.key in sharedBefore) },
             payNext = payNext(snapshot),
             query = query,
         )
@@ -298,12 +298,8 @@ class SharedViewModel(
         val homeCode = overall.firstOrNull()?.currency
         val first = owed.filter { it.currency == homeCode }.minByOrNull { it.amount } ?: owed.minByOrNull { it.amount } ?: return null
         // The group where this person's balance with you is most negative is where the payment goes.
-        val (group, member, debt) = first.groupIds.mapNotNull { id -> snapshot.group(id)?.takeIf { it.meMemberId != null } }
-            .flatMap { group ->
-                val balances = snapshot.withMe(group.id)
-                group.members.filter { it.balanceKey() == first.key && !group.isMe(it.id) && (balances[it.id] ?: Satang.Zero) < Satang.Zero }
-                    .map { member -> Triple(group, member, balances.getValue(member.id)) }
-            }
+        val (group, member, debt) = first.members.mapNotNull { member -> snapshot.group(member.groupId)?.let { it to member } }
+            .mapNotNull { (group, member) -> snapshot.withMe(group.id)[member.id]?.takeIf { it < Satang.Zero }?.let { Triple(group, member, it) } }
             .minByOrNull { it.third } ?: return null
         val text = AppText.copy.shared.home
         // One row per person per money, so count people, not rows.
@@ -355,14 +351,4 @@ private fun RepeatRule.shortLine(): String {
         RepeatFrequency.TwoWeeks -> text.repeatsTwoWeeks(name)
         RepeatFrequency.Yearly -> text.repeatsYearly(name)
     }
-}
-
-/**
- * Whoever has money open, then the settled ones. "Settled up" names no money, so a person is there
- * once for it, and only when square in every money.
- */
-private fun List<PersonBalance>.openFirst(): List<PersonBalance> {
-    val open = filter { it.amount != Satang.Zero }
-    val square = filter { it.amount == Satang.Zero && open.none { other -> other.key == it.key } }.distinctBy { it.key }
-    return open + square
 }

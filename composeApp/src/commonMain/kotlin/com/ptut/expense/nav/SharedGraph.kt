@@ -33,6 +33,7 @@ import com.ptut.expense.shared.JoinView
 import com.ptut.expense.shared.JoinViewModel
 import com.ptut.expense.shared.PeopleView
 import com.ptut.expense.shared.PeopleViewModel
+import com.ptut.expense.shared.PersonManage
 import com.ptut.expense.shared.RecordPaymentView
 import com.ptut.expense.shared.RecordPaymentViewModel
 import com.ptut.expense.shared.RepeatExpenseActions
@@ -110,7 +111,12 @@ internal fun NavGraphBuilder.sharedRoutes(nav: NavHostController, onSplit: (Spli
             uiState = state,
             onBack = { nav.popFrom(entry) },
             onSearch = people::search,
-            onSetArchived = people::setArchived,
+            manage = PersonManage(
+                onSetArchived = people::setArchived,
+                onAnswerSame = people::answerSamePerson,
+                onSeparate = people::separate,
+                onSetHidden = people::setHidden,
+            ),
             onAddPerson = { name, personId ->
                 people.addPerson(name, personId) { nav.navigate(PtutRoute.SharedGroup(it, invite = true)) }
             },

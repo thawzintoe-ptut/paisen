@@ -12,8 +12,11 @@ import com.ptut.expense.domain.shared.Member
 import com.ptut.expense.domain.shared.NewMember
 import com.ptut.expense.domain.shared.ObserveSharedSnapshotUseCase
 import com.ptut.expense.domain.shared.Person
+import com.ptut.expense.domain.shared.SamePerson
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedSnapshot
+import com.ptut.expense.domain.shared.archivedPeople
+import com.ptut.expense.domain.shared.knownPeople
 import com.ptut.expense.domain.shared.newestRowAt
 import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageLog
@@ -105,20 +108,20 @@ class SplitWithViewModel(
         // Trips that ended stay reachable, under the ones still running.
         val recent = groups.sortedWith(compareBy<SharedGroup> { it.endedOn != null }.thenByDescending { maxOf(newestRowAt(it.id) ?: 0L, it.createdAtEpochMillis) })
         val pairs = recent.mapNotNull { group -> group.onlyOther()?.let { group to it } }
-        val known = people.filterNot { it.archived }
-        val archived = people.filter { it.archived }.mapTo(mutableSetOf()) { it.id }
-        val inPairs = pairs.filterNot { (_, other) -> other.personId in archived }
-            .distinctBy { (group, other) -> other.personId ?: group.id }
-            .map { (group, other) -> SplitPersonUiModel(other.name, other.personId, group.id) }
-        val met = inPairs.mapNotNullTo(mutableSetOf()) { it.personId }
+        val who = SamePerson(this)
+        val known = knownPeople(who).associateBy(who::keyOf)
+        val archived = archivedPeople(who, apart = SamePerson(this, joinedByHand = false))
+        val inPairs = pairs.map { (group, other) -> Triple(who.keyOf(other), other, group.id) }.distinctBy { (key) -> key }.filterNot { (key) -> key in archived }
+        val met = inPairs.mapTo(mutableSetOf()) { (key) -> key }
         return SplitWithUiState(
             loading = false,
             groups = (recent - pairs.mapTo(mutableSetOf()) { it.first }).map { group ->
                 val others = group.activeMembers.filterNot { group.isMe(it.id) }
                 SplitGroupUiModel(group.id, group.name, group.icon, detail = text.peopleCount(group.activeMembers.size), faces = others.take(FACES_SHOWN).map { it.name })
             },
-            people = inPairs + known.filterNot { it.id in met }.map { SplitPersonUiModel(it.name, it.id, groupId = null) },
-            known = known,
+            people = inPairs.map { (key, other, groupId) -> SplitPersonUiModel(other.name, known[key]?.id ?: other.personId, groupId) } +
+                (known - met).values.map { SplitPersonUiModel(it.name, it.id, groupId = null) },
+            known = known.values.toList(),
         )
     }
 

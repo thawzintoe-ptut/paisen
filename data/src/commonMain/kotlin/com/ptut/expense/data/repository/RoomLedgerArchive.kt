@@ -13,7 +13,9 @@ import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
 import com.ptut.expense.data.local.entity.GroupMemberEntity
+import com.ptut.expense.data.local.entity.HiddenPersonEntity
 import com.ptut.expense.data.local.entity.PersonEntity
+import com.ptut.expense.data.local.entity.PersonMatchEntity
 import com.ptut.expense.data.local.entity.PlayDayEntity
 import com.ptut.expense.data.local.entity.PlayGoalDayEntity
 import com.ptut.expense.data.local.entity.PlayGoalDepositEntity
@@ -39,10 +41,12 @@ import com.ptut.expense.domain.backup.BackupExpenseVersion
 import com.ptut.expense.domain.backup.BackupGoal
 import com.ptut.expense.domain.backup.BackupGoalDay
 import com.ptut.expense.domain.backup.BackupGroup
+import com.ptut.expense.domain.backup.BackupHiddenPerson
 import com.ptut.expense.domain.backup.BackupLink
 import com.ptut.expense.domain.backup.BackupMember
 import com.ptut.expense.domain.backup.BackupPayment
 import com.ptut.expense.domain.backup.BackupPerson
+import com.ptut.expense.domain.backup.BackupPersonMatch
 import com.ptut.expense.domain.backup.BackupPlay
 import com.ptut.expense.domain.backup.BackupPlayDay
 import com.ptut.expense.domain.backup.BackupPlayMonth
@@ -239,6 +243,8 @@ class RoomLedgerArchive(
         val ids = groups.map { it.id }
         return BackupShared(
             people = dao.people().map { BackupPerson(id = it.id, name = it.name, archived = it.archived) },
+            personMatches = dao.personMatches().map { BackupPersonMatch(it.one, it.other, it.same) },
+            hiddenPeople = dao.hiddenPeople().map { BackupHiddenPerson(it.id, it.hiddenAtEpochMillis) },
             groups = groups.map {
                 BackupGroup(
                     id = it.id,
@@ -304,6 +310,8 @@ class RoomLedgerArchive(
 
     private suspend fun restoreShared(dao: SharedDao, shared: BackupShared, knownCategories: Set<String>): Int = dao.restoreShared(
         people = shared.people.map { PersonEntity(id = it.id, name = it.name, archived = it.archived) },
+        personMatches = shared.personMatches.map { PersonMatchEntity(it.one, it.other, it.same) },
+        hiddenPeople = shared.hiddenPeople.map { HiddenPersonEntity(it.id, it.hiddenAtEpochMillis) },
         groups = shared.groups.map {
             SharedGroupEntity(
                 id = it.id,

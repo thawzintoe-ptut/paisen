@@ -154,6 +154,18 @@ class PtutDatabaseMigrationTest {
         }
     }
 
+    @Test
+    fun aSchema33PhoneKeepsItsPeopleAndHasNobodyJoinedOrHidden() {
+        helper.createDatabase(33).use { connection ->
+            connection.execSQL("INSERT INTO person (id, name, archived) VALUES ('p1', 'Aye', 1)")
+        }
+
+        helper.runMigrationsAndValidate(34).use { connection ->
+            assertEquals(listOf("p1|Aye|1"), connection.rows("SELECT id, name, archived FROM person"))
+            assertEquals(listOf("0|0"), connection.rows("SELECT (SELECT COUNT(*) FROM person_match), (SELECT COUNT(*) FROM hidden_person)"))
+        }
+    }
+
     private fun SQLiteConnection.seedReactionAndAnswer(timeColumn: String = "createdAtEpochMillis") {
         execSQL(
             "INSERT INTO shared_group (id, name, type, icon, simplifyDebts, createdAtEpochMillis, meMemberId) " +

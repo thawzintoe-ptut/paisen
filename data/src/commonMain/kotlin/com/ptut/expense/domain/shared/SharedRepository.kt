@@ -49,6 +49,14 @@ interface SharedRepository {
      */
     suspend fun setPersonArchived(personId: String, archived: Boolean)
 
+    /** Answers to "Same person?", by [SamePerson.idOf]; a pair answered again takes the new answer. Local only, never synced. */
+    suspend fun savePersonMatches(matches: List<PersonMatch>) = Unit
+
+    /** Hidden from now on this phone, until something newer names them. Local only, never synced. */
+    suspend fun hidePerson(id: String) = Unit
+
+    suspend fun showPeople(ids: List<String>) = Unit
+
     /**
      * #218: one name leaves one group, archived as [setPersonArchived] does, under the same rule.
      * Never this phone's own member.

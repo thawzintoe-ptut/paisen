@@ -405,8 +405,10 @@ private fun PeopleCard(people: List<SharedPersonUiModel>, onClick: () -> Unit, m
                 modifier = Modifier.fillMaxWidth().heightIn(min = Sizes.minTouchTarget).padding(horizontal = Spacing.sm),
                 press = press,
             )
-            FaceRow {
-                people.forEach { PersonBalanceFace(it) }
+            if (people.isNotEmpty()) {
+                FaceRow {
+                    people.forEach { PersonBalanceFace(it) }
+                }
             }
         }
     }

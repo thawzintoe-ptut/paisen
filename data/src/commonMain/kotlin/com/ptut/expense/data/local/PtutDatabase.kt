@@ -26,12 +26,14 @@ import com.ptut.expense.data.local.entity.ExpenseLinkEntity
 import com.ptut.expense.data.local.entity.ExpenseShareEntity
 import com.ptut.expense.data.local.entity.ExpenseVersionEntity
 import com.ptut.expense.data.local.entity.GroupMemberEntity
+import com.ptut.expense.data.local.entity.HiddenPersonEntity
 import com.ptut.expense.data.local.entity.ImportRunEntity
 import com.ptut.expense.data.local.entity.ImportedSlipEntity
 import com.ptut.expense.data.local.entity.LedgerMetaEntity
 import com.ptut.expense.data.local.entity.PaymentReactionEntity
 import com.ptut.expense.data.local.entity.PaymentRemovalEntity
 import com.ptut.expense.data.local.entity.PersonEntity
+import com.ptut.expense.data.local.entity.PersonMatchEntity
 import com.ptut.expense.data.local.entity.PlayDayEntity
 import com.ptut.expense.data.local.entity.PlayGoalDayEntity
 import com.ptut.expense.data.local.entity.PlayGoalDepositEntity
@@ -91,6 +93,8 @@ import com.ptut.expense.data.local.entity.WatchedFolderEntity
         PlayGoalDepositEntity::class,
         SeenAccountEntity::class,
         RefusedChangeEntity::class,
+        PersonMatchEntity::class,
+        HiddenPersonEntity::class,
     ],
     version = PTUT_SCHEMA_VERSION,
     // Schema 2 adds the nullable transactions.editedAt, and schema 4 the nullable memo and
@@ -152,6 +156,8 @@ import com.ptut.expense.data.local.entity.WatchedFolderEntity
         AutoMigration(from = 31, to = 32),
         // import_run.thaiSlips, default 0: K PLUS slips saved in Thai (#143).
         AutoMigration(from = 32, to = 33),
+        // person_match and hidden_person whole: two names joined, or a person hidden, on this phone.
+        AutoMigration(from = 33, to = 34),
     ],
     exportSchema = true,
 )
@@ -193,4 +199,4 @@ expect object PtutDatabaseConstructor : RoomDatabaseConstructor<PtutDatabase> {
 }
 
 /** Read by `verifySchemaFrozen` and written into each crash report. Bump it with a new N.json, never edit an old one. */
-const val PTUT_SCHEMA_VERSION = 33
+const val PTUT_SCHEMA_VERSION = 34

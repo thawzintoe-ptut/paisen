@@ -54,6 +54,16 @@ class RecordingSharedRepository(snapshot: SharedSnapshot = SharedSnapshot.Empty)
 
     override suspend fun setPersonArchived(personId: String, archived: Boolean) = notThisTest()
 
+    val savedMatches = mutableListOf<PersonMatch>()
+
+    override suspend fun savePersonMatches(matches: List<PersonMatch>) {
+        savedMatches += matches
+    }
+
+    override suspend fun hidePerson(id: String) = write("hidePerson $id")
+
+    override suspend fun showPeople(ids: List<String>) = write("showPeople $ids")
+
     override suspend fun removeMember(groupId: String, memberId: String) = notThisTest()
 
     override suspend fun saveExpense(draft: ExpenseDraft): String {
