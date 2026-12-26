@@ -1,6 +1,6 @@
 [versions]
 # KSP2 (2.3.x) is no longer tied to one Kotlin release, so Room's KSP runs on Kotlin 2.4.
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 ksp = "2.3.13"
 agp = "9.2.1"
 composeMultiplatform = "1.12.2"
