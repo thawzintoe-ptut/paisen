@@ -23,7 +23,7 @@ expect() {
 # First release
 
 r=$(repo first-feature); commit "$r" "feat: slips become rows"
-expect "a first feature starts at 0.1.0" "$r" v0.1.0-rc.1 --first
+expect "a first feature starts at 0.0.1" "$r" v0.0.1-rc.1 --first
 
 r=$(repo first-fix); commit "$r" "fix: a crash on launch"
 expect "a first fix starts at 0.0.1" "$r" v0.0.1-rc.1 --first
@@ -45,11 +45,11 @@ r=$(repo docs-after-rc); commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1; commit "
 expect "docs after a candidate are the next candidate" "$r" v0.1.0-rc.2
 
 r=$(repo feat-after-rc); commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1; commit "$r" "feat: two"
-expect "a feature after a candidate starts the next minor" "$r" v0.2.0-rc.1
+expect "a feature after a candidate is the next candidate" "$r" v0.1.0-rc.2
 
 r=$(repo feat-between-rcs)
 commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1; commit "$r" "feat: two"; tag "$r" v0.1.0-rc.2; commit "$r" "fix: three"
-expect "a feature anywhere after the first candidate still starts the next minor" "$r" v0.2.0-rc.1
+expect "features after the first candidate stay in its version" "$r" v0.1.0-rc.3
 
 r=$(repo nothing-new); commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1
 expect "nothing since the candidate makes no tag" "$r" "(nothing)"
@@ -59,7 +59,7 @@ commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1; commit "$r" "feat: two"; tag "$r"
 expect "a commit that is already a candidate is never tagged again" "$r" "(nothing)"
 
 r=$(repo after-production); commit "$r" "feat: one"; tag "$r" v1.2.3; commit "$r" "feat: two"
-expect "a feature after a release is the next minor" "$r" v1.3.0-rc.1
+expect "a feature after a release is the next patch" "$r" v1.2.4-rc.1
 
 r=$(repo fix-after-production); commit "$r" "feat: one"; tag "$r" v1.2.3; commit "$r" "fix: two"
 expect "a fix after a release is the next patch" "$r" v1.2.4-rc.1
@@ -72,6 +72,14 @@ expect "a BREAKING CHANGE line after 1.0 is the next major" "$r" v2.0.0-rc.1
 
 r=$(repo breaking-below-one); commit "$r" "feat: one"; tag "$r" v0.3.0; commit "$r" "feat!: two"
 expect "a breaking change below 1.0 is a minor" "$r" v0.4.0-rc.1
+
+r=$(repo bang-after-rc); commit "$r" "feat: one"; tag "$r" v1.2.4-rc.1; commit "$r" "feat!: backups change shape"
+expect "a breaking change after a candidate starts the next major" "$r" v2.0.0-rc.1
+
+r=$(repo forced-minor); commit "$r" "feat: one"; tag "$r" v1.7.1; commit "$r" "feat: two"
+expect "--bump minor is how the middle number goes up" "$r" v1.8.0-rc.1 --bump minor
+tag "$r" v1.8.0-rc.1; commit "$r" "feat: three"
+expect "a minor chosen by hand keeps its number" "$r" v1.8.0-rc.2
 
 r=$(repo forced-major); commit "$r" "feat: one"; tag "$r" v0.9.0-rc.1; commit "$r" "fix: two"
 expect "--bump major chooses 1.0.0" "$r" v1.0.0-rc.1 --bump major
@@ -91,7 +99,7 @@ r=$(repo auto-fix); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit "$r" "
 expect "--auto tags a fix" "$r" v0.2.0-rc.2 --auto
 
 r=$(repo auto-feat); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit "$r" "feat: two"
-expect "--auto tags a feature as the next minor" "$r" v0.3.0-rc.1 --auto
+expect "--auto tags a feature as the next candidate" "$r" v0.2.0-rc.2 --auto
 
 r=$(repo auto-docs); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit "$r" "docs: notes"; commit "$r" "build: bump a plugin"
 expect "--auto makes no tag for docs and build changes" "$r" "(nothing)" --auto
@@ -103,7 +111,7 @@ r=$(repo auto-test-only); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit 
 expect "--auto makes no tag for a fix that only touches tests" "$r" "(nothing)" --auto
 
 r=$(repo auto-capital); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit "$r" "Feat: a new screen"
-expect "--auto reads a type in any case" "$r" v0.3.0-rc.1 --auto
+expect "--auto reads a type in any case" "$r" v0.2.0-rc.2 --auto
 
 r=$(repo auto-docs-only-fix); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.1; commit "$r" "fix: a typo in the readme" "" README.md
 expect "--auto makes no tag for a fix that only touches docs" "$r" "(nothing)" --auto
@@ -116,12 +124,29 @@ expect "--final promotes the latest candidate" "$r" v0.2.0 --final
 r=$(repo final-after-code); commit "$r" "feat: one"; tag "$r" v0.2.0-rc.3; commit "$r" "build: bump Room"
 expect "--final still names the candidate when code landed after it, since it tags the candidate's commit" "$r" v0.2.0 --final
 
-r=$(repo final-frozen)
+r=$(repo final-later-feature)
 commit "$r" "feat: one"; tag "$r" v0.1.0-rc.1; commit "$r" "feat: two"; tag "$r" v0.1.0-rc.2
-expect "--final refuses a candidate holding a feature from after the freeze" "$r" "(refused)" --final
+expect "--final promotes a candidate with a feature from after the first one" "$r" v0.1.0 --final
+
+r=$(repo final-breaking)
+commit "$r" "feat: one"; tag "$r" v1.2.4-rc.1; commit "$r" "feat!: two"; tag "$r" v1.2.4-rc.2
+expect "--final refuses a candidate holding a breaking change from after the first one" "$r" "(refused)" --final
 
 r=$(repo final-no-rc); commit "$r" "feat: one"; tag "$r" v0.2.0
 expect "--final refuses when the latest tag is a release" "$r" "(refused)" --final
+
+# A skipped beta: v1.5.0-rc.1 was numbered by the old rule
+
+r=$(repo skipped)
+commit "$r" "feat: one"; tag "$r" v1.4.1; commit "$r" "feat: two"; tag "$r" v1.5.0-rc.1
+expect "--final never promotes a skipped beta" "$r" "(refused)" --final
+commit "$r" "feat: three"
+expect "the number after a skipped beta counts from the release" "$r" v1.4.2-rc.1 --auto
+expect "a skipped number is not used twice" "$r" v1.5.0-rc.2 --bump minor
+tag "$r" v1.4.2-rc.1; commit "$r" "fix: four"
+expect "later candidates stay below the skipped beta" "$r" v1.4.2-rc.2 --auto
+expect "--final promotes the candidate below the skipped beta" "$r" v1.4.2 --final
+expect "--latest leaves the skipped beta out" "$r" v1.4.2-rc.1 --latest
 
 # --latest
 

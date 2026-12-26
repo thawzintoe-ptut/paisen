@@ -126,22 +126,23 @@ release branches until one is needed.
 versionCode = MAJOR × 1,000,000 + MINOR × 10,000 + PATCH × 100 + the rc number (99 for
 production). Don't edit `versionName` or `versionCode` in `androidApp/build.gradle.kts`.
 
-**Which number goes up** follows [SemVer](https://semver.org) and the commit prefixes, and
-`scripts/release/next-version.sh` works it out:
+**Which number goes up** is worked out by `scripts/release/next-version.sh`. Only the last number
+moves by itself, so a night with a new feature never jumps a version:
 
 | Since the last tag | The next tag |
 |---|---|
-| a `feat:` commit | MINOR: `0.2.0` → `0.3.0-rc.1` |
-| only `fix:`, `style:`, `build:`, `docs:`, `test:`, `chore:` or `refactor:` | PATCH: `0.2.0` → `0.2.1-rc.1`, or the next rc of a candidate: `0.2.0-rc.1` → `0.2.0-rc.2` |
+| any commit, a `feat:` too | PATCH: `1.4.1` → `1.4.2-rc.1`, or the next rc of a candidate: `1.4.2-rc.1` → `1.4.2-rc.2` |
+| **Beta Tag** run with the bump `minor` | MINOR: `1.5.2` → `1.6.0-rc.1` |
 | `feat!:` or a `BREAKING CHANGE:` line, from `1.0.0` on | MAJOR: `1.4.0` → `2.0.0-rc.1` |
 
-- A candidate freezes its version's features: a `feat:` after the first `vX.Y.Z-rc` makes the next
-  tag `X.(Y+1).0-rc.1`, not another rc of `X.Y.Z`.
+- Nightly and hand-made candidates share one version until it is released: after `1.4.2-rc.1`, the
+  next one is `1.4.2-rc.2`, whatever landed.
+- `v1.5.0-rc.1` was numbered by an older rule, so the script skips it. A later 1.5.0 starts at rc.2.
 - Below `1.0.0` anything may change, so a breaking change is MINOR there. `1.0.0` is chosen on
   purpose with `--bump major`.
 - `--final` prints `vX.Y.Z` for the latest candidate, and the tag goes on that candidate's own
-  commit, so production ships exactly what testers had. It refuses when a feature landed between
-  the version's first candidate and its latest one, since that feature belongs to the next minor.
+  commit, so production ships exactly what testers had. It refuses when a breaking change landed
+  between the version's first candidate and its latest one, since that belongs to the next version.
 - It refuses a shallow clone, and a commit no release tag reaches unless `--first` is given, rather
   than guess without the tags.
 

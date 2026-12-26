@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Prints the next release tag from the commit prefixes, by SemVer: a feature is MINOR, anything
-# else is PATCH, and a breaking change (type!: or a BREAKING CHANGE: line) is MAJOR — MINOR while
-# the version is below 1.0.0, where anything may change. The tag goes to stdout, why to stderr.
+# Prints the next release tag. Every change, a feature too, is PATCH, so a night's beta never jumps
+# a version. MINOR is chosen by hand with --bump minor. A breaking change (type!: or a BREAKING
+# CHANGE: line) is MAJOR, or MINOR below 1.0.0. The tag goes to stdout, why to stderr.
 #
 #   next-version.sh                    the next release candidate
 #   next-version.sh --auto             the same, but only when a feat: or fix: landed since the last tag
 #   next-version.sh --final            the latest candidate as the production release; tag it on that
 #                                      candidate's own commit, so production ships what testers had
-#   next-version.sh --bump major       a chosen bump, for 1.0.0 or a version the rule cannot see
+#   next-version.sh --bump minor       a chosen bump: minor for a big release, major for 1.0.0
 #   next-version.sh --latest           the newest release tag this commit grew from
 #   next-version.sh --first            allow a repository with no release tag yet
 #
-# A candidate freezes its version's features: a feat after the first vX.Y.Z-rc starts X.(Y+1).0.
+# Until a version is released, every later candidate is its next rc: v1.4.2-rc.1, then v1.4.2-rc.2.
 # Exit status: 0 a tag, 1 refused, 2 bad arguments, 3 nothing to release.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
@@ -41,11 +41,16 @@ nothing() { echo "$1" >&2; exit 3; }
 # Without the history or the tags, every answer below would be a confident guess.
 [[ "$(git rev-parse --is-shallow-repository)" == false ]] || refuse "This is a shallow clone, so the tags and the commits since them are missing. Fetch everything: git fetch --unshallow --tags"
 
+# Betas numbered by mistake: counting goes on as if they were never cut. v1.5.0-rc.1 came from the
+# old rule, where any feature raised MINOR.
+skipped=" v1.5.0-rc.1 "
+
 # Release tags this commit grew from, lowest first, in version.sh's own order. A hotfix branch sees
 # only its own line's tags.
 tags=()
 while read -r _ tag; do tags+=("$tag"); done < <(
   for tag in $(git tag -l 'v*' --merged HEAD); do
+    [[ "$skipped" != *" $tag "* ]] || continue
     order=$("$here/version.sh" --order "$tag") && echo "$order $tag"
   done | sort -n
 )
@@ -66,17 +71,14 @@ if [[ "$mode" == latest ]]; then
   exit 0
 fi
 
-# The largest change in a range of commits: major, minor, patch, or none when it is empty.
+# The largest change in a range of commits: major, patch, or none when it is empty.
 change_in() {
   local level=none sha title body
   while IFS=$'\x1f' read -r -d $'\x1e' sha title body; do
     if commit_breaks "$title" "$body"; then
       echo major; return
-    elif [[ "$(commit_type "$title")" == feat ]]; then
-      level=minor
-    elif [[ "$level" == none ]]; then
-      level="patch"
     fi
+    level="patch"
   done < <(commits_in "$1")
   echo "$level"
 }
@@ -94,7 +96,7 @@ ships_something() {
   return 1
 }
 
-# The first candidate of this version: features after it belong to the next one.
+# The first candidate of this version: a breaking change after it belongs to the next one.
 first_candidate() {
   local tag
   for tag in "${tags[@]}"; do [[ "$tag" == "v$core-rc."* ]] && { echo "$tag"; return; }; done
@@ -103,9 +105,8 @@ first_candidate() {
 if [[ "$mode" == final ]]; then
   [[ -n "$rc" ]] || refuse "${latest:-No tag} is not a release candidate, so there is nothing to promote"
   first=$(first_candidate)
-  # A feature after the first candidate makes the next minor, never this version.
-  if [[ "$first" != "$latest" ]] && [[ "$(change_in "$first..$latest")" =~ ^(minor|major)$ ]]; then
-    refuse "A feature landed between $first and $latest, so it belongs to $major.$((minor + 1)).0. Release a candidate of that first."
+  if [[ "$first" != "$latest" && "$(change_in "$first..$latest")" == major ]]; then
+    refuse "A breaking change landed between $first and $latest, so it belongs to the next version. Release a candidate of that first."
   fi
   next="v$core"
   why="$latest becomes the production release, on its own commit"
@@ -138,6 +139,8 @@ else
       minor) next="v$major.$(( minor + 1 )).0-rc.1" ;;
       patch) next="v$major.$minor.$(( patch + 1 ))-rc.1" ;;
     esac
+    # Its tag and its Play versionCode are taken, so that version starts at rc.2.
+    [[ "$skipped" != *" $next "* ]] || next="${next%-rc.1}-rc.2"
   fi
 fi
 
