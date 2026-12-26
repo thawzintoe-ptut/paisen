@@ -4,7 +4,11 @@ import androidx.room.Room
 import com.ptut.expense.data.local.PtutDatabase
 import com.ptut.expense.data.local.entity.RuleEntity
 import com.ptut.expense.data.local.openPtutDatabase
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -37,10 +41,13 @@ class RoomRuleRepositoryTest {
 
     private fun withRules(test: suspend (RoomRuleRepository, PtutDatabase) -> Unit) = runTest {
         val database = Room.inMemoryDatabaseBuilder<PtutDatabase>().openPtutDatabase()
+        // Stopped before the close, as in SharedExpenseWriteTest: the always-on read must not query a closed database.
+        val reads = CoroutineScope(backgroundScope.coroutineContext + Job())
         try {
             database.ruleDao().insert(rule)
-            test(RoomRuleRepository(database.ruleDao(), backgroundScope), database)
+            test(RoomRuleRepository(database.ruleDao(), reads), database)
         } finally {
+            reads.coroutineContext.job.cancelAndJoin()
             database.close()
         }
     }
