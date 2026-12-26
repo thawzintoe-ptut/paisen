@@ -12,6 +12,7 @@ import androidx.appfunctions.AppFunctionStringValueConstraint
 import com.ptut.expense.MainActivity
 import com.ptut.expense.addSpokenExpense
 import com.ptut.expense.agent.SpokenExpense
+import com.ptut.expense.agent.SpokenGroupExpense
 import com.ptut.expense.receiveAddSharedExpense
 import com.ptut.expense.spentIn
 
@@ -35,13 +36,16 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
      * Adds one expense to PaiSeN, the person's money app on this phone. People also call the app
      * "money", as in "money, add coffee 60"; that word is the app, not a category or a note. Saves
      * at once when the amount and category are clear. Otherwise nothing is saved and a filled sheet
-     * is returned to open.
+     * is returned to open. The same expense sent again within ten seconds is taken as a repeat and
+     * saved once, so for two of the same thing add one expense with the total.
      *
-     * @param amount The amount as a plain number in the person's home currency, for example "60" or "1250.50".
+     * @param amount The number the person said, for example "60" or "1250.50". A currency they named goes in currency.
      * @param category What the money was for in the person's own words, for example "coffee" or "taxi".
      * @param note Extra words the person said about it, for example "with Mai". Leave out when there are none.
-     * @param day The day as yyyy-MM-dd when the person named one. Leave out for today.
-     * @param currency The ISO 4217 code, only when the person named a currency.
+     * @param day "yesterday", or the day as yyyy-MM-dd when the person named another one. Leave out for today.
+     * @param currency The ISO 4217 code of the currency the person named, for example "THB" for baht or
+     * "USD" for dollars. Always send it when they named one: without it, five dollars is saved as five
+     * of the person's home currency. Leave out only when they named none.
      * @return Whether it was saved, a sentence to tell the person, and the sheet to open when it was not.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
@@ -73,13 +77,22 @@ abstract class BaseExpenseFunctionService : AppFunctionService() {
      * Nothing is saved until they tap Save in the app.
      *
      * @param group The group's name as said, for example "Chiang Mai trip".
-     * @param amount The amount in the group's currency, as said, for example "450".
+     * @param amount The number the person said, for example "450". A currency they named goes in currency.
      * @param description What the money was for, for example "dinner".
+     * @param day "yesterday", or the day as yyyy-MM-dd when the person named another one. Leave out for today.
+     * @param currency The ISO 4217 code of the currency the person named, for example "THB" for baht or
+     * "USD" for dollars. Always send it when they named one. Leave out only when they named none.
      * @return The filled shared-expense sheet to open.
      */
     @AppFunctionDeclaration(isDescribedByKDoc = true)
-    suspend fun addGroupExpense(group: String? = null, amount: String? = null, description: String? = null): SheetToOpen {
-        receiveAddSharedExpense(group, amount, description)
+    suspend fun addGroupExpense(
+        group: String? = null,
+        amount: String? = null,
+        description: String? = null,
+        day: String? = null,
+        currency: String? = null,
+    ): SheetToOpen {
+        receiveAddSharedExpense(SpokenGroupExpense(group, amount, description, day, currency))
         return SheetToOpen(intentToOpen = openApp())
     }
 

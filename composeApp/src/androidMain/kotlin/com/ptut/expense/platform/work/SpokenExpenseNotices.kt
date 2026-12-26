@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ptut.expense.agent.ProposedAction
 import com.ptut.expense.agent.SpokenExpense
+import com.ptut.expense.agent.SpokenGroupExpense
 import com.ptut.expense.agent.openFilledSheetIntent
 import com.ptut.expense.di.ledgerOpened
 import com.ptut.expense.domain.agent.SpokenExpenseResult
@@ -48,12 +49,24 @@ internal fun SpokenExpenseResult.Saved.filedUnder(): String = listOfNotNull(cate
  * An expense nobody saved yet, kept where a closed app cannot lose it. The intent returned opens the same sheet for
  * whoever asked, notifications or not. The notification goes once the sheet is on screen, however it was opened.
  */
-internal fun Context.postSpokenUnfinished(spoken: SpokenExpense, action: ProposedAction.AddTransaction, id: Int): PendingIntent? {
-    val sheet = openFilledSheetIntent(action)?.putExtra(EXTRA_NOTICE, id)?.putExtra(EXTRA_KIND, UsageNotice.Gemini.wire) ?: return null
+internal fun Context.postSpokenUnfinished(spoken: SpokenExpense, action: ProposedAction.AddTransaction, id: Int): PendingIntent? =
+    postUnfinished(id, openFilledSheetIntent(action)?.putExtra(EXTRA_NOTICE, id), spoken.asSaid(action))
+
+/** The same for a group expense, in the person's own words, which are its id too: asked again, it replaces itself. Returns that id. */
+internal fun Context.postGroupUnfinished(spoken: SpokenGroupExpense, action: ProposedAction.AddGroupExpense): Int {
+    val id = spoken.hashCode()
+    val money = listOfNotNull(spoken.amount, spoken.currency).joinToString(" ")
+    val said = listOf(money, spoken.description, spoken.group).filterNot(String?::isNullOrBlank).joinToString(" · ")
+    postUnfinished(id, openFilledSheetIntent(action)?.putExtra(EXTRA_NOTICE, id), said)
+    return id
+}
+
+private fun Context.postUnfinished(id: Int, sheet: Intent?, said: String): PendingIntent? {
+    sheet?.putExtra(EXTRA_KIND, UsageNotice.Gemini.wire) ?: return null
     val open = PendingIntent.getActivity(this, id, sheet, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     if (notificationsAllowed()) {
         // Not auto-cancelled: Android groups several of these, and a tap on the group would clear them all unopened.
-        show(id, notice(AppText.copy.add.spokenFinish, spoken.asSaid(action), open))
+        show(id, notice(AppText.copy.add.spokenFinish, said, open))
         // With the app open the sheet usually takes it down before it is seen.
         if (!inForeground()) usageLog().log(UsageEvent.NoticeShown, mapOf(UsageKey.Kind to UsageNotice.Gemini))
     }

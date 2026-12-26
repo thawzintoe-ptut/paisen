@@ -78,6 +78,9 @@ sealed interface ProposedAction {
         val description: String? = null,
         /** #48: the decimals [amount] was read with, the group's own, so the sheet types it back the same way. */
         val amountDigits: Int? = null,
+        val occurredAtEpochMillis: Long? = null,
+        /** Set when an assistant filled the sheet, which then waits for one already open. */
+        val source: UsageSource? = null,
     ) : ProposedAction, ToolCall {
         override val tool: AgentTool get() = AgentTool.AddGroupExpense
     }

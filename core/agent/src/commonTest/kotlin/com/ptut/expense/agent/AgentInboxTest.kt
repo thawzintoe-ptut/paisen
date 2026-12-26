@@ -4,6 +4,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -24,15 +25,15 @@ class AgentInboxTest {
     private val opened = mutableListOf<String>()
 
     @AfterTest
-    fun empty() = AgentInbox.consume()
+    fun empty() = open()
 
     @Test
     fun whatWaitedIsToldOnceItIsOpened() {
         AgentInbox.offer(ProposedAction.AddTransaction(memo = "coffee")) { opened += "coffee" }
         assertEquals(emptyList(), opened)
 
-        AgentInbox.consume()
-        AgentInbox.consume()
+        open()
+        open()
 
         assertEquals(listOf("coffee"), opened)
     }
@@ -42,8 +43,23 @@ class AgentInboxTest {
         AgentInbox.offer(ProposedAction.AddTransaction(memo = "coffee")) { opened += "coffee" }
         AgentInbox.offer(ProposedAction.AddTransaction(memo = "taxi")) { opened += "taxi" }
 
-        AgentInbox.consume()
+        open()
 
         assertEquals(listOf("taxi"), opened)
     }
+
+    @Test
+    fun oneThatArrivesWhileAnotherIsOpeningStillWaits() {
+        AgentInbox.offer(ProposedAction.AddTransaction(memo = "coffee")) { opened += "coffee" }
+        val opening = assertNotNull(AgentInbox.pending.value)
+        AgentInbox.offer(ProposedAction.AddTransaction(memo = "taxi")) { opened += "taxi" }
+
+        AgentInbox.consume(opening)
+        assertEquals(listOf("coffee"), opened)
+
+        open()
+        assertEquals(listOf("coffee", "taxi"), opened)
+    }
+
+    private fun open() = AgentInbox.pending.value?.let(AgentInbox::consume) ?: Unit
 }

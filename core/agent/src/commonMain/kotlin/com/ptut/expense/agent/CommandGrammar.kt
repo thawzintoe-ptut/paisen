@@ -177,6 +177,13 @@ class CommandGrammar(private val words: GrammarWords = GrammarWords) {
         else -> null
     }
 
+    /** A day said on its own: 0 for "today", 1 for "yesterday". Null for anything longer, which could mean two days. */
+    fun daysAgo(text: String): Int? = listOf(words.today, words.yesterday, words.twoDaysAgo)
+        .indexOfFirst { day -> day.any { it.equals(text.trim(), ignoreCase = true) } }
+        .takeIf { it >= 0 }
+
+    fun mentions(text: String, word: String): Boolean = text.has(word)
+
     /** Null for today, which is when a row with no time lands anyway. */
     private fun daysBack(text: String): Int? = when {
         words.twoDaysAgo.any { text.has(it) } -> 2

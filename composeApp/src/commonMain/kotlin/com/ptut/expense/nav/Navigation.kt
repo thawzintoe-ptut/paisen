@@ -9,8 +9,13 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.toRoute
 import com.ptut.expense.agent.ProposedAction
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.HomeTime
+import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.ui.AmountEntry
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.toLocalDateTime
 import kotlin.reflect.KClass
+import kotlin.time.Instant
 
 /**
  * Taps on the bar move between tabs; they do not stack. Without this, tapping Today four times
@@ -110,11 +115,7 @@ fun NavController.openProposed(action: ProposedAction, offersRepeat: Boolean = t
 
         is ProposedAction.DeleteTransaction -> openTransaction(action.transactionId)
 
-        is ProposedAction.AddGroupExpense -> {
-            val groupId = action.groupId ?: return switchTab(PtutRoute.Shared)
-            val amount = action.amount?.let { AmountEntry.of(it, action.amountDigits ?: Home.money.digits).typed }
-            pushSingle(PtutRoute.AddSharedExpense(groupId, amount = amount, description = action.description))
-        }
+        is ProposedAction.AddGroupExpense -> if (action.groupId == null) switchTab(PtutRoute.Shared) else pushSingle(action.toBill())
 
         is ProposedAction.RecordPayment -> {
             val from = action.fromMemberId
@@ -128,6 +129,32 @@ fun NavController.openProposed(action: ProposedAction, offersRepeat: Boolean = t
 
         ProposedAction.ScanSlips -> navigate(PtutRoute.Review) { launchSingleTop = true }
     }
+}
+
+/** The bill a group's sheet opens with. With no group yet it is in the home money, and the group picked for it may count in another. */
+internal fun ProposedAction.AddGroupExpense.toBill() = PtutRoute.AddSharedExpense(
+    groupId = groupId.orEmpty(),
+    amount = amount?.let { AmountEntry.of(it, amountDigits ?: Home.money.digits).typed },
+    description = description,
+    currency = Home.money.code.takeIf { groupId == null && amount != null },
+    occurredAt = occurredAtEpochMillis?.toString(),
+)
+
+/** The same bill asked for again. Only its day counts: "yesterday" takes the time it was said. */
+internal fun PtutRoute.AddSharedExpense.isSameAs(other: PtutRoute.AddSharedExpense): Boolean =
+    copy(occurredAt = null) == other.copy(occurredAt = null) && day() == other.day()
+
+private fun PtutRoute.AddSharedExpense.day(): LocalDate? =
+    occurredAt?.toLongOrNull()?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(HomeTime).date }
+
+/**
+ * True while opening this would lose what is typed in the Add sheet or in [openBill], the group expense on screen.
+ * Only what Gemini sends waits. The bill already open, asked for again, does not: it would open twice.
+ */
+internal fun ProposedAction.waitsFor(sheetOpen: Boolean, openBill: PtutRoute.AddSharedExpense?): Boolean = when (this) {
+    is ProposedAction.AddTransaction -> source == UsageSource.GeminiSheet && sheetOpen
+    is ProposedAction.AddGroupExpense -> source == UsageSource.GeminiSheet && (sheetOpen || (openBill != null && !openBill.isSameAs(toBill())))
+    else -> false
 }
 
 /**

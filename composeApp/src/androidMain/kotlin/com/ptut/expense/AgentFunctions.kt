@@ -5,18 +5,21 @@ import android.content.Context
 import com.ptut.expense.agent.AgentEntry
 import com.ptut.expense.agent.AgentInbox
 import com.ptut.expense.agent.SpokenExpense
+import com.ptut.expense.agent.SpokenGroupExpense
 import com.ptut.expense.di.ledgerOpened
 import com.ptut.expense.domain.agent.SaveSpokenExpenseUseCase
 import com.ptut.expense.domain.agent.SpokenExpenseResult
 import com.ptut.expense.domain.agent.SpokenUndo
 import com.ptut.expense.domain.agent.UndoSpokenExpenseUseCase
 import com.ptut.expense.domain.formatCompact
+import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.locale.AppText
 import com.ptut.expense.locale.recoveryCopy
 import com.ptut.expense.platform.notify.notificationsAllowed
 import com.ptut.expense.platform.work.cancelSpokenNotice
 import com.ptut.expense.platform.work.filedUnder
 import com.ptut.expense.platform.work.inForeground
+import com.ptut.expense.platform.work.postGroupUnfinished
 import com.ptut.expense.platform.work.postSpokenSaved
 import com.ptut.expense.platform.work.postSpokenUnfinished
 import com.ptut.expense.ui.ToastMessage
@@ -82,9 +85,12 @@ private fun Context.openApp(): PendingIntent? = packageManager.getLaunchIntentFo
     PendingIntent.getActivity(this, OPEN_APP_REQUEST, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 }
 
-/** Leaves the action in `AgentInbox`; the shell opens the sheet that saves it. [group] is the name as said, not an id. */
-suspend fun receiveAddSharedExpense(group: String?, amount: String?, description: String?) {
-    entry()?.addSharedExpense(group, amount, description)
+/** Leaves the action in `AgentInbox`; the shell opens the sheet that saves it, or asks who the bill is with when no group has that name. */
+suspend fun Context.receiveAddSharedExpense(spoken: SpokenGroupExpense): Unit = withContext(NonCancellable) {
+    val action = entry()?.sharedExpense(spoken)?.copy(source = UsageSource.GeminiSheet) ?: return@withContext
+    val app = applicationContext
+    val notice = app.postGroupUnfinished(spoken, action)
+    AgentInbox.offer(action) { app.cancelSpokenNotice(notice) }
 }
 
 /** [period] is `today`, `week` or `month`; the answer is the amount the way a sentence shows it, `฿1,250`, or that the ledger did not open. */

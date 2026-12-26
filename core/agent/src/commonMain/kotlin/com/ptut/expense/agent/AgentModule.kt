@@ -9,11 +9,16 @@ import com.ptut.expense.domain.ledger.LedgerRepository
 import com.ptut.expense.domain.ledger.LedgerSnapshot
 import com.ptut.expense.domain.shared.SharedGroup
 import com.ptut.expense.domain.shared.SharedRepository
+import com.ptut.expense.domain.shared.SharedSnapshot
 import com.ptut.expense.locale.AppText
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.core.module.Module
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * #205–#208. Every piece is a `single`: the normaliser reads its model once, and Siri, the icon and
@@ -30,7 +35,7 @@ val agentModule: Module = module {
             reader = get(),
             categories = { scope.agentCategories() },
             subCategories = { scope.agentSubCategories() },
-            groups = { scope.agentGroups() },
+            groups = { scope.getOrNull<SharedRepository>()?.snapshot?.loadedGroups().orEmpty() },
         )
     }
     single {
@@ -60,3 +65,9 @@ private fun Scope.agentCategories(): List<Category> =
 private fun Scope.agentSubCategories(): List<SubCategory> = getOrNull<CategoryRepository>()?.subCategories?.value.orEmpty()
 
 private fun Scope.agentGroups(): List<SharedGroup> = getOrNull<SharedRepository>()?.snapshot?.value?.groups.orEmpty()
+
+/** Siri and Gemini can start the app and ask before the tables have answered. Someone with no groups looks the same, so the wait ends. */
+internal suspend fun StateFlow<SharedSnapshot>.loadedGroups(): List<SharedGroup> =
+    withTimeoutOrNull(GROUPS_WAIT) { first { it.groups.isNotEmpty() }.groups }.orEmpty()
+
+private val GROUPS_WAIT = 3.seconds

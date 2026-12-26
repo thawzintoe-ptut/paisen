@@ -64,6 +64,16 @@ class SpokenExpenseReaderTest {
     }
 
     @Test
+    fun theHomeCurrencysCodeBesideTheAmountIsRead() {
+        for (amount in listOf("60 THB", "THB 60", "60THB", "thb60", "60 บาท")) {
+            assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = amount, category = "coffee")).action, amount)
+        }
+        Home.use(HomeChoice(HomeMoney("USD", "$", 2), "America/New_York"))
+        assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "$60", category = "coffee")).action)
+        assertNull(unclear(SpokenExpense(amount = "60 THB", category = "coffee")).action.amount)
+    }
+
+    @Test
     fun anAmountThatIsNotOnePlainNumberIsLeftForThePerson() {
         for (amount in listOf("1.5k", "60 dollars", "0", "-60", "5 lakh", "60 or 70", "1,50", "60.555", "60 kyat", "", null)) {
             val read = unclear(SpokenExpense(amount = amount, category = "coffee"))
@@ -80,17 +90,23 @@ class SpokenExpenseReaderTest {
         assertNull(unclear(SpokenExpense(amount = "60 baht", category = "coffee")).action.amount)
         assertNull(unclear(SpokenExpense(amount = "฿60", category = "coffee")).action.amount)
         assertEquals(Satang.ofMinorUnits(60), clear(SpokenExpense(amount = "60 kyats", category = "coffee")).action.amount)
+        assertEquals(Satang.ofMinorUnits(60), clear(SpokenExpense(amount = "60", category = "coffee", currency = "kyats")).action.amount)
     }
 
     @Test
     fun anotherCurrencyIsLeftForThePerson() {
-        assertNull(unclear(SpokenExpense(amount = "60", category = "coffee", currency = "USD")).action.amount)
+        for (currency in listOf("USD", "dollars", "kyat", "THB or USD")) {
+            assertNull(unclear(SpokenExpense(amount = "60", category = "coffee", currency = currency)).action.amount, currency)
+        }
     }
 
     @Test
     fun theHomeCurrencyOrNoneIsFine() {
         assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "60", category = "coffee", currency = "thb")).action)
         assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "60", category = "coffee", currency = " ")).action)
+        for (currency in listOf("baht", "Baht", "บาท", "฿")) {
+            assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "60", category = "coffee", currency = currency)).action, currency)
+        }
     }
 
     @Test
@@ -157,8 +173,24 @@ class SpokenExpenseReaderTest {
     }
 
     @Test
-    fun aSaidNoteIsTheNote() {
-        assertEquals(added(memo = "with Mai"), clear(SpokenExpense(amount = "60", category = "coffee", note = "with Mai")).action)
+    fun theThingBoughtAndTheNoteAreBothKept() {
+        assertEquals(added(memo = "coffee with Mai"), clear(SpokenExpense(amount = "60", category = "coffee", note = "with Mai")).action)
+        assertEquals(added(category = null, memo = "zzz with Mai"), unclear(SpokenExpense(amount = "60", category = "zzz", note = "with Mai")).action)
+    }
+
+    @Test
+    fun aWordSaidInBothIsKeptOnce() {
+        assertEquals(added(memo = "Iced coffee with Mai"), clear(SpokenExpense(amount = "60", category = "coffee", note = "Iced coffee with Mai")).action)
+        assertEquals(added(memo = "iced coffee"), clear(SpokenExpense(amount = "60", category = "iced coffee", note = "Coffee")).action)
+    }
+
+    @Test
+    fun theCategorysOwnNameIsNotAddedToTheNote() {
+        for (category in listOf("Food & drink", "food and drink", "Food")) {
+            assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "60", category = category, note = "coffee")).action, category)
+        }
+        val sub = clear(SpokenExpense(amount = "60", category = "coffee", note = "with Mai"), subCategories = listOf(coffee))
+        assertEquals(added(subCategory = "coffee", memo = "with Mai"), sub.action)
     }
 
     @Test
@@ -202,8 +234,17 @@ class SpokenExpenseReaderTest {
     }
 
     @Test
+    fun aDaySaidInWordsIsRead() {
+        assertEquals(added(memo = "coffee"), clear(SpokenExpense(amount = "60", category = "coffee", day = "today")).action)
+        for ((day, date) in listOf("Yesterday" to "2026-12-24", "เมื่อวาน" to "2026-12-24", "day before yesterday" to "2026-12-23")) {
+            val read = clear(SpokenExpense(amount = "60", category = "coffee", day = day))
+            assertEquals(Instant.parse("${date}T05:00:00Z").toEpochMilliseconds(), read.action.occurredAtEpochMillis, day)
+        }
+    }
+
+    @Test
     fun aDayAheadLongAgoOrUnreadableIsLeftForThePerson() {
-        for (day in listOf("2026-12-26", "2569-12-24", "2025-12-24", "yesterday")) {
+        for (day in listOf("2026-12-26", "2569-12-24", "2025-12-24", "tomorrow", "yesterday or today")) {
             assertEquals(added(memo = "coffee"), unclear(SpokenExpense(amount = "60", category = "coffee", day = day)).action, day)
         }
     }

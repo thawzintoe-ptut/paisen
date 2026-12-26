@@ -2,6 +2,7 @@ package com.ptut.expense.agent
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * #205: one action waiting for the shell to open, the shape `sync/InviteLinks` gave invite links.
@@ -10,19 +11,18 @@ import kotlinx.coroutines.flow.StateFlow
  * `onOpened` then never runs.
  */
 object AgentInbox {
-    private val pending = MutableStateFlow<ProposedAction?>(null)
-    val pendingAction: StateFlow<ProposedAction?> = pending
+    class Waiting(val action: ProposedAction, val onOpened: () -> Unit)
 
-    private var whenOpened: () -> Unit = {}
+    private val waiting = MutableStateFlow<Waiting?>(null)
+    val pending: StateFlow<Waiting?> = waiting
 
     fun offer(action: ProposedAction, onOpened: () -> Unit = {}) {
-        whenOpened = onOpened
-        pending.value = action
+        waiting.value = Waiting(action, onOpened)
     }
 
-    fun consume() {
-        pending.value = null
-        whenOpened()
-        whenOpened = {}
+    /** Only what was [taken] goes: one that came in since still waits, unless it asks for the same thing again. */
+    fun consume(taken: Waiting) {
+        waiting.update { now -> now?.takeUnless { it.action == taken.action } }
+        taken.onOpened()
     }
 }

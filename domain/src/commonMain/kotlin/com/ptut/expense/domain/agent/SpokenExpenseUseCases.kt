@@ -119,9 +119,9 @@ class SaveSpokenExpenseUseCase(
     private fun newNoticeId(): Int = generateSequence(now().toEpochMilliseconds().toInt()) { it + 1 }
         .first { id -> answered.none { it.result.noticeId == id } }
 
-    /** An earlier day's row carries the time it was said, so the day alone is compared. */
+    /** An earlier day's row carries the time it was said, so the day alone is compared. "Coffee" is "coffee" said again. */
     private fun ProposedAction.AddTransaction.said() = Said(
-        row = copy(occurredAtEpochMillis = null),
+        row = copy(occurredAtEpochMillis = null, memo = memo?.lowercase()),
         day = occurredAtEpochMillis?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(HomeTime).date },
     )
 

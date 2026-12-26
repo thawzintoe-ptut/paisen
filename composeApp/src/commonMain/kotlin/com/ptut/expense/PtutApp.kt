@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.ptut.expense.add.AddViewModel
 import com.ptut.expense.add.TypedBill
 import com.ptut.expense.agent.AgentInbox
@@ -32,6 +33,7 @@ import com.ptut.expense.design.ptutCrewOn
 import com.ptut.expense.design.systemAllowsFrost
 import com.ptut.expense.di.ReleaseSwitches
 import com.ptut.expense.domain.Home
+import com.ptut.expense.domain.formatCompact
 import com.ptut.expense.domain.formatParts
 import com.ptut.expense.domain.play.ObservePlayOnUseCase
 import com.ptut.expense.domain.settings.AppSettings
@@ -41,7 +43,6 @@ import com.ptut.expense.domain.usage.UsageEvent
 import com.ptut.expense.domain.usage.UsageKey
 import com.ptut.expense.domain.usage.UsageLog
 import com.ptut.expense.domain.usage.UsageScreen
-import com.ptut.expense.domain.usage.UsageSource
 import com.ptut.expense.home.TodayLink
 import com.ptut.expense.home.TodayLinks
 import com.ptut.expense.locale.AppText
@@ -51,6 +52,7 @@ import com.ptut.expense.nav.PtutNavHost
 import com.ptut.expense.nav.PtutRoute
 import com.ptut.expense.nav.PtutShell
 import com.ptut.expense.nav.editTransaction
+import com.ptut.expense.nav.isSameAs
 import com.ptut.expense.nav.openProposed
 import com.ptut.expense.nav.pillSlot
 import com.ptut.expense.nav.playRoutes
@@ -60,8 +62,10 @@ import com.ptut.expense.nav.selectTab
 import com.ptut.expense.nav.settingsRoutes
 import com.ptut.expense.nav.sharedRoutes
 import com.ptut.expense.nav.switchTab
+import com.ptut.expense.nav.toBill
 import com.ptut.expense.nav.todayRoutes
 import com.ptut.expense.nav.usageScreen
+import com.ptut.expense.nav.waitsFor
 import com.ptut.expense.notify.SummaryOnResume
 import com.ptut.expense.onboarding.Onboarding
 import com.ptut.expense.onboarding.OnboardingView
@@ -153,7 +157,7 @@ private fun FirstRun() {
 private fun <T : Any> TakeFromInbox(
     pending: StateFlow<T?>,
     ready: Boolean,
-    consume: () -> Unit,
+    consume: (T) -> Unit,
     staysWaiting: (T) -> Boolean = { false },
     onTake: (T) -> Unit,
 ) {
@@ -162,7 +166,7 @@ private fun <T : Any> TakeFromInbox(
     LaunchedEffect(waiting, ready) {
         val value = waiting ?: return@LaunchedEffect
         if (!ready) return@LaunchedEffect
-        consume()
+        consume(value)
         onTake(value)
     }
 }
@@ -252,10 +256,10 @@ private fun LedgerShell() {
         addViewModel.reset()
         showAddSheet()
     }
+    val addSheetInUse = { addOpen || addAwayFrom != null || splitDraft?.fromAdd == true }
     // The tile's sheet. A row half filled in stays as it is, also while its sheet has stepped aside.
     val openListeningSheet: () -> Unit = {
-        val sheetInUse = addOpen || addAwayFrom != null || splitDraft?.fromAdd == true
-        if (!sheetInUse || !addViewModel.uiState.value.filled) {
+        if (!addSheetInUse() || !addViewModel.uiState.value.filled) {
             splitDraft = null
             addViewModel.sayExpense()
             showAddSheet()
@@ -306,7 +310,7 @@ private fun LedgerShell() {
 
     val graphReady = currentEntry != null
     // #190: an invite link can arrive before the graph exists, so it waits in InviteLinks.
-    TakeFromInbox(InviteLinks.pendingCode, graphReady, InviteLinks::consume) { code ->
+    TakeFromInbox(InviteLinks.pendingCode, graphReady, { InviteLinks.consume() }) { code ->
         navController.navigate(PtutRoute.Join(code)) {
             // A Join already open holds its own code; a new link replaces it rather than reusing it.
             popUpTo<PtutRoute.Join> { inclusive = true }
@@ -315,17 +319,17 @@ private fun LedgerShell() {
     }
 
     // "Restore from a backup" on the recovery screen opened an empty ledger first; Import follows.
-    TakeFromInbox(RestoreAfterRecovery.pendingRestore, graphReady, RestoreAfterRecovery::consume) {
+    TakeFromInbox(RestoreAfterRecovery.pendingRestore, graphReady, { RestoreAfterRecovery.consume() }) {
         navController.navigate(PtutRoute.ImportData) { launchSingleTop = true }
     }
 
     // A tapped push opens its group; like an invite link it can arrive before the graph exists.
-    TakeFromInbox(GroupLinks.pendingGroupId, graphReady, GroupLinks::consume) { groupId ->
+    TakeFromInbox(GroupLinks.pendingGroupId, graphReady, { GroupLinks.consume() }) { groupId ->
         navController.pushSingle(PtutRoute.SharedGroup(groupId))
     }
 
     // A Today toast's Change or See opens now, over whichever screen the toast showed on.
-    TakeFromInbox(TodayLinks.pendingLink, graphReady, TodayLinks::consume) { link ->
+    TakeFromInbox(TodayLinks.pendingLink, graphReady, { TodayLinks.consume() }) { link ->
         when (link) {
             is TodayLink.Edit -> navController.editTransaction(link.transactionId)
             is TodayLink.Jar -> navController.pushSingle(PtutRoute.GoalJar(goalId = link.goalId))
@@ -336,16 +340,31 @@ private fun LedgerShell() {
 
     // #205: what Siri, a Shortcut, the Android icon or Quick add left, waiting the same way. A row
     // to add opens this sheet filled; anything else closes it and opens the screen that saves it.
-    // An expense said to Gemini waits for an open sheet to close: filling that one would lose what it holds.
-    val afterThisSheet = { action: ProposedAction -> addOpen && (action as? ProposedAction.AddTransaction)?.source == UsageSource.GeminiSheet }
-    TakeFromInbox(AgentInbox.pendingAction, graphReady, AgentInbox::consume, staysWaiting = afterThisSheet) { action ->
-        when (action) {
+    val openBill = splitDraft?.bill
+        ?: currentEntry?.takeIf { it.destination.hasRoute<PtutRoute.AddSharedExpense>() }?.toRoute<PtutRoute.AddSharedExpense>()
+    val afterThisSheet = { waiting: AgentInbox.Waiting -> waiting.action.waitsFor(addSheetInUse(), openBill) }
+    TakeFromInbox(AgentInbox.pending, graphReady, AgentInbox::consume, staysWaiting = afterThisSheet) { waiting ->
+        when (val action = waiting.action) {
             is ProposedAction.AddTransaction -> {
                 addViewModel.prefill(action)
                 addOpen = true
             }
 
             is ProposedAction.SayExpense -> if (action.isWanted(Clock.System.now())) openListeningSheet()
+
+            is ProposedAction.AddGroupExpense -> {
+                addOpen = false
+                val bill = action.toBill()
+                when {
+                    openBill?.isSameAs(bill) == true -> Unit
+
+                    // With no such group it asks who the bill is with, as Split a bill does, so what was said is kept.
+                    action.groupId == null && (bill.amount != null || bill.description != null) ->
+                        splitDraft = SplitDraft(bill, amount = action.amount?.formatCompact())
+
+                    else -> navController.openProposed(action)
+                }
+            }
 
             else -> {
                 addOpen = false

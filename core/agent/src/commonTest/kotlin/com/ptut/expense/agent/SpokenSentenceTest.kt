@@ -87,6 +87,16 @@ class SpokenSentenceTest {
     )
 
     @Test
+    fun bahtHeardAsBotIsBaht() {
+        assertEquals(Satang.ofMinorUnits(1_600), clear("lunch 16 bot").amount)
+        assertEquals(Satang.ofMinorUnits(6_050), clear("Coffee 60.50 bot").amount)
+        unclear("coffee bot 60", "bot 60")
+
+        Home.use(HomeChoice(HomeMoney("MMK", "K", 0), "Asia/Yangon"))
+        unclear("coffee 500 bot")
+    }
+
+    @Test
     fun otherMoneyIsNotClear() {
         unclear(
             "coffee 60 dollars", "coffee $60", "coffee €60", "coffee 60 euros", "coffee 60 USD", "coffee 60 kyat",
@@ -97,6 +107,7 @@ class SpokenSentenceTest {
         Home.use(HomeChoice(HomeMoney("MMK", "K", 0), "Asia/Yangon"))
         unclear("coffee 60 baht", "coffee ฿60")
         assertEquals(500, clear("coffee 500 kyat").amount?.toMinorUnits())
+        assertEquals(500, clear("coffee 500 kyats").amount?.toMinorUnits())
 
         Home.use(HomeChoice(HomeMoney("USD", "$", 2), "America/New_York"))
         assertEquals(550, clear("coffee $5.50").amount?.toMinorUnits())

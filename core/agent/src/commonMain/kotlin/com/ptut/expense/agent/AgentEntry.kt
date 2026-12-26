@@ -7,7 +7,9 @@ import com.ptut.expense.domain.Satang
 import com.ptut.expense.domain.SubCategory
 import com.ptut.expense.domain.forDirection
 import com.ptut.expense.domain.shared.SharedGroup
-import com.ptut.expense.domain.shared.money
+import com.ptut.expense.domain.shared.moneyFormat
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /**
  * #206: what Siri and the Shortcuts app hand over. Their arguments are words, so
@@ -22,7 +24,8 @@ class AgentEntry(
     private val reader: AgentReader,
     private val categories: () -> List<Category>,
     private val subCategories: () -> List<SubCategory>,
-    private val groups: () -> List<SharedGroup>,
+    private val groups: suspend () -> List<SharedGroup>,
+    private val now: () -> Instant = Clock.System::now,
     private val grammar: CommandGrammar = CommandGrammar(),
 ) {
 
@@ -45,20 +48,24 @@ class AgentEntry(
     }
 
     /** "Add shared expense": a group by its name, which Siri hears as words, not as an id. */
-    suspend fun addSharedExpense(group: String?, amount: String?, description: String?) {
+    suspend fun addSharedExpense(group: String?, amount: String?, description: String?) =
+        AgentInbox.offer(sharedExpense(SpokenGroupExpense(group, amount, description)))
+
+    /** The same, only read: Gemini's needs its notification up before the sheet can open and take it down. */
+    suspend fun sharedExpense(spoken: SpokenGroupExpense): ProposedAction.AddGroupExpense {
         val text = normaliser.get()
-        val name = group?.let(text::normalise).orEmpty()
+        val name = spoken.group?.let(text::normalise).orEmpty()
         val all = groups()
         val match = all.firstOrNull { it.name.equals(name, ignoreCase = true) }
             ?: all.firstOrNull { name.isNotEmpty() && it.name.contains(name, ignoreCase = true) }
-        val digits = match?.money?.digits ?: Home.money.digits
-        AgentInbox.offer(
-            ProposedAction.AddGroupExpense(
-                groupId = match?.id,
-                amount = amount?.let { grammar.amountOf(it, digits) },
-                description = description?.let(text::normalise)?.ifEmpty { null },
-                amountDigits = digits,
-            ),
+        val money = match?.moneyFormat() ?: Home.money
+        val at = now()
+        return ProposedAction.AddGroupExpense(
+            groupId = match?.id,
+            amount = grammar.saidAmount(spoken.amount, spoken.currency, money, text),
+            description = spoken.description?.let(text::normalise)?.ifEmpty { null },
+            amountDigits = money.digits,
+            occurredAtEpochMillis = grammar.saidDay(spoken.day, text, at)?.asRowTime(at),
         )
     }
 

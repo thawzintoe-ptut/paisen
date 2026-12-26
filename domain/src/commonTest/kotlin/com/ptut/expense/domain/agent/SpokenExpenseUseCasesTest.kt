@@ -93,6 +93,16 @@ class SpokenExpenseUseCasesTest {
     }
 
     @Test
+    fun theSameWordsInOtherCapitalsAreOneRow() = runTest {
+        val save = save()
+
+        save(coffee)
+        save(coffee.copy(category = "Coffee"))
+
+        assertEquals("coffee", ledger.recorded.single().memo)
+    }
+
+    @Test
     fun twoCallsAtOnceAreOneRow() = runTest {
         val gate = CompletableDeferred<Unit>()
         ledger.beforeWrite = { gate.await() }
