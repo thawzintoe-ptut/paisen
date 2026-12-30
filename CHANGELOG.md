@@ -9,6 +9,27 @@ and shown on its GitHub release; this file is no longer a step in releasing.
 
 ## [Unreleased]
 
+### Added
+
+- Slips from other Thai banks, and K PLUS slips in Thai, are read. You check each one before it is
+  saved.
+- A card to ask a friend to pay, with the amount and your PromptPay QR.
+- Today shows a group debt after 3 days: what you owe, or who owes you.
+- When a slip matches a group debt, or part of one, PaiSeN asks, and one tap records the payment.
+- When you share a slip PaiSeN can't read, you can look at its picture and type it in.
+- Today helps when no slips are found yet.
+
+### Changed
+
+- People in groups show initials, not animals.
+
+### Fixed
+
+- Sharing a slip works with photo access off.
+- A slip never saves itself as ฿0.00 or with a minus amount.
+- One picture that can't be opened, or has a date in the future, no longer hides newer slips.
+- Two people with the same name in a group are told apart when a slip matches a debt.
+
 ## [1.0.0] - 2026-12-03
 
 The first public version.
