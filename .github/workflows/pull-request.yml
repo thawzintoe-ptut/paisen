@@ -44,7 +44,8 @@ jobs:
         with:
           cache-read-only: true
       # verifySchemaFrozen compares against the released schemas, so it needs the tags.
-      - run: git fetch --depth=1 origin 'refs/tags/v*:refs/tags/v*'
+      # HEAD is there because a shallow fetch that matches no tag exits 1.
+      - run: git fetch --depth=1 origin HEAD 'refs/tags/v*:refs/tags/v*'
       # pre-push can be skipped with --no-verify, so the source rules are re-checked here, in one
       # Gradle call. --continue lists every broken rule, not only the first.
       # Unqualified task names run in every module that has the task.
