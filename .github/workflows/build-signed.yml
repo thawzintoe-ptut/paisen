@@ -109,7 +109,7 @@ jobs:
           mkdir -p out
           cp "$(find androidApp/build/outputs/apk/release -name '*.apk')" "out/PaiSeN-$VERSION_NAME.apk"
           cp "$(find androidApp/build/outputs/bundle/release -name '*.aab')" "out/PaiSeN-$VERSION_NAME.aab"
-          # R8 still inlines with -dontobfuscate, so an APK stack trace needs this for its line numbers.
+          # R8 renames and inlines code, so an APK stack trace needs this to show real names and lines.
           # Play reads the same file from inside the AAB; this copy goes on the GitHub release.
           (cd androidApp/build/outputs/mapping/release && zip -q "$GITHUB_WORKSPACE/out/PaiSeN-$VERSION_NAME-mapping.zip" mapping.txt)
 
