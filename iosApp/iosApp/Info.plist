@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Only HTTPS and the system's own encryption, so App Store Connect need not ask on every build. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
+	<!-- YES in a build signed with a free Apple ID (Configuration/Config.xcconfig): it has no Sign in with Apple. -->
+	<key>PaiSenFreeAppleId</key>
+	<string>$(PAISEN_FREE_APPLE_ID)</string>
+	<!-- Shared-group pushes: a content-available push wakes the app to sync the group, with no banner. -->
+	<key>FirebaseMessagingInstallationIdEnabled</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
+	<!-- The launch frame is the app's own ground, so opening it does not flash white. -->
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchGround</string>
+	</dict>
+	<!-- The look is light only, so the launch frame, keyboard and dialogs stay light in dark mode. -->
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
+	<!-- The free stand-in for push until there is an APNs key: PushDelegate.swift, IosSharedRefresh.kt. -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.ptut.expense.shared-refresh</string>
+	</array>
+	<!--
+	  FR-2: the K PLUS album is read through PHPhotoLibrary, which needs the reader's say-so.
+	  The sentence is what iOS shows in the permission dialog, so it says what is read and
+	  repeats NFR-1's promise at the one moment the reader is deciding whether to believe it.
+	-->
+	<!--
+	  #212: Quick add's mic. Speech is recognised on this iPhone only, so both sentences can
+	  promise that the words and the audio stay here.
+	-->
+	<key>NSFaceIDUsageDescription</key>
+	<string>With App lock on, PaiSeN asks for Face ID before it shows your spending. Your face data stays with iOS; PaiSeN never sees it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>PaiSeN listens when you tap the mic in Quick add, so you can say an expense instead of typing it. Nothing is recorded or uploaded.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>PaiSeN turns what you say in Quick add into an expense on this iPhone. Your words are not sent anywhere.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>PaiSeN reads the K PLUS album to turn payment slips into transactions. Slips are read on this iPhone and nothing is uploaded.</string>
+	<!-- Without this one, "Save Image" on a shared card asks to see every photo, with the sentence above. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>PaiSeN adds the picture you save to your photos. This does not let it see your other photos.</string>
+	<!--
+	  FR-1: one tap from K PLUS. Declaring the type is what puts this app in the share sheet's
+	  "Copy to" row for an image; iOS then delivers the file and calls onOpenURL. Alternate rank
+	  because this app views a slip, it is not the reader's picture viewer.
+	-->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Payment slip</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.image</string>
+			</array>
+		</dict>
+	</array>
+	<!--
+	  #190: a free Apple ID can't sign universal links, so the join page also offers
+	  paisen://join/<code>. iOS asks before it opens the app, and no account is needed.
+	-->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.ptut.expense.invite</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>paisen</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

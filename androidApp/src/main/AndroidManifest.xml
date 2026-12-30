@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+      #191: shared groups sync with the people in them, so the app holds INTERNET. Your own
+      spending, slips and reports never leave the phone; only the code under sync/ may call out
+      (verifySourceRules). ML Kit's telemetry backend is removed below, and
+      :androidApp:verifyNoTelemetryUpload fails if any upload backend survives the merge.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- #182: the reminder the day before a repeat adds itself. Asked on the first repeat saved. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!--
+      FR-2: the K PLUS folder is read through MediaStore, which needs the reader's say-so.
+      Android 13 split the old storage permission by media type and stopped granting it at all,
+      so this is genuinely two permissions and not one with a fallback. maxSdkVersion keeps the
+      old one off Play's radar on the versions that ignore it. Android 14's "Select photos" is
+      the third: the picked photos are read, and Today says new slips need picking too.
+    -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!--
+      #212: Quick add's mic, asked on its first tap. A language with an offline pack is heard on
+      the phone; one without, by the phone's online speech service, and the sheet says so first.
+    -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <!--
+      #199: "Open my bank app" lists the Thai bank apps installed. Android 11 and later show an
+      app only the packages it names here; nothing else on the phone becomes visible.
+    -->
+    <queries>
+        <package android:name="com.kasikorn.retail.mbanking.wap" />
+        <package android:name="com.scb.phone" />
+        <package android:name="ktbcs.netbank" />
+        <package android:name="com.bbl.mobilebanking" />
+        <package android:name="com.krungsri.kma" />
+        <package android:name="com.TMBTOUCH.PRODUCTION" />
+        <package android:name="com.mobilegsb" />
+        <!-- #212: lets Android 11+ see the phone's speech service at all. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <!-- And its voice, which reads the talking panel's answers aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
+    <!--
+      "Your spending stays on this phone": no Google Drive backup and no phone-to-phone transfer.
+      allowBackup covers Android 8 to 11; on 12 and later only the extraction rules stop transfer.
+    -->
+    <application
+        android:name=".PtutApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="PaiSeN"
+        android:icon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
+        android:theme="@style/Theme.PtutExpense">
+
+        <!-- #207: LiteRT-LM may use the GPU where the phone has these; the app runs without them. -->
+        <uses-native-library
+            android:name="libvndksupport.so"
+            android:required="false" />
+        <uses-native-library
+            android:name="libOpenCL.so"
+            android:required="false" />
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.PtutExpense">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!--
+              FR-1: one tap from K PLUS. singleTop above is what makes a share into an app that
+              is already open arrive at onNewIntent rather than stacking a second copy of it.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+
+            <!--
+              #190: an invite link opens the app. The hosts come from firebase.properties'
+              linkDomain and projectId's web.app domain; assetlinks.json on each is what lets
+              Android verify it.
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="${paisenLinkDomain}"
+                    android:pathPrefix="/join/" />
+                <data android:host="${paisenHostingDomain}" />
+            </intent-filter>
+
+            <!-- #206: the icon's long-press shortcuts and their App Actions capability. -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- The quick settings tile that opens the talking panel. Exported for the system alone, by its permission. -->
+        <service
+            android:name="com.ptut.expense.platform.tile.SayExpenseTileService"
+            android:enabled="@bool/voice_saving"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_say_expense"
+            android:label="@string/tile_say_expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- The home screen widget that opens the same panel. Its tap goes through an activity no other app can start. -->
+        <receiver
+            android:name=".widget.SayExpenseWidget"
+            android:enabled="@bool/voice_saving"
+            android:exported="false"
+            android:label="@string/tile_say_expense">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/say_expense_widget" />
+        </receiver>
+        <activity
+            android:name="com.ptut.expense.platform.tile.SayExpenseActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <!-- The panel itself, in a task of its own: the home screen stays behind it, and a second tap finds the first. -->
+        <activity
+            android:name="com.ptut.expense.platform.tile.TalkActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.ptut.expense.talk"
+            android:theme="@style/Theme.PtutExpense.Talk" />
+
+        <!--
+          #213: what Gemini can ask for on Android 16 and later. Exported for the system alone, by its
+          permission. KSP generates the service and expense_functions.xml from BaseExpenseFunctionService.
+        -->
+        <service
+            android:name="com.ptut.expense.appfunctions.ExpenseFunctionService"
+            android:enabled="@bool/voice_saving"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE"
+            tools:targetApi="36">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="expense_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
+
+        <!-- Undo on the notification for an expense Gemini saved. Only this app's own notification sends to it. -->
+        <receiver
+            android:name="com.ptut.expense.platform.work.SpokenExpenseUndoReceiver"
+            android:exported="false" />
+
+        <!--
+          Shared-group push: data-only messages, so the app chooses between a silent sync and a
+          notification. Started only in a build whose firebase.properties names a push Worker.
+        -->
+        <!-- FCM addresses this phone by its Firebase installation ID; the old token API is off. -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
+        <service
+            android:name="com.ptut.expense.sync.push.PaisenMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!--
+          ML Kit's bundled reader and Firebase Messaging drag in com.google.android.datatransport, whose CCT backend
+          uploads usage telemetry once a socket is allowed. Without a backend nothing is sent.
+        -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            android:exported="false">
+            <meta-data
+                android:name="backend:com.google.android.datatransport.cct.CctBackendFactory"
+                tools:node="remove" />
+        </service>
+        <!--
+          The "Pay me" card is shared as a picture. Not exported: only the app the person picks in
+          the share sheet gets to read that one file.
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
+    </application>
+
+</manifest>

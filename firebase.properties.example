@@ -1,0 +1,24 @@
+# Copy to firebase.properties (gitignored) and fill in from your Firebase project.
+# Without firebase.properties the app builds and runs, and shared groups stay on this phone.
+# See firebase/README.md for where each value comes from.
+apiKey=
+projectId=
+# OAuth client IDs (Google Cloud console → APIs & Services → Credentials).
+googleWebClientId=
+googleIosClientId=
+# Domain that serves invite links: a custom domain on Firebase Hosting, or your-project.web.app
+linkDomain=
+# Where Firestore keeps the data, shown in the privacy notice, e.g. Singapore
+region=
+# The push Worker's address (firebase/push-worker/README.md). Empty: no push notifications.
+pushUrl=
+# Firebase console → Project settings → Your apps → Android app: the App ID, and the project number.
+androidAppId=
+senderId=
+# true once the APNs key is in Firebase (firebase/README.md, iOS). Until then iPhones fall back to a
+# background refresh that iOS runs when it chooses, minutes or hours apart.
+iosPushReady=false
+# #115: launch counts. PostHog → Settings → Project → Project API key (phc_…). Empty: no counts are sent.
+posthogKey=
+# The project's region: https://eu.i.posthog.com (the default when empty) or https://us.i.posthog.com
+posthogHost=

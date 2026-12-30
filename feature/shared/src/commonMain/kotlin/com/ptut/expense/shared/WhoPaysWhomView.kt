@@ -1,0 +1,193 @@
+package com.ptut.expense.shared
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import com.ptut.expense.design.PtutIcon
+import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.SkySizes
+import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
+import com.ptut.expense.design.tappable
+import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.ui.sky.SkyAmount
+import com.ptut.expense.ui.sky.SkyButton
+import com.ptut.expense.ui.sky.SkyHairline
+import com.ptut.expense.ui.sky.SkyNoticeCard
+import com.ptut.expense.ui.sky.SkySwitch
+import com.ptut.expense.ui.sky.SkyTopBar
+
+/** #184 (p30): the count first, then one card per payment, then the Simplify debts switch. */
+@Composable
+fun WhoPaysWhomView(
+    uiState: WhoPaysWhomUiState,
+    onBack: () -> Unit,
+    onSimplify: (Boolean) -> Unit,
+    onSettle: (from: String, to: String) -> Unit,
+    modifier: Modifier = Modifier,
+    /** #93: "Settle my part", with the plan's amount. */
+    onSettleMine: (from: String, to: String, amount: String) -> Unit = { _, _, _ -> },
+    /** Null offers no ask. */
+    ask: PayAskActions? = null,
+) {
+    val text = LocalCopy.current.shared
+    val scroll = rememberScrollState()
+    Column(modifier.fillMaxSize().skyGround()) {
+        SkyTopBar(title = text.whoPaysWhom, onBack = onBack)
+        if (uiState == WhoPaysWhomUiState.Missing) GroupGone(status = text.detail.goneStatus)
+        val state = uiState as? WhoPaysWhomUiState.Loaded ?: return@Column
+        Column(Modifier.weight(1f).verticalScroll(scroll)) {
+            WhoPaysWhomContent(state, onSimplify = onSimplify, onSettle = onSettle, onSettleMine = onSettleMine) { card -> AskToPayButton(card, ask) }
+        }
+        PayAskSheet(state.cards, ask)
+        state.firstMine?.let { card ->
+            SkyButton(
+                text.settle.settleAPayment,
+                onClick = { onSettle(card.fromId, card.toId) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+            )
+        }
+    }
+}
+
+/** p30's count, cards and Simplify switch; also the group screen's Balances tab (#64). */
+@Composable
+internal fun WhoPaysWhomContent(
+    state: WhoPaysWhomUiState.Loaded,
+    onSimplify: (Boolean) -> Unit,
+    onSettle: (from: String, to: String) -> Unit,
+    modifier: Modifier = Modifier,
+    onSettleMine: (from: String, to: String, amount: String) -> Unit = { _, _, _ -> },
+    /** False on the group's own screen, whose title is the name. */
+    namesGroup: Boolean = true,
+    belowCard: @Composable (PaymentCardUiModel) -> Unit = {},
+) {
+    val text = LocalCopy.current.shared
+    Column(modifier) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md)) {
+            if (namesGroup) Text(text.settle.toSettle(state.groupName), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                state.headline,
+                style = MaterialTheme.ptutType.pageTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            // The plan's card says the same saving in a sentence.
+            if (state.plan == null && state.simplify && state.pairwiseCount > state.simplifiedCount) {
+                Row(Modifier.padding(top = Spacing.xs), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text.settle.between(state.pairwiseCount),
+                        style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(PtutIcon.ChevronRight.image, contentDescription = text.settle.then, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
+                    Text(text.settle.afterSimplifying(state.simplifiedCount), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        Column(Modifier.padding(horizontal = Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.s12)) {
+            Spacer(Modifier.height(Spacing.xs))
+            state.plan?.let { plan -> SettlePlan(plan, onSettleMine) }
+            // #93: with the plan on, my part leads; the rest keep the order the group settles them in.
+            (state.plan?.cards ?: state.cards).forEach { card ->
+                PaymentCard(card, onClick = { onSettle(card.fromId, card.toId) }, badge = state.plan?.badge?.takeIf { card == state.plan.myPart })
+                belowCard(card)
+            }
+            state.currencyNote?.let { SkyNoticeCard(text = it, icon = PtutIcon.Info.image) }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .glassCard()
+                    .padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text.settle.simplify, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                SkySwitch(checked = state.simplify, onCheckedChange = onSimplify, label = text.settle.simplify)
+            }
+        }
+    }
+}
+
+/** #93 (p14): how few payments settle everyone, and "Settle my part" with the plan's amount. */
+@Composable
+private fun SettlePlan(plan: SettlePlanUiModel, onSettleMine: (from: String, to: String, amount: String) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxWidth().glassCard().padding(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxs),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            PayerBadge()
+            Text(plan.savesLine, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        }
+        val mine = plan.myPart
+        val amount = plan.myAmount
+        if (mine != null && amount != null) {
+            SkyButton(
+                plan.settleMyPart,
+                onClick = { onSettleMine(mine.fromId, mine.toId, amount) },
+                modifier = Modifier.fillMaxWidth().padding(top = Spacing.xs),
+            )
+        }
+    }
+}
+
+/** p30: payer, a dashed line and an arrow, payee, then the sentence and the amount. */
+@Composable
+private fun PaymentCard(card: PaymentCardUiModel, onClick: () -> Unit, badge: String? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = SkySizes.transactionRow)
+            .padding(horizontal = Spacing.sm, vertical = Spacing.s12),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+    ) {
+        MemberAvatar(card.fromAvatar)
+        SkyHairline(Modifier.weight(0.4f))
+        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
+        MemberAvatar(card.toAvatar)
+        // Burmese sentences run long ("hgyugtyu က sheilarzune ကို ပေးမယ်"): two lines, never cut.
+        Column(Modifier.weight(1.6f), horizontalAlignment = Alignment.End) {
+            Text(card.sentence, style = MaterialTheme.typography.bodySmall, color = card.tone.ink(), maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End)
+            SkyAmount(card.amount, color = card.tone.ink())
+            // #93: ink, because it is money going out (R3).
+            badge?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.ptut.onSignature,
+                    modifier = Modifier.padding(top = Spacing.xxs).clip(CircleShape).background(MaterialTheme.ptut.signature).padding(horizontal = Spacing.xs, vertical = Spacing.s2),
+                )
+            }
+        }
+    }
+}

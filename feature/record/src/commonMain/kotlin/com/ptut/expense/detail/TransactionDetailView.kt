@@ -1,0 +1,349 @@
+package com.ptut.expense.detail
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextAlign
+import com.ptut.expense.design.CardFill
+import com.ptut.expense.design.PtutIcon
+import com.ptut.expense.design.PtutRadii
+import com.ptut.expense.design.SkySizes
+import com.ptut.expense.design.SlipDropArt
+import com.ptut.expense.design.Spacing
+import com.ptut.expense.design.categoryTint
+import com.ptut.expense.design.glassCard
+import com.ptut.expense.design.ptut
+import com.ptut.expense.design.ptutType
+import com.ptut.expense.design.skyGround
+import com.ptut.expense.design.tappable
+import com.ptut.expense.locale.Copy
+import com.ptut.expense.locale.LocalCopy
+import com.ptut.expense.locale.currencyCopy
+import com.ptut.expense.locale.noteCopy
+import com.ptut.expense.ui.MetaField
+import com.ptut.expense.ui.sky.SkyBottomSheet
+import com.ptut.expense.ui.sky.SkyButton
+import com.ptut.expense.ui.sky.SkyButtonKind
+import com.ptut.expense.ui.sky.SkyCheckbox
+import com.ptut.expense.ui.sky.SkyEmptyState
+import com.ptut.expense.ui.sky.SkyKeyValueRow
+import com.ptut.expense.ui.sky.SkyLoadingRows
+import com.ptut.expense.ui.sky.SkyName
+import com.ptut.expense.ui.sky.SkyNoticeCard
+import com.ptut.expense.ui.sky.SkyRollingAmount
+import com.ptut.expense.ui.sky.SkySharedKey
+import com.ptut.expense.ui.sky.SkySwitchRow
+import com.ptut.expense.ui.sky.SkyTopBar
+import com.ptut.expense.ui.sky.skyShared
+
+/**
+ * The record in Sky (p16): the category in its circle, the shop and the signed amount, four rows,
+ * the "Why" card, then DELETE beside EDIT. Delete asks on a sheet (p17, #147 R9), on both platforms.
+ *
+ * Kept beyond the artboard (#146): the sheet's lines that say the slip image is gone, which totals move and
+ * that the shop rule stays (K16), the shop-rule screen behind the Why card (K15), the undo toast and the
+ * pop after a delete, the Missing state and one spoken amount.
+ */
+@Composable
+fun TransactionDetailView(
+    uiState: TransactionDetailUiState,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onAskToDelete: () -> Unit,
+    onKeepIt: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onOpenShopRule: ((String) -> Unit)?,
+    modifier: Modifier = Modifier,
+    /** #186: ask who to split it with, open the group it is shared in, and the delete box. */
+    onSplit: () -> Unit = {},
+    onOpenSharedGroup: (groupId: String) -> Unit = {},
+    onSetAlsoRemove: (Boolean) -> Unit = {},
+    onSetPlanned: (Boolean) -> Unit = {},
+    /** The record's id, so the opened row's circle and amount grow into this card's. */
+    sharedId: String? = null,
+) {
+    val text = LocalCopy.current.record
+    val scroll = rememberScrollState()
+    Box(modifier = modifier.fillMaxSize().skyGround()) {
+        when (uiState) {
+            TransactionDetailUiState.Loading -> Column {
+                SkyTopBar(title = "", onBack = onBack)
+                SkyLoadingRows(loading = true, rows = RECORD_LOADING_ROWS, modifier = Modifier.padding(top = Spacing.md))
+            }
+
+            TransactionDetailUiState.Missing -> Column {
+                SkyTopBar(title = "", onBack = onBack)
+                SkyEmptyState(
+                    headline = text.gone,
+                    body = text.goneBody,
+                    status = text.goneStatus,
+                    statusIcon = PtutIcon.Check.image,
+                    modifier = Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.md),
+                )
+            }
+
+            is TransactionDetailUiState.Loaded -> {
+                Record(uiState, scroll, onBack, onEdit, onAskToDelete, onOpenShopRule, onSplit = onSplit, onOpenSharedGroup = onOpenSharedGroup, onSetPlanned = onSetPlanned, sharedId = sharedId)
+                if (uiState.confirmingDelete) {
+                    DeleteSheet(state = uiState, onKeepIt = onKeepIt, onConfirmDelete = onConfirmDelete, onSetAlsoRemove = onSetAlsoRemove)
+                }
+            }
+        }
+    }
+}
+
+private const val RECORD_LOADING_ROWS = 4
+
+@Composable
+private fun Record(
+    state: TransactionDetailUiState.Loaded,
+    scroll: ScrollState,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenShopRule: ((String) -> Unit)?,
+    onSplit: () -> Unit,
+    onOpenSharedGroup: (String) -> Unit,
+    onSetPlanned: (Boolean) -> Unit = {},
+    sharedId: String? = null,
+) {
+    val copy = LocalCopy.current
+    val text = copy.record
+    Column(modifier = Modifier.fillMaxSize().navigationBarsPadding()) {
+        SkyTopBar(
+            title = if (state.isIncome) copy.common.income else text.purchase,
+            onBack = onBack,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(scroll)
+                .padding(horizontal = Spacing.sm),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            val tint = categoryTint(state.categoryColor, state.categoryIcon)
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(top = Spacing.md)
+                    .skyShared(sharedId?.let { SkySharedKey(it, SkySharedKey.Part.Circle) })
+                    .size(DETAIL_CIRCLE)
+                    .clip(CircleShape)
+                    .background(tint.fill),
+            ) {
+                Icon(PtutIcon.forCategory(state.categoryIcon).image, contentDescription = null, tint = tint.on, modifier = Modifier.size(SkySizes.barGlyph))
+            }
+            SkyName(
+                text = state.merchant,
+                style = MaterialTheme.ptutType.sectionTitle.copy(textAlign = TextAlign.Center),
+                // #71: a long name takes two lines at most, so the amount below keeps its place.
+                maxLines = 2,
+                modifier = Modifier.padding(top = Spacing.s12),
+            )
+            SignedAmount(state)
+            if (state.asksToCheck) {
+                SkyNoticeCard(
+                    title = text.geminiCheckTitle,
+                    text = text.geminiCheck,
+                    icon = PtutIcon.Error.image,
+                    fill = CardFill.Check,
+                    modifier = Modifier.padding(top = Spacing.md),
+                )
+            }
+
+            Column(modifier = Modifier.fillMaxWidth().padding(top = Spacing.md).glassCard().padding(horizontal = Spacing.sm, vertical = Spacing.xxs)) {
+                state.rows.forEach { row -> SkyKeyValueRow(label = row.field.skyLabel(copy), value = row.value, last = !state.offersPlanned && row == state.rows.last()) }
+                if (state.offersPlanned) {
+                    val words = noteCopy()
+                    SkySwitchRow(label = words.planned, hint = words.plannedHint, checked = state.planned, onCheckedChange = onSetPlanned)
+                }
+            }
+
+            // #186 (D5): a purchase already in History goes to a group from here, once.
+            val sharedIn = state.sharedGroupId
+            when {
+                sharedIn != null -> ShareRow(label = text.sharedIn(state.sharedGroupName.orEmpty()), onClick = { onOpenSharedGroup(sharedIn) })
+                state.canShare -> ShareRow(label = text.splitThisCost, onClick = onSplit)
+            }
+
+            // The Why card (p16), and the only way to the shop-rule screen (#146, K15). Text alone without it (#116).
+            state.shopRule?.let { rule ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = Spacing.md)
+                        .clip(PtutRadii.r16)
+                        .then(onOpenShopRule?.let { open -> Modifier.tappable(PtutRadii.r16, Role.Button) { open(rule.shop) } } ?: Modifier),
+                ) {
+                    SkyNoticeCard(
+                        title = text.whyFiled(rule.filesUnder),
+                        text = rule.why,
+                        icon = PtutIcon.Info.image,
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        ) {
+            SkyButton(label = copy.common.delete, onClick = onDelete, kind = SkyButtonKind.DangerSecond, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.edit, onClick = onEdit, modifier = Modifier.weight(1.6f))
+        }
+    }
+}
+
+/** "฿642.50": the symbol smaller, the satang in grey only when there are some, ink or green by direction. */
+@Composable
+private fun SignedAmount(state: TransactionDetailUiState.Loaded) {
+    SkyRollingAmount(
+        symbol = state.amount.symbol,
+        whole = state.amount.whole,
+        fraction = state.amount.fraction,
+        color = if (state.isIncome) MaterialTheme.ptut.ok else MaterialTheme.ptut.signatureInk,
+        // The record slides in with its circle growing from the row; a counting figure on top read as a glitch.
+        rollIn = false,
+        modifier = Modifier
+            .padding(top = Spacing.xs)
+            .clearAndSetSemantics { contentDescription = state.spoken },
+    )
+}
+
+/**
+ * p17: the illustration slot, the question, the money and the totals it moves, then KEEP IT beside
+ * a filled DELETE. Dismissing the sheet is keeping the row.
+ */
+@Composable
+private fun DeleteSheet(
+    state: TransactionDetailUiState.Loaded,
+    onKeepIt: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onSetAlsoRemove: (Boolean) -> Unit,
+) {
+    val copy = LocalCopy.current
+    val text = copy.record
+    SkyBottomSheet(onDismissRequest = onKeepIt) { sheet ->
+        // Large text makes the notes taller than the phone, so they scroll and the buttons stay.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Box(
+                Modifier
+                    .padding(top = Spacing.md)
+                    .fillMaxWidth()
+                    .aspectRatio(SkySizes.deleteIllustrationRatio)
+                    .clip(PtutRadii.r22)
+                    .background(MaterialTheme.ptut.infoBg),
+            ) { SlipDropArt() }
+            Text(
+                text = if (state.isIncome) text.deleteIncome else text.deletePurchase,
+                style = MaterialTheme.ptutType.sheetTitle,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(top = Spacing.md),
+            )
+            Text(
+                text = "${state.deleteMoves} ${text.undoUntilNext}",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            // K16: the slip's picture is gone, and a delete never undoes the shop's sorting.
+            Text(
+                text = listOfNotNull(state.imageNote, state.ruleFooter).joinToString(" "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = Spacing.xs),
+            )
+            // #186 (D9): ticked, the group's copy goes too; unticked, the group keeps it.
+            state.sharedGroupName?.let { group ->
+                // The whole row is the target, as in Photo folders, so the label is read once.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Spacing.sm)
+                        .semantics(mergeDescendants = true) {}
+                        .semantics { toggleableState = ToggleableState(state.alsoRemoveFromGroup) }
+                        .tappable(PtutRadii.r12, Role.Checkbox, onClick = { onSetAlsoRemove(!state.alsoRemoveFromGroup) }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SkyCheckbox(checked = state.alsoRemoveFromGroup, onCheckedChange = null)
+                    Text(
+                        text.alsoRemoveFrom(group),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(start = Spacing.xs),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+        ) {
+            SkyButton(label = copy.common.keepIt, onClick = { sheet.close(onKeepIt) }, kind = SkyButtonKind.Second, modifier = Modifier.weight(1f))
+            SkyButton(label = copy.common.delete, onClick = { sheet.close(onConfirmDelete) }, kind = SkyButtonKind.Danger, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** #186: "Share this cost", or "Shared in Hanoi & Saigon >" once it is. */
+@Composable
+private fun ShareRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.md)
+            .glassCard()
+            .tappable(PtutRadii.card, Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) {}
+            .heightIn(min = SkySizes.transactionRow)
+            .padding(horizontal = Spacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s12),
+    ) {
+        Icon(PtutIcon.Group.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(SkySizes.cardGlyph))
+        Text(label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Icon(PtutIcon.ChevronRight.image, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(SkySizes.cardGlyph))
+    }
+}
+
+/** A meta row's name as p16 and p18 write it. */
+internal fun MetaField.skyLabel(copy: Copy): String = when (this) {
+    MetaField.Merchant -> copy.record.shopLabel
+    MetaField.Category -> copy.common.category
+    MetaField.Paid -> currencyCopy().paidLabel
+    MetaField.Note -> copy.common.note
+    MetaField.Date -> copy.record.whenLabel
+    MetaField.Source -> copy.record.fromLabel
+    MetaField.Reference -> copy.record.referenceLabel
+}
+
+private val DETAIL_CIRCLE = SkySizes.rowCircle * 1.4f

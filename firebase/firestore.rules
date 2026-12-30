@@ -1,0 +1,419 @@
+rules_version = '2';
+
+// #188: shared groups. Your own spending never reaches this database; only groups, their member
+// names and the shared expense log do. The log is append-only: entries are created, never changed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function groupPath(gid) { return /databases/$(database)/documents/groups/$(gid); }
+    function groupData(gid) { return get(groupPath(gid)).data; }
+    function memberPath(gid, mid) { return /databases/$(database)/documents/groups/$(gid)/members/$(mid); }
+    function isMember(gid) { return signedIn() && exists(groupPath(gid)) && request.auth.uid in groupData(gid).memberUids; }
+    function isCreator(gid) { return signedIn() && exists(groupPath(gid)) && groupData(gid).creatorUid == request.auth.uid; }
+    // A group the creator deleted for everyone takes nothing new.
+    function live(gid) { return groupData(gid).get('deleted', false) != true; }
+    function joinPath(gid) { return /databases/$(database)/documents/groups/$(gid)/joins/$(request.auth.uid); }
+    // Join rights last only while the code someone came in with is still the group's live code.
+    function joined(gid) { return signedIn() && exists(joinPath(gid)) && validInvite(gid, get(joinPath(gid)).data.code); }
+    function joinedAfter(gid) { return signedIn() && existsAfter(joinPath(gid)) && validInvite(gid, getAfter(joinPath(gid)).data.code); }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function onlyChanged(keys) { return changed().hasOnly(keys); }
+    function invitePath(code) { return /databases/$(database)/documents/invites/$(code); }
+    // The group names its one live code, so an old invite left active can never let anyone in. An
+    // invite made with an end date stops on it; one made before invites had one never does.
+    function validInvite(gid, code) {
+      let invite = get(invitePath(code)).data;
+      return exists(invitePath(code)) && invite.groupId == gid && invite.active == true
+        && (invite.get('expiresAt', null) == null || request.time < invite.expiresAt)
+        && groupData(gid).inviteCode == code && groupData(gid).inviteActive == true;
+    }
+    // Names every phone can show, and a push title FCM takes.
+    function groupName(value) { return value is string && value.size() > 0 && value.size() <= 100; }
+    function memberName(value) { return value is string && value.size() > 0 && value.size() <= 60; }
+    // H2: every document names its fields and caps its text, so nobody fills one up to Firestore's 1 MiB.
+    function textUpTo(value, max) { return value is string && value.size() <= max; }
+    function textOrNull(value, max) { return value == null || textUpTo(value, max); }
+    function shortId(value) { return textUpTo(value, 128); }
+    // M3: money is whole minor units, never past 10^13, so no sum of shares can wrap a 64-bit total.
+    function money(value) { return value is int && value >= 0 && value <= 10000000000000; }
+    function splitModeOk(value) { return value in ['Equally', 'Exact', 'Percent', 'Shares']; }
+    function currencyCode(value) { return value is string && value.matches('[A-Z]{3}'); }
+    // A phone number, a national or tax ID, or an e-wallet ID, digits only, as the app saves it.
+    function promptPayId(value) { return value is string && value.matches('^(0[0-9]{9}|[0-9]{13}|[0-9]{15})$'); }
+    // #97: an ISO day, as LocalDate writes it.
+    function isoDay(value) { return value is string && value.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'); }
+    // No rate, or one above zero with a scale every build can read.
+    function rateOk(data) {
+      return (data.get('rateUnscaled', null) == null && data.get('rateScale', null) == null)
+        || (data.rateUnscaled is int && data.rateUnscaled > 0
+          && data.rateScale is int && data.rateScale >= 0 && data.rateScale <= 9);
+    }
+
+    match /groups/{gid} {
+      function groupTypeOk() { return request.resource.data.type in ['Trip', 'Flat', 'Couple', 'Other']; }
+      function uidsBefore() { return resource.data.memberUids; }
+      function uidsAfter() { return request.resource.data.memberUids; }
+      function liveNow() { return resource.data.get('deleted', false) != true; }
+      // The code [uid] joined with is not the live one, so once out it cannot add itself back.
+      function cannotRejoin(uid) {
+        let join = /databases/$(database)/documents/groups/$(gid)/joins/$(uid);
+        return request.resource.data.inviteActive != true || !exists(join)
+          || get(join).data.code != request.resource.data.inviteCode;
+      }
+
+      allow get: if isMember(gid) || joined(gid);
+      // A member finds their own groups again after signing in: a query on memberUids holding their uid.
+      allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
+      // #48: a group's money is set when it is made, as an ISO code, and no update may change it.
+      function groupCurrencyOk() {
+        return !('currency' in request.resource.data)
+          || (request.resource.data.currency is string && request.resource.data.currency.matches('[A-Z]{3}'));
+      }
+      // The fields SharedSync.share and its later patches write, and nothing else.
+      function groupFieldsOk() {
+        let group = request.resource.data;
+        return group.keys().hasOnly(['name', 'type', 'icon', 'simplifyDebts', 'createdAt', 'currency', 'creatorUid',
+            'memberUids', 'inviteCode', 'inviteActive', 'deleted', 'deletedAt', 'endedOn'])
+          && (group.get('endedOn', null) == null || isoDay(group.endedOn))
+          && textUpTo(group.get('icon', ''), 64) && group.get('simplifyDebts', true) is bool
+          && group.get('createdAt', 0) is int && textOrNull(group.get('inviteCode', null), 64)
+          && group.get('inviteActive', false) is bool && group.get('deleted', false) is bool
+          && (group.get('deletedAt', null) == null || group.deletedAt is timestamp);
+      }
+      // H3: a delete carries the server's own time, so the clean-up can tell when 30 days have passed.
+      function deletedNow() {
+        return !changed().hasAny(['deletedAt'])
+          || (request.resource.data.deletedAt == request.time && request.resource.data.deleted == true);
+      }
+      // H3: deleting is one-way, and only a deleted group carries deletedAt, so every group the clean-up's
+      // deletedAt query returns is a real deletion.
+      function deleteOneWay() {
+        let after = request.resource.data;
+        return (resource.data.get('deleted', false) != true || after.get('deleted', false) == true)
+          && (after.get('deletedAt', null) == null || after.get('deleted', false) == true);
+      }
+      function leavesAlone() { return uidsBefore().hasAll(uidsAfter()) && uidsBefore().removeAll(uidsAfter()) == [request.auth.uid]; }
+      allow create: if signedIn() && groupFieldsOk() && !('deletedAt' in request.resource.data)
+        && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && groupName(request.resource.data.name) && groupTypeOk() && groupCurrencyOk();
+      allow update: if deleteOneWay() && (
+        // Any member edits the name, icon or the Simplify debts switch, or marks a trip ended (#97), while the group is live.
+        (isMember(gid) && live(gid) && onlyChanged(['name', 'icon', 'type', 'simplifyDebts', 'endedOn']) && groupFieldsOk()
+            && (!changed().hasAny(['name']) || groupName(request.resource.data.name))
+            && (!changed().hasAny(['type']) || groupTypeOk()))
+        // Only the creator changes or switches off the invite (#190), or deletes the group for everyone.
+        || (isCreator(gid) && onlyChanged(['inviteCode', 'inviteActive', 'deleted', 'deletedAt']) && groupFieldsOk() && deletedNow())
+        // Someone who joined with a live code adds themselves, and removes nobody, while the group is live.
+        || (joinedAfter(gid) && liveNow() && onlyChanged(['memberUids']) && uidsAfter().size() <= 100
+            && uidsAfter().hasAll(uidsBefore()) && uidsAfter().removeAll(uidsBefore()) == [request.auth.uid])
+        // A member leaves, when they delete their account (#187), and adds nobody.
+        || (isMember(gid) && onlyChanged(['memberUids']) && leavesAlone())
+        // L2: a creator deleting their account switches the invite off as they go; nobody else could.
+        || (isCreator(gid) && isMember(gid) && onlyChanged(['memberUids', 'inviteActive'])
+            && request.resource.data.inviteActive == false && leavesAlone())
+        // The creator takes one other account out, with the name it claimed: it can no longer read or write here.
+        || (isCreator(gid) && onlyChanged(['memberUids'])
+            && uidsBefore().hasAll(uidsAfter()) && uidsBefore().removeAll(uidsAfter()).size() == 1
+            && request.auth.uid in uidsAfter() && cannotRejoin(uidsBefore().removeAll(uidsAfter())[0])));
+      allow delete: if false;
+
+      match /members/{mid} {
+        // #199: a PromptPay ID only ever belongs to the account that claimed the name. Nobody plants
+        // one on a name someone else will claim, and letting a claim go clears it. M5: new builds keep
+        // it in pay/{mid}; this field is only for builds before that, until they are no longer supported.
+        function noPromptPay() { return !('promptPay' in request.resource.data) || request.resource.data.promptPay == null; }
+        function ownPromptPay() { return noPromptPay() || request.resource.data.claimedByUid == request.auth.uid; }
+        function validPromptPay() { return noPromptPay() || promptPayId(request.resource.data.promptPay); }
+        // H1: a name is claimed only in the commit that brings its account into the group, so an account
+        // already in keeps the one it came with. Leaving lets it go, and the next join may pick another.
+        function joiningNow() {
+          return !(request.auth.uid in groupData(gid).memberUids)
+            && request.auth.uid in getAfter(groupPath(gid)).data.memberUids;
+        }
+        function memberFieldsOk() {
+          return request.resource.data.keys().hasOnly(['name', 'claimedByUid', 'archived', 'createdAt', 'promptPay'])
+            && request.resource.data.get('archived', false) is bool && request.resource.data.get('createdAt', 0) is int;
+        }
+        // H3: a group deleted for everyone shows nothing but its own document, which tells phones it went.
+        allow read: if (isMember(gid) || joined(gid)) && live(gid);
+        // A member adds a name; the creator adds their own, already claimed, when sharing (#190);
+        // someone joining adds themselves ("I'm not on the list").
+        allow create: if ownPromptPay() && validPromptPay() && live(gid) && memberName(request.resource.data.name)
+          && memberFieldsOk() && (
+          (isMember(gid) && request.resource.data.claimedByUid == null)
+          || (isCreator(gid) && request.resource.data.claimedByUid == request.auth.uid)
+          || (joinedAfter(gid) && (request.resource.data.claimedByUid == null
+              || (request.resource.data.claimedByUid == request.auth.uid && joiningNow()))));
+        allow update: if
+          // M2: a claimed name is renamed by the account that holds it or by the creator; a free one by
+          // any member. A patch that sends the name as it is changes nothing and passes.
+          (isMember(gid) && live(gid) && onlyChanged(['name']) && memberName(request.resource.data.name)
+              && (!changed().hasAny(['name']) || resource.data.get('claimedByUid', null) == null
+                || resource.data.get('claimedByUid', null) == request.auth.uid || isCreator(gid)))
+          // Only the creator removes a member, by archiving the name (#190), or puts one back. A claimed
+          // name goes only with its account, below.
+          || (isCreator(gid) && onlyChanged(['archived']) && request.resource.data.archived is bool
+              && (request.resource.data.archived != true || resource.data.claimedByUid == null))
+          // Removing a claimed name lets its claim and PromptPay ID go, in the commit that takes its
+          // account out of the group: a removed name never keeps its access.
+          || (isCreator(gid) && onlyChanged(['archived', 'claimedByUid', 'promptPay']) && noPromptPay()
+              && request.resource.data.archived == true && request.resource.data.claimedByUid == null
+              && resource.data.claimedByUid != request.auth.uid
+              && !(resource.data.claimedByUid in getAfter(groupPath(gid)).data.memberUids))
+          // Claiming a name nobody holds, once joined.
+          || (joinedAfter(gid) && joiningNow() && onlyChanged(['claimedByUid']) && resource.data.archived != true && noPromptPay()
+              && resource.data.claimedByUid == null && request.resource.data.claimedByUid == request.auth.uid)
+          // Your own PromptPay ID, on the name you claimed (#199).
+          || (isMember(gid) && resource.data.claimedByUid == request.auth.uid && onlyChanged(['promptPay']) && validPromptPay())
+          // Letting your own claim go (#187).
+          || (isMember(gid) && onlyChanged(['claimedByUid', 'promptPay']) && noPromptPay()
+              && resource.data.claimedByUid == request.auth.uid && request.resource.data.claimedByUid == null)
+          // H3: deleting the group for everyone clears every PromptPay ID, in the same commit.
+          || (isCreator(gid) && onlyChanged(['promptPay']) && noPromptPay()
+              && getAfter(groupPath(gid)).data.get('deleted', false) == true);
+        allow delete: if false;
+      }
+
+      // M5: a PromptPay ID where only members read, never on the names someone with the code can read.
+      match /pay/{mid} {
+        function payOk() {
+          let pay = request.resource.data;
+          return pay.keys().hasOnly(['promptPay', 'claimedByUid']) && pay.claimedByUid == request.auth.uid
+            && promptPayId(pay.promptPay);
+        }
+        allow read: if isMember(gid) && live(gid);
+        // Only on the name this account holds, so nobody plants an ID on a name someone else will claim.
+        allow create, update: if isMember(gid) && live(gid) && payOk()
+          && getAfter(memberPath(gid, mid)).data.claimedByUid == request.auth.uid;
+        // Its holder takes it away; the creator, in the commit that takes the holder out or deletes the
+        // group. A leave sends this whether or not there is one, so a missing one passes.
+        allow delete: if signedIn() && (resource == null || resource.data.claimedByUid == request.auth.uid
+          || (isCreator(gid) && (getAfter(groupPath(gid)).data.get('deleted', false) == true
+            || !(resource.data.claimedByUid in getAfter(groupPath(gid)).data.memberUids))));
+      }
+
+      // #96 (D5): a member's "stamps and awards" opt-out, on the name this account holds, as pay/{mid}.
+      match /play/{mid} {
+        function playOk() {
+          let play = request.resource.data;
+          return play.keys().hasOnly(['awardsOff', 'claimedByUid']) && play.claimedByUid == request.auth.uid && play.awardsOff is bool;
+        }
+        allow read: if isMember(gid) && live(gid);
+        allow create, update: if isMember(gid) && live(gid) && playOk()
+          && getAfter(memberPath(gid, mid)).data.claimedByUid == request.auth.uid;
+        allow delete: if signedIn() && (resource == null || resource.data.claimedByUid == request.auth.uid
+          || (isCreator(gid) && (getAfter(groupPath(gid)).data.get('deleted', false) == true
+            || !(resource.data.claimedByUid in getAfter(groupPath(gid)).data.memberUids))));
+      }
+
+      // #95 (D10): one word on a payment per account, Thanks, Well played, Cheers, Got it or Quick as ever (M03). Its id is
+      // `<paymentId>_<uid>`, so nobody reacts in someone else's name. Taking it back writes Gone over
+      // it, stamped like any change, so every phone's next pull learns it went without listing them all.
+      match /reactions/{rid} {
+        function reactionOk() {
+          let reaction = request.resource.data;
+          return reaction.keys().hasOnly(['authorUid', 'paymentId', 'kind', 'createdAt', 'syncedAt'])
+            && reaction.authorUid == request.auth.uid && shortId(reaction.paymentId)
+            && rid == reaction.paymentId + '_' + request.auth.uid
+            && reaction.kind in ['Thanks', 'WellPlayed', 'Cheers', 'GotIt', 'QuickAsEver', 'Gone']
+            && reaction.createdAt is int && reaction.createdAt <= request.time.toMillis() + 86400000
+            && reaction.syncedAt == request.time;
+        }
+        allow read: if isMember(gid) && live(gid);
+        allow create, update: if isMember(gid) && live(gid) && reactionOk();
+        // Leaving takes your own along; one never sent finds nothing to delete, and that passes. The
+        // creator takes a departed member's out, in the commit that removes them or any time after.
+        allow delete: if (isMember(gid) && (resource == null || resource.data.authorUid == request.auth.uid))
+          || (isCreator(gid) && !(resource.data.authorUid in getAfter(groupPath(gid)).data.memberUids));
+      }
+
+      // syncedAt must be the server's own stamp, so no phone can backdate an entry out of another
+      // member's pull or push one into the future, where every pull would fetch it again.
+      match /entries/{eid} {
+        function entry() { return request.resource.data; }
+        // An entry is signed by the name its writer claimed, never by someone else's. Only the entry a
+        // repeat adds itself carries no name.
+        function signedByWriter() {
+          let author = entry().get('authorMemberId', null);
+          return (author == null && entry().kind == 'version' && entry().get('cause', null) == 'repeat')
+            || (author != null && exists(memberPath(gid, author)) && get(memberPath(gid, author)).data.claimedByUid == request.auth.uid);
+        }
+        // #48: the amount in the group's own money. A baht group writes amountSatang, which every
+        // build reads; any other group writes amountGroup, so older builds skip it rather than misread
+        // it. The key is the group's, never the writer's choice: a build from before #48 that still
+        // writes amountSatang into a kyat group is refused, so its baht never reads as kyat.
+        // A name the entry says paid or was paid is one in this group. A removed name still counts,
+        // so old debts with someone who left can be settled and their expenses edited.
+        function inGroup(mid) { return shortId(mid) && exists(memberPath(gid, mid)); }
+        function amountKey() { return groupData(gid).get('currency', 'THB') == 'THB' ? 'amountSatang' : 'amountGroup'; }
+        function otherKey() { return amountKey() == 'amountSatang' ? 'amountGroup' : 'amountSatang'; }
+        function groupAmount() { return entry().get(amountKey(), null); }
+        function keyedToGroup() { return amountKey() in entry() && !(otherKey() in entry()); }
+        // Values every build can read, so no member can store one that stops the others' apps.
+        function validVersion() {
+          return entry().keys().hasOnly(['kind', 'authorUid', 'createdAt', 'syncedAt', 'authorMemberId', 'expenseId',
+              'version', 'description', 'occurredAt', 'categoryId', 'subCategoryId', 'note', 'currency', 'amountMinor',
+              'rateUnscaled', 'rateScale', 'amountSatang', 'amountGroup', 'payerMemberId', 'splitMode', 'removed',
+              'cause', 'shares'])
+            && shortId(entry().expenseId) && entry().version is int && entry().occurredAt is int
+            && textUpTo(entry().get('description', ''), 500) && textOrNull(entry().get('note', null), 2000)
+            && textOrNull(entry().get('categoryId', null), 128) && textOrNull(entry().get('subCategoryId', null), 128)
+            && currencyCode(entry().currency) && inGroup(entry().payerMemberId)
+            && entry().get('removed', false) is bool && textOrNull(entry().get('cause', null), 32)
+            && splitModeOk(entry().splitMode)
+            && money(entry().amountMinor) && keyedToGroup() && money(groupAmount())
+            && entry().shares is list && entry().shares.size() > 0 && entry().shares.size() <= 50
+            && rateOk(entry());
+        }
+        function validPayment() {
+          return entry().keys().hasOnly(['kind', 'authorUid', 'createdAt', 'syncedAt', 'authorMemberId', 'fromMemberId',
+              'toMemberId', 'amountSatang', 'amountGroup', 'method', 'occurredAt'])
+            && entry().method in ['BankTransfer', 'Cash', 'PromptPay', 'OtherApp']
+            && keyedToGroup() && money(groupAmount()) && groupAmount() > 0
+            && inGroup(entry().fromMemberId) && inGroup(entry().toMemberId) && entry().occurredAt is int
+            && entry().fromMemberId != entry().toMemberId;
+        }
+        // #218: a removal names the payment it takes out or puts back.
+        function validRemoval() {
+          return entry().keys().hasOnly(['kind', 'authorUid', 'createdAt', 'syncedAt', 'authorMemberId', 'paymentId', 'removed'])
+            && shortId(entry().paymentId) && entry().get('removed', false) is bool;
+        }
+        allow read: if isMember(gid) && live(gid);
+        allow create: if isMember(gid) && live(gid) && entry().authorUid == request.auth.uid
+          && signedByWriter()
+          && entry().kind in ['version', 'payment', 'paymentRemoval']
+          && (entry().kind != 'version' || validVersion())
+          && (entry().kind != 'payment' || validPayment())
+          && (entry().kind != 'paymentRemoval' || validRemoval())
+          && entry().syncedAt == request.time
+          // The writing phone's own clock, never more than a day ahead of the server's: a row dated
+          // in the future would sit above every later one. A day covers a phone set to the wrong zone.
+          && entry().createdAt is int
+          && entry().createdAt <= request.time.toMillis() + 86400000;
+        allow update, delete: if false;
+      }
+
+      // #182: any member sets up, changes or stops a repeat; none is ever deleted.
+      match /repeats/{rid} {
+        // The template as every build sends it, with an expense's limits on its money and its text.
+        function validRepeat() {
+          let repeat = request.resource.data;
+          return repeat.keys().hasOnly(['authorUid', 'createdAt', 'syncedAt', 'kind', 'frequency', 'start', 'endKind',
+              'endDate', 'endTimes', 'active', 'description', 'categoryId', 'currency', 'amountMinor', 'rateUnscaled',
+              'rateScale', 'payerMemberId', 'splitMode', 'weights'])
+            && repeat.createdAt is int && textUpTo(repeat.kind, 32) && textUpTo(repeat.frequency, 32)
+            && textUpTo(repeat.start, 32) && textUpTo(repeat.get('endKind', ''), 32)
+            && textOrNull(repeat.get('endDate', null), 32)
+            && (repeat.get('endTimes', null) == null || repeat.endTimes is int) && repeat.active is bool
+            && textUpTo(repeat.get('description', ''), 500) && textOrNull(repeat.get('categoryId', null), 128)
+            && currencyCode(repeat.currency) && money(repeat.amountMinor) && rateOk(repeat)
+            && shortId(repeat.payerMemberId) && splitModeOk(repeat.splitMode) && textUpTo(repeat.get('weights', ''), 8000);
+        }
+        allow read: if isMember(gid) && live(gid);
+        allow create: if isMember(gid) && live(gid) && request.resource.data.authorUid == request.auth.uid
+          && validRepeat()
+          && request.resource.data.syncedAt == request.time;
+        // Whoever changes it signs the change, and the first creation time stays put.
+        allow update: if isMember(gid) && live(gid) && request.resource.data.authorUid == request.auth.uid
+          && validRepeat()
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.syncedAt == request.time;
+        allow delete: if false;
+      }
+
+      match /joins/{uid} {
+        function joinOk() {
+          return signedIn() && uid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['code', 'at']) && textUpTo(request.resource.data.code, 64)
+            && request.resource.data.get('at', 0) is int && validInvite(gid, request.resource.data.code);
+        }
+        // M1: an account already in stores no new code, or it could store the one a removal rotates to
+        // and block its own removal. Older builds rewrite the code they came with on opening the link again.
+        function memberNow() { return request.auth.uid in groupData(gid).memberUids; }
+        allow get: if signedIn() && (uid == request.auth.uid || isMember(gid));
+        allow list: if isMember(gid);
+        allow create: if joinOk() && !memberNow();
+        allow update: if joinOk() && (!memberNow() || request.resource.data.code == resource.data.code);
+        allow delete: if false;
+      }
+    }
+
+    // One phone at a time: the account's newest sign-in, as auth_time seconds. Each phone reads it
+    // on sync and signs out when another phone's is newer. Removed when the account is deleted.
+    // Never later than this token's own sign-in, so no session can sign out every phone to come.
+    match /sessions/{uid} {
+      allow get, delete: if signedIn() && uid == request.auth.uid;
+      allow create, update: if signedIn() && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['signedInAt']) && request.resource.data.signedInAt is int
+        && request.resource.data.signedInAt <= request.auth.token.auth_time
+        // Never back: an older phone writing its own sign-in would keep the Worker from ending it.
+        && (resource == null || request.resource.data.signedInAt >= resource.data.signedInAt);
+      allow list: if false;
+    }
+
+    // Push: one document per phone, keyed by its Firebase installation ID. A phone keeps only its own account's
+    // documents; the Worker reads them all with the service account, which bypasses these rules.
+    match /devices/{token} {
+      function validDevice() {
+        return request.resource.data.keys().hasOnly(['uid', 'platform', 'language', 'updatedAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.platform in ['android', 'ios']
+          && request.resource.data.language in ['en', 'my', 'th']
+          && request.resource.data.updatedAt is int;
+      }
+      allow get, list, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow create: if signedIn() && validDevice();
+      // Nobody takes over another account's phone, and with it that account's pushes.
+      allow update: if signedIn() && resource.data.uid == request.auth.uid && validDevice();
+    }
+
+    // One document per live code, so a code can be looked up without listing anything.
+    match /invites/{code} {
+      // L4: the names nobody holds yet, so someone opening the link picks one without writing anything.
+      // Rules cannot loop over a list, so they are one text of "id<TAB>name<LF>" lines and one pattern
+      // checks every line: the app's UUID, then 1 to 60 characters.
+      function namesOk() {
+        let names = request.resource.data.get('names', '');
+        return names is string && names.size() <= 25000
+          && names.matches('([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\t[^\\t\\n]{1,60}\\n)*');
+      }
+      // An invite made with an end date shows nothing once it has passed, not even its names.
+      function openNow() { return resource.data.get('expiresAt', null) == null || request.time < resource.data.expiresAt; }
+      // Kept current by any member, on the group's live invite only.
+      function liveInvite() {
+        let gid = resource.data.groupId;
+        return resource.data.active == true && openNow() && groupData(gid).inviteCode == code && groupData(gid).inviteActive == true;
+      }
+      // A code that matches nothing reads as missing, so the app can say so.
+      allow get: if signedIn() && (resource == null || openNow());
+      allow list: if false;
+      allow create: if isCreator(request.resource.data.groupId) && request.resource.data.creatorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['groupId', 'groupName', 'active', 'creatorUid', 'expiresAt', 'names']) && code.size() <= 64
+        && textUpTo(request.resource.data.get('groupName', ''), 100) && request.resource.data.get('active', false) is bool
+        && (request.resource.data.get('expiresAt', null) == null || request.resource.data.expiresAt is timestamp) && namesOk();
+      // The creator switches it off and empties its names; the group it points at never changes.
+      allow update: if (isCreator(resource.data.groupId) && onlyChanged(['active', 'names']) && request.resource.data.active is bool && namesOk())
+        || (isMember(resource.data.groupId) && onlyChanged(['names']) && namesOk() && liveInvite());
+      allow delete: if false;
+    }
+
+    // The one thing a signed-out phone may see of an invite: the group's name. It follows its
+    // invite, so it shows nothing once the invite is off or past its end date.
+    match /invitePreviews/{code} {
+      function invite() { return get(invitePath(code)).data; }
+      function inviteLive() {
+        return exists(invitePath(code)) && invite().active == true
+          && (invite().get('expiresAt', null) == null || request.time < invite().expiresAt)
+          && groupData(invite().groupId).inviteCode == code && groupData(invite().groupId).inviteActive == true;
+      }
+      allow get: if resource == null || inviteLive();
+      allow list: if false;
+      // Only the invite's maker writes it, once, and only with the name the invite already carries.
+      allow create: if signedIn() && exists(invitePath(code)) && invite().creatorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['groupName']) && request.resource.data.groupName == invite().groupName;
+      allow update, delete: if false;
+    }
+  }
+}

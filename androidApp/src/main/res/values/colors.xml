@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sky's page colour, so the first frame and the app are one ground. -->
+    <color name="launch_ground">#EEEEF2</color>
+    <!-- Sky's navy and white, for the home screen widget: Compose does not draw it. -->
+    <color name="widget_navy">#1E1E5D</color>
+    <color name="widget_ripple">#33FFFFFF</color>
+</resources>

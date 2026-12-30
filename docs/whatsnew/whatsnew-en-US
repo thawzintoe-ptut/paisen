@@ -1,0 +1,13 @@
+PaiSeN tries to read slips from other Thai banks. You check each one before it is saved.
+
+Ask a friend to pay with a card that holds the amount and your PromptPay QR.
+
+Today shows a group debt after 3 days: what you owe, or who owes you.
+
+When a slip matches a group debt, PaiSeN asks, and one tap records the payment.
+
+Shared a slip PaiSeN can't read? Look at its picture and type it in.
+
+People in groups show initials, not animals.
+
+Fixed: sharing a slip now works with photo access off.

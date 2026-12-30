@@ -1,0 +1,2 @@
+/* What iOS asks before a picture is saved, in Burmese. The English is in Info.plist. */
+"NSPhotoLibraryAddUsageDescription" = "သင် သိမ်းတဲ့ ပုံကို သင့်ဓာတ်ပုံတွေထဲ PaiSeN က ထည့်ပေးမယ်။ ဒီခွင့်ပြုချက်နဲ့ တခြားဓာတ်ပုံတွေကို မမြင်ရပါဘူး။";

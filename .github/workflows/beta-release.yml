@@ -1,0 +1,183 @@
+name: Beta Release
+
+# A tag vX.Y.Z-rc.N becomes a signed beta: GitHub prerelease, Firebase testers and a Play testing
+# track. It ships only what passed the same checks as a pull request: main's run on this commit, or,
+# when main never ran them (a release/* hotfix), pull-request.yml and unit-tests.yml here.
+on:
+  push:
+    tags: ['v*-rc.*']
+  # The tag workflows start it this way on the tag they made: a tag pushed with GITHUB_TOKEN starts
+  # no workflow, a dispatch does. Run it on a tag only; meta refuses a branch.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release-tag-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/release-meta.yml
+    with:
+      expect-kind: beta
+
+  # main's CI already built and tested this commit, so the signed build starts as soon as it passed.
+  android-checks:
+    needs: meta
+    permissions:
+      checks: read
+      actions: read
+    uses: ./.github/workflows/main-checks-gate.yml
+    with:
+      label: Android checks
+      checks: |
+        Source rules
+        Build (Android)
+        Unit tests (Android)
+      fallback: true
+
+  # Only when main never ran the checks on this commit.
+  checks:
+    needs: [meta, android-checks]
+    if: needs.android-checks.outputs.passed != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/pull-request.yml
+    with:
+      skip-ios: true
+
+  tests:
+    needs: [meta, android-checks]
+    if: needs.android-checks.outputs.passed != 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-tests.yml
+
+  ios-checks:
+    needs: meta
+    if: vars.IOS_SIDELOAD_ENABLED == 'true' || vars.IOS_ENABLED == 'true'
+    permissions:
+      checks: read
+      actions: read
+    uses: ./.github/workflows/main-checks-gate.yml
+
+  # checks and tests are skipped when main's run passed, so the status check reads the gate first.
+  build:
+    needs: [meta, android-checks, checks, tests]
+    if: >-
+      !cancelled() && needs.android-checks.result == 'success' &&
+      (needs.android-checks.outputs.passed == 'true' ||
+      (needs.checks.result == 'success' && needs.tests.result == 'success'))
+    permissions:
+      contents: read
+      id-token: write # build provenance for the APK and AAB
+      attestations: write
+    uses: ./.github/workflows/build-signed.yml
+    # The release environment's secrets reach a called workflow only through inherit, even with
+    # `environment: release` there. Health run 43612489148 got empty ones without it.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      version-code: ${{ needs.meta.outputs.code }}
+
+  # Off until the Apple Developer Program is paid and the signing secrets are in `release`. Only
+  # the iPhones in the ad hoc profile can install it, so it goes to App Distribution, not GitHub.
+  # The IPA builds while ios-checks waits; firebase-ios needs ios-checks, so it ships only after.
+  build-ios:
+    needs: meta
+    if: vars.IOS_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write # build provenance for the IPA
+      attestations: write
+    uses: ./.github/workflows/build-ios.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      version-code: ${{ needs.meta.outputs.code }}
+      signing: ad-hoc
+
+  # The free way onto an iPhone: an unsigned IPA on the GitHub release, which each tester signs with
+  # their own Apple ID in SideStore or AltStore. Off until IOS_SIDELOAD_ENABLED is true.
+  # Built while ios-checks waits; github-release-ios needs ios-checks, so it ships only after.
+  build-ios-sideload:
+    needs: meta
+    if: vars.IOS_SIDELOAD_ENABLED == 'true'
+    permissions:
+      contents: read
+      id-token: write # build provenance for the IPA
+      attestations: write
+    uses: ./.github/workflows/build-ios.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      version-code: ${{ needs.meta.outputs.code }}
+      signing: none
+
+  # A skipped job anywhere above (checks, tests) skips every job below it unless its `if` says
+  # otherwise, so the jobs after build name the results they need.
+  github-release:
+    needs: [meta, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      kind: beta
+      asset: apk
+
+  # After github-release, so the APK is out even when the iPhone build fails.
+  github-release-ios:
+    needs: [meta, github-release, ios-checks, build-ios-sideload]
+    if: >-
+      !cancelled() && needs.github-release.result == 'success' &&
+      needs.ios-checks.result == 'success' && needs.build-ios-sideload.result == 'success'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/github-release.yml
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      kind: beta
+      asset: ipa
+
+  # The switches below are repository variables: a job's `if` is read before it enters its
+  # environment, so environment variables are not visible there.
+  firebase:
+    needs: [meta, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.FIREBASE_ENABLED == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/distribute-firebase.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      platform: android
+      version-name: ${{ needs.meta.outputs.name }}
+
+  # Skipped whenever build-ios is, so IOS_ENABLED switches this one too.
+  firebase-ios:
+    needs: [meta, ios-checks, build-ios]
+    if: vars.FIREBASE_ENABLED == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/distribute-firebase.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      platform: ios
+      version-name: ${{ needs.meta.outputs.name }}
+
+  # PLAY_STATUS stays draft until the app has been published once.
+  play:
+    needs: [meta, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' && vars.PLAY_ENABLED == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/upload-play.yml
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    with:
+      version-name: ${{ needs.meta.outputs.name }}
+      track: ${{ vars.PLAY_BETA_TRACK || 'internal' }}
+      status: ${{ vars.PLAY_STATUS || 'draft' }}

@@ -1,0 +1,2 @@
+/* What iOS asks before a picture is saved, in Thai. The English is in Info.plist. */
+"NSPhotoLibraryAddUsageDescription" = "PaiSeN จะเพิ่มรูปที่คุณบันทึกลงในรูปภาพของคุณ สิทธิ์นี้ไม่ทำให้แอปเห็นรูปอื่นของคุณ";

@@ -1,0 +1,36 @@
+name = "paisen-push"
+main = "src/index.ts"
+compatibility_date = "2026-09-01"
+
+# The app calls https://paisen-push.<account>.workers.dev; per-version preview URLs stay off.
+workers_dev = true
+preview_urls = false
+
+[vars]
+FIREBASE_PROJECT_ID = "paisen-expense"
+
+# FIREBASE_SERVICE_ACCOUNT is a secret: `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT`.
+
+# Builds up to v0.4.0-rc.1 sent their own sentences, which any member could fill with any text.
+# They are refused now; such a phone still syncs, it only sends no push.
+LEGACY_NOTICES = "refuse"
+
+# Without both limiters every call gets 503; only `.dev.vars` may set ALLOW_NO_LIMITER = "true".
+# 30 notices a minute per account: a phone back online sends one per change it uploads, far fewer than this.
+[[ratelimits]]
+name = "PUSH_LIMITER"
+namespace_id = "1001"
+simple = { limit = 30, period = 60 }
+
+# Per CF-Connecting-IP, before the token check. Generous, since mobile carriers put many phones on one address.
+[[ratelimits]]
+name = "IP_LIMITER"
+namespace_id = "1002"
+simple = { limit = 120, period = 60 }
+
+# H3: once a day, groups deleted for everyone more than 30 days ago lose every document (src/cleanup.ts).
+[triggers]
+crons = ["17 3 * * *"]
+
+[observability]
+enabled = true

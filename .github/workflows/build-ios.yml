@@ -1,0 +1,226 @@
+name: iOS build
+
+# An iPhone IPA, kept as a workflow artifact for 7 days, in one of two kinds:
+# - none: unsigned, for the GitHub release. Testers sign it with their own free Apple ID in
+#   SideStore or AltStore. Beta and Production Release build it when IOS_SIDELOAD_ENABLED is true.
+# - ad-hoc: for Firebase App Distribution. Needs the paid Apple Developer Program, and only the
+#   iPhones in the profile can install it. Beta Release builds it when IOS_ENABLED is true.
+on:
+  workflow_dispatch:
+    inputs:
+      version-name:
+        description: 'Version, for example 0.1.0-rc.1'
+        required: true
+      version-code:
+        description: 'Build number, for example 10001'
+        required: true
+      signing:
+        description: 'none (sideload) or ad-hoc (paid Apple team)'
+        type: choice
+        options: [none, ad-hoc]
+        default: none
+  workflow_call:
+    inputs:
+      version-name:
+        type: string
+        required: true
+      version-code:
+        type: string
+        required: true
+      signing:
+        type: string
+        required: true
+
+permissions: {}
+
+# The kind is in the group, so a beta that builds both doesn't cancel one with the other.
+concurrency:
+  group: ios-build-${{ inputs.signing }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ inputs.signing == 'none' && 'Unsigned IPA (sideload)' || 'Signed IPA (ad hoc)' }}
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same Xcode as pull-request.yml. The image's default can change without notice.
+      - run: sudo xcode-select -s /Applications/Xcode_26.6.app
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      # iOS takes a plain X.Y.Z, so 0.1.0-rc.2 ships as 0.1.0 with build number 10002.
+      - name: Version
+        id: version
+        env:
+          NAME: ${{ inputs.version-name }}
+          CODE: ${{ inputs.version-code }}
+          SIGNING: ${{ inputs.signing }}
+        run: |
+          case "$SIGNING" in
+            none|ad-hoc) ;;
+            *) echo "::error::signing is '$SIGNING'; it must be none or ad-hoc"; exit 1 ;;
+          esac
+          printf '%s' "$NAME" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$' \
+            || { echo "::error::'$NAME' is not a version like 0.1.0 or 0.1.0-rc.1"; exit 1; }
+          printf '%s' "$CODE" | grep -Eq '^[1-9][0-9]*$' \
+            || { echo "::error::'$CODE' is not a build number"; exit 1; }
+          echo "marketing=${NAME%%-*}" >> "$GITHUB_OUTPUT"
+
+      # PushDelegate starts Firebase whenever the plist is in the app, so an empty one would crash
+      # on launch. CI's simulator build can use an empty one because nothing runs it.
+      - name: Firebase settings
+        env:
+          FIREBASE_PROPERTIES: ${{ secrets.FIREBASE_PROPERTIES }}
+          GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+        run: |
+          printf '%s\n' "$FIREBASE_PROPERTIES" > firebase.properties
+          printf '%s\n' "$GOOGLE_SERVICE_INFO_PLIST" > iosApp/iosApp/GoogleService-Info.plist
+          plutil -extract GOOGLE_APP_ID raw iosApp/iosApp/GoogleService-Info.plist > /dev/null \
+            || { echo "::error::GOOGLE_SERVICE_INFO_PLIST has no GOOGLE_APP_ID"; exit 1; }
+
+      # The certificate and profile live in the runner's temp folder, never in the checkout.
+      - name: Signing certificate and profile
+        id: signing
+        if: inputs.signing == 'ad-hoc'
+        env:
+          IOS_DIST_CERT_P12_BASE64: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          IOS_DIST_CERT_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          IOS_ADHOC_PROFILE_BASE64: ${{ secrets.IOS_ADHOC_PROFILE_BASE64 }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          printf '%s' "$IOS_DIST_CERT_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$keychain" -P "$IOS_DIST_CERT_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/distribution.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+          profile="$RUNNER_TEMP/adhoc.mobileprovision"
+          printf '%s' "$IOS_ADHOC_PROFILE_BASE64" | base64 --decode > "$profile"
+          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+          team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")
+          app_id=$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/profile.plist")
+          [ "$app_id" = "$team.com.ptut.expense" ] \
+            || { echo "::error::the profile is for $app_id, not $team.com.ptut.expense"; exit 1; }
+          # An App Store profile lists no devices, and no tester could install what it signs.
+          plutil -extract ProvisionedDevices raw "$RUNNER_TEMP/profile.plist" > /dev/null \
+            || { echo "::error::the profile lists no iPhones; make an ad hoc profile"; exit 1; }
+          # Xcode 16 reads the second folder, older Xcode the first.
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+          echo "uuid=$uuid" >> "$GITHUB_OUTPUT"
+          echo "team=$team" >> "$GITHUB_OUTPUT"
+
+      # The release framework link ran out of a 4 GB heap on 18 Oct (run 39127154587). One Gradle
+      # JVM, with no separate Kotlin daemon beside it, has to fit the runner's 7 GB.
+      - name: Gradle memory
+        run: |
+          props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$props")"
+          printf '%s\n' 'org.gradle.jvmargs=-Xmx5g -Dfile.encoding=UTF-8' 'kotlin.compiler.execution.strategy=in-process' >> "$props"
+
+      # Its own step, so a link failure reads as one. Xcode's Gradle phase then finds it up to date.
+      - name: Link the release framework
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64
+
+      # The app target reads its profile from PAISEN_PROVISIONING_PROFILE. Passed as
+      # PROVISIONING_PROFILE_SPECIFIER it would reach Firebase's package bundles, which refuse one.
+      - name: Archive
+        env:
+          MARKETING: ${{ steps.version.outputs.marketing }}
+          CODE: ${{ inputs.version-code }}
+          SIGNING: ${{ inputs.signing }}
+          TEAM: ${{ steps.signing.outputs.team }}
+          PROFILE: ${{ steps.signing.outputs.uuid }}
+        run: |
+          if [ "$SIGNING" = none ]; then
+            # SideStore signs with the tester's free Apple ID, which can't sign Sign in with Apple.
+            sign=(CODE_SIGNING_ALLOWED=NO PAISEN_FREE_APPLE_ID=YES)
+          else
+            sign=(CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_IDENTITY="Apple Distribution"
+              PAISEN_PROVISIONING_PROFILE="$PROFILE" OTHER_CODE_SIGN_FLAGS="--keychain $RUNNER_TEMP/signing.keychain-db")
+          fi
+          xcodebuild archive -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/PaiSeN.xcarchive" \
+            MARKETING_VERSION="$MARKETING" CURRENT_PROJECT_VERSION="$CODE" "${sign[@]}"
+
+      # An IPA is the app inside a Payload folder, zipped. SideStore and AltStore sign it on the phone.
+      - name: Package the unsigned IPA
+        if: inputs.signing == 'none'
+        env:
+          NAME: ${{ inputs.version-name }}
+        run: |
+          app=$(find "$RUNNER_TEMP/PaiSeN.xcarchive/Products/Applications" -maxdepth 1 -name '*.app')
+          [ "$(printf '%s\n' "$app" | wc -l)" -eq 1 ] || { echo "::error::expected one app, found: $app"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ipa/Payload" out
+          cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/out/PaiSeN-$NAME.ipa" Payload)
+
+      - name: Export the IPA
+        if: inputs.signing == 'ad-hoc'
+        env:
+          NAME: ${{ inputs.version-name }}
+          TEAM: ${{ steps.signing.outputs.team }}
+          PROFILE: ${{ steps.signing.outputs.uuid }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>release-testing</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict><key>com.ptut.expense</key><string>$PROFILE</string></dict>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/PaiSeN.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export"
+          ipa=$(find "$RUNNER_TEMP/export" -name '*.ipa')
+          [ "$(printf '%s\n' "$ipa" | wc -l)" -eq 1 ] || { echo "::error::expected one IPA, found: $ipa"; exit 1; }
+          mkdir -p out
+          cp "$ipa" "out/PaiSeN-$NAME.ipa"
+
+      # Anyone can check that the IPA came from this workflow:
+      # gh attestation verify PaiSeN-<version>.ipa -R thawzintoe-ptut/paisen
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'out/*'
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: PaiSeN-ios-${{ inputs.signing }}-${{ inputs.version-name }}
+          path: out/
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Remove the keys
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2> /dev/null || true
+          rm -f "$RUNNER_TEMP/distribution.p12" "$RUNNER_TEMP/adhoc.mobileprovision" "$RUNNER_TEMP/profile.plist"
+          rm -f firebase.properties iosApp/iosApp/GoogleService-Info.plist
